@@ -922,6 +922,16 @@ def cmd_archiver(a):
             info("Suppression annulée.")
 
 
+def cmd_aide(_a):
+    guide = WS_HOME / "guides" / "guide-utilisateur.html"
+    if shutil.which("xdg-open") and guide.is_file():
+        subprocess.Popen(["xdg-open", str(guide)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ok("Guide utilisateur ouvert.")
+    else:
+        print(guide)
+
+
 def cmd_dossier(a):
     d, _ = resoudre(a.enquete)
     print(d)
@@ -1518,6 +1528,7 @@ def main():
 
     sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))
     sub("demo", cmd_demo, "créer une enquête de démonstration complète")
+    sub("aide", cmd_aide, "ouvrir le guide utilisateur", ("help-guide",))
 
     s = sub("dossier", cmd_dossier, "afficher le chemin du dossier de l'enquête", ("path",))
     opt_e(s)

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Guide utilisateur — Kitsune</title>
+<style>
+:root{--rouge:#e0263a;--rouge-doux:#ff5a6a;--fond:#0b0c10;--carte:#15171d;--bord:#23262e;--texte:#e9e6e3;--gris:#a29d99}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"DejaVu Sans",sans-serif;background:var(--fond);color:var(--texte);line-height:1.6;
+  background-image:radial-gradient(ellipse at 85% -10%,rgba(224,38,58,.16),transparent 55%)}
+header{display:flex;align-items:center;gap:18px;padding:28px 40px;border-bottom:3px solid var(--rouge);background:#101217}
+header img{height:64px}
+header h1{margin:0;font-size:28px;letter-spacing:.3em;font-weight:700}
+header p{margin:2px 0 0;color:var(--gris)}
+.page{display:grid;grid-template-columns:240px 1fr;gap:32px;max-width:1200px;margin:auto;padding:28px 40px}
+nav{position:sticky;top:20px;align-self:start;font-size:14px}
+nav a{display:block;padding:5px 10px;color:var(--gris);text-decoration:none;border-left:2px solid var(--bord)}
+nav a:hover{color:var(--rouge-doux);border-left-color:var(--rouge)}
+section{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:22px 28px;margin-bottom:22px}
+h2{margin-top:0;color:var(--rouge);text-transform:uppercase;letter-spacing:.08em;font-size:17px}
+h3{color:#fff;font-size:15px;margin-bottom:6px}
+code,kbd{background:#22252d;color:#ffb3ba;padding:1px 6px;border-radius:4px;font-size:13.5px}
+pre{background:#0f1115;border:1px solid var(--bord);border-radius:8px;padding:12px 16px;overflow-x:auto}
+pre code{background:none;padding:0;color:#f1ece8}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th{text-align:left;color:var(--rouge-doux);font-weight:600}
+td,th{border-bottom:1px solid var(--bord);padding:7px 8px;vertical-align:top}
+.etapes{counter-reset:n;list-style:none;padding:0}
+.etapes>li{counter-increment:n;position:relative;padding:6px 0 10px 44px}
+.etapes>li::before{content:counter(n);position:absolute;left:0;top:4px;width:28px;height:28px;border-radius:50%;
+  background:var(--rouge);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+.alerte{border-left:4px solid var(--rouge);background:linear-gradient(90deg,rgba(224,38,58,.12),var(--carte) 45%)}
+.or li{margin:6px 0} .or b{color:#fff}
+.astuce{color:var(--gris);font-size:14px}
+a{color:var(--rouge-doux)}
+@media (max-width:900px){.page{grid-template-columns:1fr}nav{display:none}}
+@media print{body{background:#fff;color:#000}section{border:1px solid #ccc}nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img src="../branding/logo-96.png" alt="">
+  <div><h1>KITSUNE</h1><p>Guide utilisateur — enquêter en sources ouvertes, cloisonné et discret</p></div>
+</header>
+
+<div class="page">
+<nav>
+  <a href="#bienvenue">Bienvenue</a>
+  <a href="#premiers-pas">Premiers pas</a>
+  <a href="#bureau">Le bureau</a>
+  <a href="#enquete">Une enquête de A à Z</a>
+  <a href="#garde-fous">Les garde-fous</a>
+  <a href="#regles">Les règles d'or</a>
+  <a href="#outils">Les outils</a>
+  <a href="#memo">Aide-mémoire</a>
+  <a href="#faq">Questions fréquentes</a>
+</nav>
+
+<main>
+<section id="bienvenue">
+  <h2>Bienvenue</h2>
+  <p>Kitsune est un poste de travail dédié à l'<b>OSINT</b> : la recherche d'informations publiquement accessibles
+  (moteurs de recherche, réseaux sociaux, registres, archives du web…).</p>
+  <p>Dans la légende japonaise, le kitsune est un renard qui change d'apparence. Ici, ses déguisements sont vos
+  <b>personas</b> (identités fictives) et chacune de ses queues est une <b>enquête cloisonnée</b>. Chaque enquête possède
+  son propre navigateur, sa propre identité, sa propre sortie Internet, son journal et ses preuves. Rien ne fuit de l'une à l'autre.</p>
+</section>
+
+<section id="premiers-pas" class="alerte">
+  <h2>Premiers pas (10 minutes)</h2>
+  <p>À la première connexion, l'<b>assistant de configuration</b> s'ouvre tout seul. Vous pouvez le relancer à tout moment
+  avec l'icône <b>« Assistant de configuration »</b> du bureau.</p>
+  <ol class="etapes">
+    <li><b>Changez le mot de passe.</b> Celui fourni avec Kitsune (<code>osint</code>) est connu de tous.</li>
+    <li><b>Ajoutez votre VPN.</b> Téléchargez chez votre fournisseur (Mullvad, Proton, IVPN…) un fichier de configuration
+      <b>WireGuard</b> (<code>.conf</code>) et indiquez-le à l'assistant. Donnez à l'interface un nom parlant, comme <code>wg-fr</code>.</li>
+    <li><b>Activez le kill-switch</b> quand l'assistant le propose : si le VPN tombe, plus rien ne sort de la machine.</li>
+    <li><b>Mettez à jour</b> les outils.</li>
+    <li><b>Vérifiez le diagnostic</b> : tout doit être <span style="color:#5fd38d">OK</span>.</li>
+    <li><b>Essayez la démonstration</b> : elle crée une enquête d'exemple complète pour découvrir l'outil sans risque.</li>
+  </ol>
+  <p class="astuce">Conseil : si vous utilisez Kitsune dans une machine virtuelle, prenez un <b>instantané (snapshot)</b>
+  une fois ces étapes terminées. Restaurez-le entre deux enquêtes sensibles.</p>
+</section>
+
+<section id="bureau">
+  <h2>Le bureau</h2>
+  <table>
+    <tr><th>Icône</th><th>À quoi elle sert</th></tr>
+    <tr><td>Nouvelle enquête</td><td>Crée une enquête : nom, type de cible, persona, pays de sortie VPN.</td></tr>
+    <tr><td>Ouvrir une enquête</td><td>Choisissez une enquête dans la liste. Les contrôles (VPN, pays) se font, puis son navigateur isolé s'ouvre.</td></tr>
+    <tr><td>Mes enquêtes</td><td>Le dossier où tout est rangé : notes, preuves, captures, rapports.</td></tr>
+    <tr><td>Diagnostic d'anonymat</td><td>Vérifie VPN, adresse IP, DNS, IPv6 et kill-switch.</td></tr>
+    <tr><td>Boîte à outils</td><td>La liste de tous les outils installés, avec un exemple pour chacun.</td></tr>
+    <tr><td>Tor Browser</td><td>Navigation par le réseau Tor, pour les consultations les plus sensibles.</td></tr>
+    <tr><td>Coffre de mots de passe</td><td>KeePassXC : les identifiants de vos personas. Jamais dans le navigateur.</td></tr>
+    <tr><td>Capture d'écran</td><td>Capture annotée (Flameshot), à verser ensuite aux preuves.</td></tr>
+    <tr><td>Assistant de configuration</td><td>Relance la configuration : mot de passe, VPN, kill-switch, mise à jour, diagnostic.</td></tr>
+    <tr><td>Mettre à jour Kitsune</td><td>Met à jour le système et tous les outils. À faire régulièrement.</td></tr>
+    <tr><td>Guide Kitsune</td><td>Ce guide.</td></tr>
+  </table>
+  <p class="astuce">Tout est aussi accessible depuis le menu <b>Applications → Kitsune</b>.</p>
+</section>
+
+<section id="enquete">
+  <h2>Une enquête de A à Z</h2>
+
+  <h3>1. Créer l'enquête</h3>
+  <p>Icône <b>Nouvelle enquête</b>. Kitsune vous demande :</p>
+  <ul>
+    <li>le <b>type de cible</b> : personne, pseudo, e-mail, téléphone, domaine, image ou organisation ;</li>
+    <li>la <b>persona</b> utilisée, une identité fictive réservée à cette enquête ;</li>
+    <li>le <b>pays de sortie VPN</b> attendu (ex. <code>FR</code>) : Kitsune refusera d'ouvrir l'enquête depuis un autre pays ;</li>
+    <li>le <b>sélecteur de départ</b> : le pseudo, l'e-mail ou le domaine à partir duquel vous commencez.</li>
+  </ul>
+  <p>Remplissez ensuite le <b>cadre</b> dans <code>notes/notes.md</code> : pourquoi cette enquête, et jusqu'où. Une enquête sans cadre dérive.</p>
+
+  <h3>2. Ouvrir une session</h3>
+  <p>Icône <b>Ouvrir une enquête</b>. Le navigateur de l'enquête s'ouvre avec :</p>
+  <ul>
+    <li>un <b>bandeau de couleur</b> en haut, avec le nom de l'enquête, la persona et le pays. Vérifiez-le avant chaque recherche ;</li>
+    <li>un <b>tableau de bord</b> : la méthode à suivre (cases à cocher), vos pistes et une sélection de ressources ;</li>
+    <li>le <b>lanceur de recherches</b> : tapez un pseudo, un e-mail ou un domaine, cliquez sur <i>Générer</i>, et obtenez 5 à 10 recherches prêtes à ouvrir.</li>
+  </ul>
+  <p>Ce navigateur est enfermé dans le dossier de l'enquête : ses cookies, son historique et ses téléchargements lui sont propres.</p>
+
+  <h3>3. Chercher et automatiser</h3>
+  <p>Dans un terminal, <code>enquete scan</code> lance les bons outils sur une piste et range automatiquement les résultats :</p>
+<pre><code>enquete scan pseudo   jdupont75
+enquete scan email    j.dupont@exemple.fr
+enquete scan domaine  exemple.fr
+enquete scan image    ~/Enquetes/mon-enquete/navigateur/Downloads/photo.jpg</code></pre>
+
+  <h3>4. Suivre les pistes</h3>
+  <p>Chaque nouvel élément trouvé est une <b>piste</b>. Notez d'où elle vient : Kitsune dessine ensuite le graphe des liens.</p>
+<pre><code>enquete ajouter email j.dupont@exemple.fr --lien S001 -s "bio du profil GitHub"
+enquete pistes                     # ce qu'il reste à explorer
+enquete marquer S002 ecarte        # piste abandonnée (homonyme…)</code></pre>
+
+  <h3>5. Conserver les preuves</h3>
+  <p>Un contenu peut disparaître dans l'heure : <b>capturez au moment où vous le voyez</b>.</p>
+  <ul>
+    <li>Dans le navigateur : l'extension <b>SingleFile</b> enregistre la page entière dans les Téléchargements de l'enquête.</li>
+    <li>Puis versez le fichier aux preuves :</li>
+  </ul>
+<pre><code>enquete preuve ~/Enquetes/mon-enquete/navigateur/Downloads/page.html -s https://site/page
+enquete capture https://site/page --ecran     # capture HTML + image, en une commande</code></pre>
+  <p>Chaque preuve est horodatée et reçoit une empreinte numérique. <code>enquete verifier</code> prouve qu'aucune n'a été modifiée depuis.</p>
+
+  <h3>6. Construire la chronologie</h3>
+<pre><code>enquete chrono 2021-04-02 "Création du compte GitHub" -s https://github.com/jdupont75</code></pre>
+
+  <h3>7. Fermer, puis produire le rapport</h3>
+<pre><code>enquete fermer          # signale les téléchargements pas encore versés aux preuves
+enquete rapport --ouvrir</code></pre>
+  <p>Le rapport contient vos notes, le graphe des liens, les pistes, la chronologie et le registre des preuves avec
+  l'attestation d'intégrité. Pour un PDF : <i>Fichier → Imprimer → Enregistrer en PDF</i>.</p>
+
+  <h3>8. Archiver</h3>
+<pre><code>enquete archiver mon-enquete --chiffrer</code></pre>
+  <p>L'enquête est compressée et chiffrée par un mot de passe. Conservez-le dans votre coffre.</p>
+</section>
+
+<section id="garde-fous">
+  <h2>Les garde-fous</h2>
+  <p>Kitsune vous arrête avant les erreurs les plus courantes :</p>
+  <table>
+    <tr><th>Vous voyez…</th><th>Ce que ça veut dire</th><th>Que faire</th></tr>
+    <tr><td><span style="background:#c0392b;color:#fff;padding:0 6px">SANS VPN</span> dans le terminal</td><td>Le tunnel VPN n'est pas actif.</td><td>Reconnectez le VPN (icône réseau en haut à droite).</td></tr>
+    <tr><td>« Aucune interface VPN active détectée »</td><td>Ouverture refusée : vous seriez visible avec votre vraie adresse.</td><td>Activez le VPN, puis recommencez.</td></tr>
+    <tr><td>« Pays de sortie XX ≠ pays prévu »</td><td>Votre VPN sort dans un autre pays que celui de la persona.</td><td>Changez de serveur VPN.</td></tr>
+    <tr><td>« L'enquête … est déjà ouverte »</td><td>Une seule enquête à la fois, pour ne pas mélanger les identités.</td><td>Fermez l'autre : <code>enquete fermer</code>.</td></tr>
+    <tr><td>« téléchargement(s) pas encore enregistré(s) »</td><td>Des fichiers récupérés ne sont pas dans les preuves.</td><td>Versez-les avec <code>enquete preuve</code>, ou ignorez-les s'ils sont inutiles.</td></tr>
+  </table>
+  <p class="astuce">L'option <code>--forcer</code> permet de passer outre un contrôle, mais c'est toujours noté dans le journal de l'enquête.</p>
+</section>
+
+<section id="regles">
+  <h2>Les règles d'or</h2>
+  <ol class="or">
+    <li><b>Une enquête = une persona = une sortie VPN.</b> Ne réutilisez jamais une persona d'une enquête à l'autre.</li>
+    <li><b>Jamais de compte personnel</b> (mail, réseaux, banque) dans Kitsune, même « deux minutes ».</li>
+    <li><b>Aucune interaction avec la cible</b> : pas de like, d'abonnement, de message, de vue de story.
+      Sur LinkedIn connecté, la cible voit qui a consulté son profil.</li>
+    <li><b>Capturez tout de suite</b>, et notez la source de chaque élément.</li>
+    <li><b>Recoupez</b> : une information n'est confirmée qu'avec deux sources indépendantes. Méfiez-vous des homonymes.</li>
+    <li><b>Restez dans le cadre légal</b> : finalité légitime, respect du RGPD et de la vie privée. L'OSINT se limite aux
+      informations publiques, sans intrusion ni piratage.</li>
+  </ol>
+</section>
+
+<section id="outils">
+  <h2>Les outils</h2>
+  <p>Une cinquantaine d'outils sont installés. Tous sont présentés, avec un exemple de commande, dans l'icône
+  <b>Boîte à outils</b> (ou <code>enquete guide outils</code>). Les plus utiles :</p>
+  <table>
+    <tr><th>Pour…</th><th>Outils</th></tr>
+    <tr><td>un pseudo</td><td>Sherlock, Maigret, socialscan</td></tr>
+    <tr><td>un e-mail</td><td>Holehe, h8mail, GHunt</td></tr>
+    <tr><td>un téléphone</td><td>PhoneInfoga</td></tr>
+    <tr><td>un domaine</td><td>theHarvester, Amass, dnstwist, SpiderFoot</td></tr>
+    <tr><td>une image</td><td>ExifTool (métadonnées, GPS), Tesseract (texte), recherche d'image inversée</td></tr>
+    <tr><td>une vidéo</td><td>yt-dlp, FFmpeg, MediaInfo</td></tr>
+  </table>
+  <p>Chaque type de cible a aussi son guide de méthode : <code>enquete guide pseudo</code>, <code>enquete guide email</code>…</p>
+</section>
+
+<section id="memo">
+  <h2>Aide-mémoire</h2>
+  <table>
+    <tr><th>Commande</th><th>Effet</th></tr>
+    <tr><td><code>enquete liste</code></td><td>toutes vos enquêtes</td></tr>
+    <tr><td><code>enquete statut</code></td><td>enquête active, VPN, IP de sortie</td></tr>
+    <tr><td><code>enquete note "texte"</code></td><td>ajoute une ligne au journal</td></tr>
+    <tr><td><code>enquete notes</code></td><td>ouvre les notes de l'enquête</td></tr>
+    <tr><td><code>enquete graphe</code></td><td>graphe des liens entre pistes</td></tr>
+    <tr><td><code>enquete checklist</code></td><td>checklist de sécurité complète</td></tr>
+    <tr><td><code>enquete guide</code></td><td>tous les guides de méthode</td></tr>
+    <tr><td><code>enquete --help</code></td><td>toutes les commandes</td></tr>
+  </table>
+  <p class="astuce">Dans le terminal, la touche <kbd>Tab</kbd> complète les commandes et les noms d'enquêtes.</p>
+</section>
+
+<section id="faq">
+  <h2>Questions fréquentes</h2>
+  <h3>Le navigateur de l'enquête ne s'ouvre pas.</h3>
+  <p>Lisez le message dans le terminal : c'est presque toujours un VPN inactif ou un pays de sortie différent. Lancez le <b>Diagnostic</b>.</p>
+  <h3>Plus rien ne marche sur Internet.</h3>
+  <p>Le kill-switch bloque tout quand le VPN est coupé : c'est voulu. Reconnectez le VPN. Pour le désactiver
+  temporairement : <code>sudo kitsune-killswitch off</code>, puis <code>on</code> pour le réactiver.</p>
+  <h3>Où sont mes fichiers ?</h3>
+  <p>Dans <b>Mes enquêtes</b>. Chaque enquête a ses dossiers <code>notes</code>, <code>preuves</code>,
+  <code>captures</code>, <code>exports</code> (scans, rapports) et <code>navigateur/Downloads</code>.</p>
+  <h3>Un outil ne fonctionne plus.</h3>
+  <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
+  <h3>Je veux changer de VPN ou en ajouter un.</h3>
+  <p>Relancez l'<b>Assistant de configuration</b> : passez les étapes inutiles et importez le nouveau fichier WireGuard.</p>
+  <h3>Le site affiche des captchas ou me bloque.</h3>
+  <p>Votre adresse VPN est partagée avec d'autres utilisateurs. Changez de serveur dans le même pays, ou patientez.</p>
+</section>
+</main>
+</div>
+</body>
+</html>

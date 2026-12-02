@@ -98,7 +98,7 @@ chmod 755 "$DEST/bin/enquete" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image
 chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
-for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir; do
+for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
 done
 mkdir -p /etc/kitsune

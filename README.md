@@ -3,6 +3,9 @@
 > Dans la mythologie japonaise, le kitsune est un renard esprit qui change d'apparence et gagne une queue à chaque étape de sa sagesse.
 > Ici, les déguisements sont vos **personas** et chaque queue est une **enquête cloisonnée**.
 
+> 📘 **Vous utilisez Kitsune ?** Lisez le **guide utilisateur** : icône « Guide Kitsune » sur le bureau, ou commande `enquete aide` (fichier `guides/guide-utilisateur.html`).
+> Ce README s'adresse à ceux qui **construisent** l'image.
+
 Une VM Debian prête pour l'OSINT. Chaque enquête y est **cloisonnée** : elle a son propre navigateur, sa persona, sa sortie VPN, son journal et son registre de preuves. Des **garde-fous** empêchent les erreurs classiques, et des outils **automatisés** collectent, rangent, relient et produisent le rapport.
 
 ```
@@ -44,7 +47,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Archive finale chiffrée (GPG AES-256).
 
 **Bureau prêt à l'emploi**
-- Raccourcis sur le bureau : Nouvelle enquête, Ouvrir une enquête, Mes enquêtes, Diagnostic, Boîte à outils, Tor Browser, Coffre de mots de passe, Capture d'écran, Mise à jour, Guide.
+- Raccourcis sur le bureau : Nouvelle enquête, Ouvrir une enquête, Mes enquêtes, Diagnostic, Boîte à outils, Tor Browser, Coffre de mots de passe, Capture d'écran, Assistant de configuration, Mise à jour, Guide utilisateur.
 
 **Une cinquantaine d'outils**, présentés dans `enquete guide outils` (ou le raccourci « Boîte à outils ») :
 - pseudos : Sherlock, Maigret, socialscan, social-analyzer ;
@@ -138,6 +141,7 @@ enquete archiver dupont-fraude --chiffrer
 | `guide [sujet]` · `checklist` | guides de méthode · checklist OPSEC interactive |
 | `diagnostic` | contrôle d'anonymat du poste |
 | `demo` | enquête d'exemple complète |
+| `aide` | ouvrir le guide utilisateur |
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ouvre le guide utilisateur de Kitsune
+exec xdg-open /opt/kitsune/guides/guide-utilisateur.html

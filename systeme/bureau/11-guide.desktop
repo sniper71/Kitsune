@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Guide Kitsune
+Exec=kitsune-aide
+Icon=help-browser
+Terminal=false
