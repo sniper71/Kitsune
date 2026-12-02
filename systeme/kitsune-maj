@@ -16,6 +16,7 @@ essayer apt bash -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get
 
 etape "Outils Python (pipx, utilisateur $U)"
 essayer pipx en_user pipx upgrade-all
+en_user bash -c 'command -v uv' >/dev/null 2>&1 && essayer "uv (theHarvester)" en_user uv tool upgrade --all
 
 etape "PhoneInfoga"
 essayer phoneinfoga bash -c 'set -e; t=$(mktemp -d)

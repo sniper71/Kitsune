@@ -179,9 +179,12 @@ if [[ $OUTILS == 1 ]]; then
   )
   for t in "${PIPX[@]}"; do essayer "pipx:$t" en_user pipx install --force "$t"; done
   command -v dnstwist >/dev/null || essayer "pipx:dnstwist" en_user pipx install --force dnstwist
-  # theHarvester : paquet Debian si disponible, sinon depuis GitHub
+  # theHarvester exige un Python plus récent que celui de Debian : uv installe un Python
+  # dédié (sans toucher au système), sauf si le paquet Debian est disponible.
   if ! command -v theHarvester >/dev/null && ! command -v theharvester >/dev/null; then
-    essayer "pipx:theHarvester" en_user pipx install --force "git+https://github.com/laramies/theHarvester.git"
+    essayer "pipx:uv" en_user pipx install --force uv
+    essayer "theHarvester (uv, Python 3.14)" en_user uv tool install --force --python 3.14 \
+      "git+https://github.com/laramies/theHarvester.git"
   fi
 
   etape "PhoneInfoga"
