@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SpiderFoot (serveur local)
+Comment=Ouvrez http://127.0.0.1:5001 dans le navigateur de votre enquête
+Exec=bash -c "echo 'SpiderFoot : http://127.0.0.1:5001 — à ouvrir dans le navigateur de l enquete. Ctrl+C pour arrêter.'; spiderfoot -l 127.0.0.1:5001"
+Icon=applications-internet
+Terminal=true
+Categories=X-Kitsune;

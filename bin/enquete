@@ -1,0 +1,1535 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+enquete — gestionnaire d'enquêtes OSINT cloisonnées.
+
+Chaque enquête possède :
+  * son dossier (notes, preuves, captures, exports, identité/persona) ;
+  * son propre profil Firefox, isolé par firejail quand il est disponible
+    (le navigateur ne voit QUE le dossier de l'enquête) ;
+  * un bandeau de couleur dans le navigateur + un tableau de bord d'accueil ;
+  * des contrôles avant ouverture (VPN, pays de sortie, une seule enquête à la fois) ;
+  * un journal horodaté (UTC) et un registre de preuves chaîné SHA-256.
+
+Aucune dépendance hors bibliothèque standard Python 3.9+.
+"""
+import argparse
+import base64
+import csv
+import datetime as dt
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+VERSION = "1.1"
+WS_HOME = Path(os.environ.get("KITSUNE_HOME", Path(__file__).resolve().parent.parent))
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "kitsune"
+ACTIVE_FILE = STATE_DIR / "active.json"
+PROFILE_REL = Path(".mozilla/firefox/enquete")
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
+REGISTRE_CHAMPS = ["horodatage_utc", "fichier", "sha256", "taille_octets", "source", "note", "chaine"]
+SEL_CHAMPS = ["id", "type", "valeur", "statut", "source", "lie_a", "note", "ajoute_le"]
+SEL_TYPES = ["personne", "pseudo", "email", "telephone", "domaine", "ip", "url", "image",
+             "organisation", "adresse", "coordonnees", "autre"]
+STATUTS = {"a_explorer": "à explorer", "en_cours": "en cours", "explore": "exploré", "ecarte": "écarté"}
+CHRONO_CHAMPS = ["date", "evenement", "source", "ajoute_le"]
+
+DEFAULT_CONFIG = {
+    "racine": "~/Enquetes",
+    "url_verif_ip": "https://ipinfo.io/json",
+    "interfaces_vpn": ["wg", "tun", "tap", "proton", "mullvad", "nordlynx", "pvpn"],
+    "vpn_obligatoire": True,
+    "firejail": "auto",
+    "langue_par_defaut": "en-US",
+    "fuseau_par_defaut": "UTC",
+}
+
+TYPES = {
+    "personne": "Personne physique (nom, prénom, entourage)",
+    "pseudo": "Pseudonyme / nom d'utilisateur",
+    "email": "Adresse e-mail",
+    "telephone": "Numéro de téléphone",
+    "domaine": "Nom de domaine, site web, infrastructure",
+    "image": "Image ou vidéo (géolocalisation, vérification)",
+    "organisation": "Entreprise, association, organisation",
+}
+
+COULEURS = {
+    "rouge": "#c0392b", "bleu": "#2471a3", "vert": "#1e8449", "violet": "#7d3c98",
+    "orange": "#ca6f1e", "turquoise": "#117a65", "rose": "#c2185b", "gris": "#566573",
+}
+
+CHECKLIST_SESSION = [
+    "J'utilise la persona prévue pour CETTE enquête, et aucune autre.",
+    "Je n'ouvrirai aucun compte personnel (mail, réseaux, banque…) dans cette session.",
+    "Je n'interagirai pas avec la cible (pas de like, d'abonnement, de message, de vue de story).",
+    "Je consigne mes pistes au fil de l'eau et je range chaque élément collecté dans preuves/.",
+]
+
+
+# --------------------------------------------------------------------------- affichage
+def _tty():
+    return sys.stdout.isatty()
+
+
+def coul(texte, code):
+    return f"\033[{code}m{texte}\033[0m" if _tty() else texte
+
+
+def info(m):
+    print(coul("[i] ", "36") + m)
+
+
+def ok(m):
+    print(coul("[ok] ", "32") + m)
+
+
+def avert(m):
+    print(coul("[!] ", "33") + m, file=sys.stderr)
+
+
+def erreur(m, code=1):
+    print(coul("[x] ", "31") + m, file=sys.stderr)
+    sys.exit(code)
+
+
+def maintenant():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def horodatage():
+    return maintenant().strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def horodatage_fichier():
+    return maintenant().strftime("%Y%m%dT%H%M%SZ")
+
+
+# --------------------------------------------------------------------------- configuration
+def charger_config():
+    cfg = dict(DEFAULT_CONFIG)
+    for p in (WS_HOME / "config.json", Path.home() / ".config/kitsune/config.json"):
+        if p.is_file():
+            try:
+                cfg.update(json.loads(p.read_text(encoding="utf-8")))
+            except json.JSONDecodeError as e:
+                avert(f"Configuration illisible {p} : {e}")
+    return cfg
+
+
+CFG = charger_config()
+
+
+def racine():
+    r = Path(os.path.expanduser(str(CFG["racine"])))
+    r.mkdir(parents=True, exist_ok=True)
+    return r
+
+
+def slug(nom):
+    s = unicodedata.normalize("NFKD", nom).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9_-]+", "-", s).strip("-")
+
+
+def charger_meta(nom):
+    d = racine() / slug(nom)
+    f = d / "enquete.json"
+    if not f.is_file():
+        erreur(f"Enquête « {nom} » introuvable dans {racine()}. Voir : enquete liste")
+    return d, json.loads(f.read_text(encoding="utf-8"))
+
+
+def sauver_meta(d, meta):
+    (d / "enquete.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def journal(d, msg):
+    with open(d / "journal.md", "a", encoding="utf-8") as f:
+        f.write(f"- `{horodatage()}` — {msg}\n")
+
+
+def active():
+    if ACTIVE_FILE.is_file():
+        try:
+            return json.loads(ACTIVE_FILE.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+    return None
+
+
+def resoudre(nom_opt):
+    """Enquête désignée par -e, sinon l'enquête active."""
+    if nom_opt:
+        return charger_meta(nom_opt)
+    a = active()
+    if a:
+        return charger_meta(a["slug"])
+    erreur("Aucune enquête active. Précisez -e NOM, ou ouvrez-en une : enquete ouvrir NOM")
+
+
+def demander(question, defaut="", choix=None):
+    if not sys.stdin.isatty():
+        return defaut
+    suffixe = f" [{defaut}]" if defaut else ""
+    while True:
+        r = input(f"  {question}{suffixe} : ").strip() or defaut
+        if choix and r not in choix:
+            print("    Choix possibles : " + ", ".join(choix))
+            continue
+        return r
+
+
+def oui_non(question, defaut=False):
+    if not sys.stdin.isatty():
+        return defaut
+    r = input(f"  {question} [{'O/n' if defaut else 'o/N'}] : ").strip().lower()
+    return defaut if not r else r in ("o", "oui", "y", "yes")
+
+
+# --------------------------------------------------------------------------- réseau
+def interfaces_vpn():
+    base = Path("/sys/class/net")
+    if not base.is_dir():
+        return []
+    res = []
+    for n in os.listdir(base):
+        if any(n.startswith(p) for p in CFG["interfaces_vpn"]):
+            try:
+                etat = (base / n / "operstate").read_text().strip()
+            except OSError:
+                etat = "unknown"
+            if etat in ("up", "unknown"):  # WireGuard rapporte « unknown »
+                res.append(n)
+    return sorted(res)
+
+
+def ip_publique():
+    try:
+        req = urllib.request.Request(CFG["url_verif_ip"], headers={"User-Agent": UA, "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            data = json.loads(r.read().decode("utf-8", "replace"))
+        pays = data.get("country") or data.get("country_iso") or data.get("countryCode") or ""
+        return data.get("ip") or data.get("query"), (pays.upper() or None), None
+    except Exception as e:  # noqa: BLE001 — on veut juste un message lisible
+        return None, None, str(e)
+
+
+def verifier_reseau(meta, exiger_vpn, forcer):
+    problemes = []
+    vpns = interfaces_vpn()
+    attendue = (meta or {}).get("vpn")
+    if attendue:
+        if attendue in vpns:
+            ok(f"Interface VPN dédiée présente : {attendue}")
+        else:
+            problemes.append(f"L'interface VPN dédiée « {attendue} » n'est pas active "
+                             f"(actives : {', '.join(vpns) or 'aucune'}).")
+    elif vpns:
+        ok("VPN actif : " + ", ".join(vpns))
+    elif exiger_vpn:
+        problemes.append("Aucune interface VPN active détectée.")
+    else:
+        avert("Aucun VPN détecté (VPN non exigé).")
+
+    ip, pays, err = ip_publique()
+    if ip:
+        info(f"IP publique de sortie : {ip} — pays : {pays or '?'}")
+    else:
+        avert(f"Impossible de vérifier l'IP publique ({err}).")
+    attendu = (meta or {}).get("pays")
+    if attendu and pays and pays != attendu.upper():
+        problemes.append(f"Pays de sortie {pays} ≠ pays prévu pour cette enquête ({attendu}).")
+    if attendu and not pays and exiger_vpn:
+        problemes.append(f"Pays de sortie impossible à vérifier (prévu : {attendu}).")
+
+    if problemes:
+        for p in problemes:
+            avert(p)
+        if not forcer:
+            erreur("Contrôles réseau non satisfaits. Corrigez, ou relancez avec --forcer en connaissance de cause.")
+        avert("Poursuite forcée : ce sera consigné dans le journal.")
+    return {"vpn": vpns, "ip": ip, "pays": pays, "problemes": problemes}
+
+
+# --------------------------------------------------------------------------- preuves
+def sha256_fichier(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for bloc in iter(lambda: f.read(1 << 20), b""):
+            h.update(bloc)
+    return h.hexdigest()
+
+
+def calc_chaine(precedente, champs):
+    return hashlib.sha256((precedente + "|" + "|".join(champs)).encode("utf-8")).hexdigest()
+
+
+def registre_lignes(d):
+    f = d / "preuves" / "registre.csv"
+    if not f.is_file():
+        return []
+    with open(f, newline="", encoding="utf-8") as h:
+        return list(csv.DictReader(h))
+
+
+def enregistrer_preuve(d, chemin, source="", note=""):
+    f = d / "preuves" / "registre.csv"
+    lignes = registre_lignes(d)
+    prec = lignes[-1]["chaine"] if lignes else "0" * 64
+    rel = chemin.resolve().relative_to(d.resolve()).as_posix()
+    empreinte = sha256_fichier(chemin)
+    champs = [horodatage(), rel, empreinte, str(chemin.stat().st_size), source, note]
+    nouveau = not f.is_file()
+    with open(f, "a", newline="", encoding="utf-8") as h:
+        w = csv.writer(h)
+        if nouveau:
+            w.writerow(REGISTRE_CHAMPS)
+        w.writerow(champs + [calc_chaine(prec, champs)])
+    journal(d, f"Preuve enregistrée : `{rel}` (sha256 {empreinte[:16]}…){' — ' + source if source else ''}")
+    return empreinte
+
+
+# --------------------------------------------------------------------------- navigateur
+def binaire_firefox():
+    for b in ("firefox-esr", "firefox"):
+        if shutil.which(b):
+            return b
+    return None
+
+
+def utiliser_firejail():
+    v = CFG.get("firejail", "auto")
+    if v == "auto":
+        return shutil.which("firejail") is not None
+    return bool(v)
+
+
+def md_vers_html(texte):
+    """Conversion minimale du markdown des guides (titres, listes, cases à cocher)."""
+    out, liste, table = [], False, []
+
+    def vider_table():
+        if not table:
+            return
+        rangs = [r for r in table if not re.match(r"^\|[\s:|-]+\|$", r)]
+        out.append("<table>")
+        for i, r in enumerate(rangs):
+            cellules = [html.escape(c.strip()) for c in r.strip("|").split("|")]
+            balise = "th" if i == 0 else "td"
+            out.append("<tr>" + "".join(f"<{balise}>{c}</{balise}>" for c in cellules) + "</tr>")
+        out.append("</table>")
+        table.clear()
+
+    for ligne in texte.splitlines():
+        l = ligne.rstrip()
+        if l.startswith("|"):
+            table.append(l)
+            continue
+        vider_table()
+        m_case = re.match(r"^\s*- \[ \]\s*(.*)", l)
+        m_li = re.match(r"^\s*(?:- |\d+\. )(.*)", l)
+        if m_case or m_li:
+            if not liste:
+                out.append("<ul>")
+                liste = True
+            contenu = html.escape((m_case or m_li).group(1))
+            contenu = re.sub(r"`([^`]+)`", r"<code>\1</code>", contenu)
+            out.append(f"<li><label><input type='checkbox'> {contenu}</label></li>" if m_case else f"<li>{contenu}</li>")
+            continue
+        if liste:
+            out.append("</ul>")
+            liste = False
+        if l.startswith("# "):
+            out.append(f"<h2>{html.escape(l[2:])}</h2>")
+        elif l.startswith("## "):
+            out.append(f"<h3>{html.escape(l[3:])}</h3>")
+        elif l.startswith("> "):
+            out.append(f"<blockquote>{html.escape(l[2:])}</blockquote>")
+        elif l.strip():
+            p = re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(l))
+            p = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", p)
+            out.append(f"<p>{p}</p>")
+    vider_table()
+    if liste:
+        out.append("</ul>")
+    return "\n".join(out)
+
+
+def charger_json(chemin, defaut):
+    try:
+        return json.loads(Path(chemin).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return defaut
+
+
+def logo_html(taille=34):
+    """Logo Kitsune intégré (data URI) s'il est présent dans branding/."""
+    f = WS_HOME / "branding" / "logo-96.png"
+    if not f.is_file():
+        return ""
+    b64 = base64.b64encode(f.read_bytes()).decode()
+    return f'<img src="data:image/png;base64,{b64}" alt="" style="height:{taille}px;vertical-align:middle;margin-right:10px">'
+
+
+def tableau_de_bord(d, meta):
+    c = meta["couleur_hex"]
+    ressources = charger_json(WS_HOME / "firefox" / "ressources.json", {})
+    recherches = charger_json(WS_HOME / "firefox" / "recherches.json", {})
+    pistes = [{"type": s["type"], "valeur": s["valeur"], "statut": s["statut"]} for s in selecteurs(d)
+              if s["statut"] != "ecarte"]
+    donnees = json.dumps({"recherches": recherches, "pistes": pistes, "type": meta["type"]},
+                         ensure_ascii=False).replace("</", "<\\/")
+    blocs = []
+    for cat, liens in ressources.items():
+        items = "".join(f"<li><a href='{html.escape(u)}'>{html.escape(n)}</a></li>" for n, u in liens)
+        blocs.append(f"<div class='carte'><h4>{html.escape(cat)}</h4><ul>{items}</ul></div>")
+    guide = WS_HOME / "guides" / f"{meta['type']}.md"
+    guide_html = md_vers_html(guide.read_text(encoding="utf-8")) if guide.is_file() else ""
+    e = html.escape
+    rappels = "".join(f"<li>{e(r)}</li>" for r in CHECKLIST_SESSION)
+    return f"""<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Enquête {e(meta['nom'])}</title>
+<style>
+body{{font-family:system-ui,sans-serif;margin:0;background:#0b0c10;color:#e9e6e3;
+  background-image:radial-gradient(ellipse at 85% -10%,rgba(224,38,58,.18),transparent 55%)}}
+header{{background:#111318;padding:18px 28px;border-bottom:4px solid {c};display:flex;justify-content:space-between;align-items:center}}
+header h1{{margin:0;font-size:22px;color:#fff}} header p{{margin:4px 0 0;color:#b9b4b0}}
+.marque{{display:flex;align-items:center;white-space:nowrap;font-weight:700;letter-spacing:.35em;color:#e0263a;font-size:13px;text-shadow:0 0 12px rgba(224,38,58,.6)}}
+.pastille{{display:inline-block;width:11px;height:11px;border-radius:50%;background:{c};margin-right:8px;box-shadow:0 0 8px {c}}}
+main{{display:grid;grid-template-columns:minmax(320px,1fr) 2fr;gap:20px;padding:20px 28px}}
+section{{background:#15171d;border:1px solid #23262e;border-radius:10px;padding:16px 20px}}
+.alerte{{border-left:4px solid #e0263a;background:linear-gradient(90deg,rgba(224,38,58,.10),#15171d 40%)}}
+.grille{{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}}
+.carte h4{{margin:0 0 6px;color:#ff5a6a;font-size:13px;text-transform:uppercase;letter-spacing:.06em}} .carte ul{{margin:0;padding-left:18px}}
+a{{color:#f1ece8;text-decoration:none;border-bottom:1px dotted #6b3a40}} a:hover{{color:#ff5a6a;border-bottom-color:#ff5a6a}}
+code{{background:#22252d;color:#ffb3ba;padding:1px 5px;border-radius:3px}}
+dl{{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}} dt{{font-weight:600;color:#b9b4b0}}
+li{{margin:3px 0}} h2{{font-size:18px;color:#fff}} h3{{font-size:14px;color:#e0263a;text-transform:uppercase;letter-spacing:.08em;margin-top:0}}
+table{{border-collapse:collapse;font-size:13px}} td,th{{border:1px solid #2b2e36;padding:3px 6px}}
+input[type=checkbox]{{accent-color:#e0263a}}
+form{{display:flex;gap:8px;flex-wrap:wrap}}
+select,input[type=text]{{padding:8px;font-size:14px;background:#0f1115;color:#fff;border:1px solid #2f323b;border-radius:6px}}
+input[type=text]:focus{{outline:none;border-color:#e0263a;box-shadow:0 0 0 2px rgba(224,38,58,.25)}}
+input[type=text]{{flex:1;min-width:220px}}
+button{{padding:8px 16px;background:#e0263a;color:#fff;border:0;border-radius:6px;font-weight:600;cursor:pointer;box-shadow:0 0 14px rgba(224,38,58,.4)}}
+#resultats{{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin-top:12px}}
+#resultats a{{display:block;padding:7px 10px;background:#1c1f26;border:1px solid #2b2e36;border-radius:6px}}
+#resultats a:hover{{border-color:#e0263a}}
+.puce{{display:inline-block;margin:3px;padding:2px 9px;border-radius:10px;background:#22252d;border:1px solid #33363f;cursor:pointer;font-size:13px}}
+.puce.explore{{border-color:#2e7d4f;color:#9fe0b8}} .puce.a_explorer{{border-color:#e0263a;color:#ffb3ba}}
+footer{{color:#6f6a66!important}}
+</style></head><body>
+<header><div><h1><span class="pastille"></span>Enquête : {e(meta['nom'])}</h1>
+<p>{e(TYPES.get(meta['type'], meta['type']))} — persona : <b>{e(meta.get('persona') or 'aucune')}</b>
+— sortie prévue : <b>{e(meta.get('pays') or 'non contrôlée')}</b></p></div><div class="marque">{logo_html(44)}KITSUNE</div></header>
+<main>
+<div>
+<section class="alerte"><h3>Avant chaque recherche</h3><ul>{rappels}</ul></section>
+<section><h3>Fiche</h3><dl>
+<dt>Créée le</dt><dd>{e(meta['cree_le'])}</dd>
+<dt>Empreinte</dt><dd>{e(meta['empreinte'])}</dd>
+<dt>VPN dédié</dt><dd>{e(meta.get('vpn') or 'quelconque')}</dd>
+<dt>Objet</dt><dd>{e(meta.get('description') or '—')}</dd>
+</dl><p>Téléchargements → dossier <code>navigateur/Downloads</code> de l'enquête.
+Puis : <code>enquete preuve FICHIER --source URL</code></p></section>
+<section>{guide_html}</section>
+</div>
+<div>
+<section><h3>Lanceur de recherches</h3>
+<form id="f"><select id="t"></select><input type="text" id="q" placeholder="Valeur à rechercher (pseudo, e-mail, domaine…)">
+<button>Générer</button></form>
+<div id="pistes"></div><div id="resultats"></div>
+<p style="font-size:12px;color:#8a8580">Les liens s'ouvrent dans CE profil d'enquête. Rien n'est envoyé tant que vous ne cliquez pas.
+Liste éditable : <code>/opt/kitsune/firefox/recherches.json</code></p></section>
+<section style="margin-top:20px"><h3>Ressources</h3><div class="grille">{''.join(blocs)}</div></section>
+</div>
+</main>
+<footer style="padding:0 28px 20px;color:#888;font-size:12px">Kitsune — outil enquete {VERSION}</footer>
+<script>
+const D = {donnees};
+const t = document.getElementById('t'), q = document.getElementById('q'), r = document.getElementById('resultats');
+Object.keys(D.recherches).forEach(k => {{ const o = document.createElement('option'); o.value = o.textContent = k; t.appendChild(o); }});
+if (D.recherches[D.type]) t.value = D.type;
+function generer() {{
+  r.innerHTML = '';
+  const v = q.value.trim(); if (!v) return;
+  (D.recherches[t.value] || []).forEach(([nom, modele]) => {{
+    const a = document.createElement('a');
+    a.href = modele.split('{{q}}').join(encodeURIComponent(v));
+    a.textContent = nom; a.target = '_blank'; a.rel = 'noreferrer';
+    r.appendChild(a);
+  }});
+}}
+document.getElementById('f').addEventListener('submit', ev => {{ ev.preventDefault(); generer(); }});
+const p = document.getElementById('pistes');
+if (D.pistes.length) p.append('Pistes de l\\'enquête : ');
+D.pistes.forEach(s => {{
+  const b = document.createElement('span'); b.className = 'puce ' + s.statut;
+  b.textContent = s.type + ' : ' + s.valeur; b.title = s.statut;
+  b.onclick = () => {{ if (D.recherches[s.type]) t.value = s.type; q.value = s.valeur; generer(); }};
+  p.appendChild(b);
+}});
+</script>
+</body></html>
+"""
+
+
+def preparer_profil(d, meta, sandbox):
+    nav = d / "navigateur"
+    profil = nav / PROFILE_REL
+    (profil / "chrome").mkdir(parents=True, exist_ok=True)
+    (nav / "Downloads").mkdir(parents=True, exist_ok=True)
+    # Chemins tels que Firefox les verra (dans le bac à sable, $HOME = navigateur/)
+    home_vu = Path.home() if sandbox else nav
+    profil_vu = home_vu / PROFILE_REL
+
+    base = WS_HOME / "firefox" / "user.js"
+    lignes = [base.read_text(encoding="utf-8") if base.is_file() else "",
+              "", "// ---- Réglages propres à l'enquête (régénérés à chaque ouverture) ----"]
+
+    def pref(k, v):
+        lignes.append(f'user_pref("{k}", {json.dumps(v, ensure_ascii=False)});')
+
+    pref("browser.startup.homepage", (profil_vu / "tableau-de-bord.html").as_uri())
+    pref("browser.startup.page", 1)
+    pref("browser.download.dir", str(home_vu / "Downloads"))
+    pref("browser.download.folderList", 2)
+    pref("browser.download.useDownloadDir", True)
+    if meta.get("empreinte") == "persona":
+        pref("privacy.resistFingerprinting", False)
+        pref("intl.accept_languages", meta["langue"])
+        pref("intl.regional_prefs.use_os_locales", False)
+    else:
+        pref("privacy.resistFingerprinting", True)
+    (profil / "user.js").write_text("\n".join(lignes) + "\n", encoding="utf-8")
+
+    css = WS_HOME / "firefox" / "userChrome.css.modele"
+    if css.is_file():
+        t = css.read_text(encoding="utf-8")
+        for k, v in {"__NOM__": meta["nom"], "__PERSONA__": meta.get("persona") or "aucune",
+                     "__PAYS__": meta.get("pays") or "non contrôlée", "__COULEUR__": meta["couleur_hex"]}.items():
+            t = t.replace(k, v.replace('"', "'"))
+        (profil / "chrome" / "userChrome.css").write_text(t, encoding="utf-8")
+    (profil / "tableau-de-bord.html").write_text(tableau_de_bord(d, meta), encoding="utf-8")
+    return profil_vu
+
+
+# --------------------------------------------------------------------------- modèles
+def ecrire_modeles(d, meta):
+    (d / "notes" / "notes.md").write_text(f"""# Enquête : {meta['nom']}
+
+**Type :** {TYPES[meta['type']]}  ·  **Ouverte le :** {meta['cree_le']}
+
+## Cadre
+- Demandeur / finalité :
+- Base légale / légitimité :
+- Périmètre (ce qu'on cherche) :
+- Hors périmètre (ce qu'on ne fait pas) :
+
+## Point de départ (éléments connus)
+-
+
+## Pistes à explorer
+- [ ]
+
+## Hypothèses (non confirmées)
+-
+
+## Éléments confirmés
+| Élément | Source (preuve) | Fiabilité (A-F / 1-6) | Date |
+|---|---|---|---|
+|  |  |  |  |
+
+## Pistes abandonnées (et pourquoi)
+-
+""", encoding="utf-8")
+    (d / "identite" / "persona.md").write_text(f"""# Persona : {meta.get('persona') or 'aucune'}
+
+> Identité fictive dédiée à CETTE enquête. Ne jamais la réutiliser ailleurs,
+> ne jamais la relier à votre identité réelle. Mots de passe → KeePassXC, jamais ici.
+
+| Champ | Valeur |
+|---|---|
+| Nom affiché | |
+| Date de naissance (fictive) | |
+| Ville / pays déclarés | |
+| Adresse e-mail | |
+| Numéro de téléphone | |
+| Photo de profil (source, générée ?) | |
+| Créée le | |
+
+## Comptes
+| Plateforme | Identifiant | Créé le | Statut | Remarques |
+|---|---|---|---|---|
+|  |  |  |  |  |
+
+## Récit de couverture
+-
+
+## Règles
+- Uniquement via `enquete ouvrir {meta['slug']}` (profil + sortie VPN prévus).
+- Aucune interaction avec la cible.
+""", encoding="utf-8")
+    with open(d / "preuves" / "registre.csv", "w", newline="", encoding="utf-8") as h:
+        csv.writer(h).writerow(REGISTRE_CHAMPS)
+    ecrire_csv(d / "selecteurs.csv", SEL_CHAMPS, [])
+    ecrire_csv(d / "chronologie.csv", CHRONO_CHAMPS, [])
+
+
+# --------------------------------------------------------------------------- commandes
+def cmd_nouvelle(a):
+    s = slug(a.nom)
+    if not s:
+        erreur("Nom d'enquête invalide.")
+    d = racine() / s
+    if d.exists():
+        erreur(f"L'enquête « {s} » existe déjà : {d}")
+    print(coul(f"Nouvelle enquête « {a.nom} »", "1"))
+    type_ = a.type or demander("Type de cible (" + "/".join(TYPES) + ")", "personne", list(TYPES))
+    persona = a.persona if a.persona is not None else demander("Persona (identité fictive) dédiée", "aucune")
+    pays = a.pays if a.pays is not None else demander("Pays de sortie VPN attendu, code ISO (vide = pas de contrôle)", "")
+    vpn = a.vpn if a.vpn is not None else demander("Interface VPN dédiée, ex. wg-fr (vide = n'importe laquelle)", "")
+    description = a.description if a.description is not None else demander("Objet de l'enquête (une ligne)", "")
+    depart = a.selecteur if a.selecteur is not None else (
+        "" if type_ == "image" else demander(f"Sélecteur de départ ({type_}, vide = aucun)", ""))
+    empreinte = a.empreinte or "uniforme"
+    langue, fuseau = CFG["langue_par_defaut"], CFG["fuseau_par_defaut"]
+    if empreinte == "persona":
+        langue = a.langue or demander("Langue du navigateur (ex. fr-FR, en-US)", "fr-FR")
+        fuseau = a.fuseau or demander("Fuseau horaire (ex. Europe/Paris)", "Europe/Paris")
+    utilisees = {json.loads(f.read_text(encoding="utf-8")).get("couleur") for f in racine().glob("*/enquete.json")}
+    couleur = a.couleur or next((c for c in COULEURS if c not in utilisees), "gris")
+
+    meta = {
+        "nom": a.nom, "slug": s, "type": type_, "persona": None if persona in ("", "aucune") else persona,
+        "pays": pays.upper() or None, "vpn": vpn or None, "empreinte": empreinte,
+        "langue": langue, "fuseau": fuseau, "couleur": couleur, "couleur_hex": COULEURS[couleur],
+        "description": description, "cree_le": horodatage(), "statut": "ouverte", "version_outil": VERSION,
+    }
+    for sd in ("notes", "preuves", "captures", "exports", "identite", "navigateur/Downloads"):
+        (d / sd).mkdir(parents=True, exist_ok=True)
+    sauver_meta(d, meta)
+    ecrire_modeles(d, meta)
+    journal(d, f"Enquête créée (type {type_}, persona {meta['persona'] or 'aucune'}, "
+               f"sortie {meta['pays'] or 'libre'}, empreinte {empreinte}).")
+    if depart:
+        ajouter_selecteur(d, type_ if type_ in SEL_TYPES else "autre", depart, source="point de départ")
+    ok(f"Enquête créée : {d}")
+    print(f"""
+  Couleur du bandeau : {couleur}
+  Prochaines étapes :
+    1. Remplir le cadre        → {d / 'notes/notes.md'}
+    2. Préparer la persona     → {d / 'identite/persona.md'}
+    3. Lire la méthode         → enquete guide {type_}
+    4. Démarrer une session    → enquete ouvrir {s}
+    5. Lancer les outils       → enquete scan {type_} VALEUR
+    6. Produire le rapport     → enquete rapport
+""")
+
+
+def cmd_ouvrir(a):
+    d, meta = charger_meta(a.nom)
+    if meta.get("statut") == "archivee" and not a.forcer:
+        erreur("Cette enquête est archivée. --forcer pour la rouvrir quand même.")
+    act = active()
+    if act and act["slug"] != meta["slug"]:
+        if not a.forcer:
+            erreur(f"L'enquête « {act['slug']} » est déjà ouverte. Une seule à la fois : "
+                   f"enquete fermer, puis réessayez. (--forcer pour passer outre)")
+        avert(f"Ouverture forcée alors que « {act['slug']} » est active.")
+
+    print(coul(f"Contrôles avant ouverture de « {meta['nom']} »", "1"))
+    exiger_vpn = CFG["vpn_obligatoire"] and not a.sans_vpn
+    res = verifier_reseau(meta, exiger_vpn, a.forcer)
+
+    if not a.oui and sys.stdin.isatty():
+        print(coul(f"\nRappels — persona : {meta.get('persona') or 'aucune'}", "1"))
+        for r in CHECKLIST_SESSION:
+            if not oui_non(r, defaut=True):
+                erreur("Session annulée. Réglez ce point avant de commencer.")
+
+    fx = binaire_firefox()
+    if not fx and not a.essai:
+        erreur("Firefox introuvable (firefox-esr ou firefox).")
+    sandbox = utiliser_firejail() and not a.sans_firejail
+    profil_vu = preparer_profil(d, meta, sandbox)
+    cmd = [fx or "firefox-esr", "--no-remote", "--profile", str(profil_vu),
+           "--class", f"kitsune-{meta['slug']}", "--name", f"kitsune-{meta['slug']}"]
+    if sandbox:
+        cmd = ["firejail", "--quiet", f"--private={d / 'navigateur'}", f"--name=kitsune-{meta['slug']}"] + cmd
+    else:
+        avert("firejail non utilisé : le navigateur pourra voir le reste de vos fichiers.")
+    env = dict(os.environ, TZ=meta["fuseau"] if meta.get("empreinte") == "persona" else "UTC")
+
+    if a.essai:
+        info("Mode essai, commande qui serait lancée :\n    " + " ".join(cmd))
+        return
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    ACTIVE_FILE.write_text(json.dumps({"slug": meta["slug"], "depuis": horodatage(), "ip": res["ip"]}), encoding="utf-8")
+    forcage = " — CONTRÔLES FORCÉS : " + " ; ".join(res["problemes"]) if res["problemes"] else ""
+    journal(d, f"Session ouverte — IP {res['ip'] or '?'} ({res['pays'] or '?'}), VPN {', '.join(res['vpn']) or 'aucun'}, "
+               f"bac à sable {'oui' if sandbox else 'non'}{forcage}")
+    subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ok(f"Navigateur de l'enquête lancé (bandeau {meta['couleur']}). Fermez avec : enquete fermer")
+
+
+def telechargements_non_enregistres(d):
+    dl = d / "navigateur" / "Downloads"
+    if not dl.is_dir():
+        return []
+    connus = {l["sha256"] for l in registre_lignes(d)}
+    return [f for f in sorted(dl.rglob("*")) if f.is_file() and not f.name.endswith(".part")
+            and sha256_fichier(f) not in connus]
+
+
+def cmd_fermer(a):
+    act = active()
+    if not act:
+        erreur("Aucune enquête active.")
+    d, meta = charger_meta(act["slug"])
+    if os.path.lexists(d / "navigateur" / PROFILE_REL / "lock"):
+        avert("Le navigateur de l'enquête semble encore ouvert : fermez-le pour que tout soit écrit sur le disque.")
+    restants = telechargements_non_enregistres(d)
+    if restants:
+        avert(f"{len(restants)} téléchargement(s) pas encore enregistré(s) comme preuve :")
+        for f in restants:
+            print(f"      {f.relative_to(d)}")
+        print("    → enquete preuve FICHIER --source URL   (ou ignorez s'ils ne sont pas utiles)")
+    ACTIVE_FILE.unlink(missing_ok=True)
+    journal(d, "Session fermée.")
+    ok(f"Enquête « {meta['nom']} » fermée.")
+
+
+def cmd_liste(_a):
+    act = (active() or {}).get("slug")
+    lignes = []
+    for f in sorted(racine().glob("*/enquete.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        nb = len(registre_lignes(f.parent))
+        ouvertes = sum(1 for s in selecteurs(f.parent) if s["statut"] in ("a_explorer", "en_cours"))
+        lignes.append(("▶" if m["slug"] == act else " ", m["slug"], m["type"], m["statut"],
+                       m.get("persona") or "-", m.get("pays") or "-", str(ouvertes), str(nb), m["cree_le"][:10]))
+    if not lignes:
+        info(f"Aucune enquête dans {racine()}. Créez-en une : enquete nouvelle NOM  (ou essayez : enquete demo)")
+        return
+    tetes = (" ", "ENQUÊTE", "TYPE", "STATUT", "PERSONA", "SORTIE", "PISTES", "PREUVES", "CRÉÉE")
+    larg = [max(len(x[i]) for x in lignes + [tetes]) for i in range(len(tetes))]
+    for l in [tetes] + lignes:
+        print("  ".join(v.ljust(larg[i]) for i, v in enumerate(l)))
+
+
+def cmd_statut(a):
+    act = active()
+    if act:
+        d, meta = charger_meta(act["slug"])
+        info(f"Enquête active : {meta['nom']} (depuis {act['depuis']}) — persona {meta.get('persona') or 'aucune'}")
+        info(f"Dossier : {d}")
+    else:
+        meta = None
+        info("Aucune enquête active.")
+    verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"], forcer=True)
+
+
+def cmd_note(a):
+    d, meta = resoudre(a.enquete)
+    journal(d, " ".join(a.texte))
+    ok(f"Noté dans le journal de « {meta['nom']} ».")
+
+
+def cmd_preuve(a):
+    d, meta = resoudre(a.enquete)
+    for nom in a.fichiers:
+        src = Path(nom).expanduser()
+        if not src.is_file():
+            erreur(f"Fichier introuvable : {src}")
+        dest = d / "preuves" / f"{horodatage_fichier()}_{src.name}"
+        n = 1
+        while dest.exists():
+            dest = d / "preuves" / f"{horodatage_fichier()}_{n}_{src.name}"
+            n += 1
+        (shutil.move if a.deplacer else shutil.copy2)(str(src), str(dest))
+        h = enregistrer_preuve(d, dest, a.source or "", a.note or "")
+        ok(f"{dest.relative_to(d)}  sha256={h}")
+
+
+def cmd_capture(a):
+    d, meta = resoudre(a.enquete)
+    url = a.url if re.match(r"^https?://", a.url) else "https://" + a.url
+    res = verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+    avert("Capture directe : le serveur visé verra votre IP de sortie. "
+          "Préférez une version archivée si la cible ne doit rien remarquer.")
+    hote = urllib.parse.urlsplit(url).hostname or "site"
+    cible = d / "captures" / f"{horodatage_fichier()}_{slug(hote)}"
+    cible.mkdir(parents=True)
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.5"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            corps, entetes, code, finale = r.read(), r.headers, r.status, r.geturl()
+    except urllib.error.HTTPError as e:
+        corps, entetes, code, finale = e.read(), e.headers, e.code, url
+    except Exception as e:  # noqa: BLE001
+        shutil.rmtree(cible, ignore_errors=True)
+        erreur(f"Échec de la capture : {e}")
+    (cible / "page.html").write_bytes(corps)
+    (cible / "entetes.txt").write_text(f"HTTP {code}\nURL demandée : {url}\nURL finale : {finale}\n\n{entetes}", encoding="utf-8")
+    (cible / "contexte.json").write_text(json.dumps({
+        "url": url, "url_finale": finale, "code_http": code, "horodatage_utc": horodatage(),
+        "user_agent": UA, "ip_sortie": res["ip"], "pays_sortie": res["pays"]}, indent=2), encoding="utf-8")
+    fichiers = [cible / "page.html", cible / "entetes.txt", cible / "contexte.json"]
+
+    fx = binaire_firefox()
+    if a.ecran and fx:
+        tmp = cible / ".profil-temp"
+        tmp.mkdir()
+        try:
+            subprocess.run([fx, "--headless", "--no-remote", "--profile", str(tmp), "--window-size=1366,2000",
+                            "--screenshot", str(cible / "ecran.png"), url],
+                           timeout=90, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            avert("Capture d'écran trop longue, abandonnée.")
+        shutil.rmtree(tmp, ignore_errors=True)
+        if (cible / "ecran.png").is_file():
+            fichiers.append(cible / "ecran.png")
+        else:
+            avert("Pas de capture d'écran produite.")
+    elif a.ecran:
+        avert("Firefox introuvable : pas de capture d'écran.")
+
+    for f in fichiers:
+        enregistrer_preuve(d, f, source=url, note=a.note or f"capture HTTP {code}")
+    ok(f"Capture enregistrée : {cible.relative_to(d)} ({len(fichiers)} fichiers)")
+
+    if a.archiver:
+        try:
+            r = urllib.request.urlopen(urllib.request.Request("https://web.archive.org/save/" + url,
+                                                              headers={"User-Agent": UA}), timeout=120)
+            journal(d, f"Archivage Wayback demandé pour {url} → {r.geturl()}")
+            ok(f"Archivé : {r.geturl()}")
+        except Exception as e:  # noqa: BLE001
+            avert(f"Archivage Wayback impossible : {e}")
+
+
+def verifier_registre(d):
+    """Retourne (lignes, liste de messages d'anomalie)."""
+    lignes = registre_lignes(d)
+    prec, problemes = "0" * 64, []
+    for i, l in enumerate(lignes, 1):
+        if calc_chaine(prec, [l[k] for k in REGISTRE_CHAMPS[:-1]]) != l["chaine"]:
+            problemes.append(f"Ligne {i} : chaînage rompu (registre modifié ?) — {l['fichier']}")
+        prec = l["chaine"]
+        f = d / l["fichier"]
+        if not f.is_file():
+            problemes.append(f"Ligne {i} : fichier manquant — {l['fichier']}")
+        elif sha256_fichier(f) != l["sha256"]:
+            problemes.append(f"Ligne {i} : contenu modifié depuis l'enregistrement — {l['fichier']}")
+    return lignes, problemes
+
+
+def cmd_verifier(a):
+    d, meta = resoudre(a.enquete)
+    lignes, problemes = verifier_registre(d)
+    for p in problemes:
+        avert(p)
+    journal(d, f"Vérification du registre : {len(lignes)} preuve(s), {len(problemes)} anomalie(s).")
+    if problemes:
+        erreur(f"{len(problemes)} anomalie(s) sur {len(lignes)} preuve(s).")
+    ok(f"Registre intègre : {len(lignes)} preuve(s), chaînage et empreintes conformes.")
+
+
+def cmd_guide(a):
+    dossier = WS_HOME / "guides"
+    sujet = a.sujet
+    if not sujet:
+        act = active()
+        if act:
+            sujet = charger_meta(act["slug"])[1]["type"]
+    f = dossier / f"{sujet}.md" if sujet else None
+    if not f or not f.is_file():
+        if sujet:
+            avert(f"Pas de guide « {sujet} ».")
+        print("Guides disponibles :")
+        for g in sorted(dossier.glob("*.md")):
+            print(f"  enquete guide {g.stem}")
+        return
+    print(f.read_text(encoding="utf-8"))
+
+
+def cmd_checklist(a):
+    d, meta = resoudre(a.enquete)
+    f = WS_HOME / "guides" / "checklist-opsec.md"
+    points = [m.group(1) for m in re.finditer(r"^- \[ \] (.+)$", f.read_text(encoding="utf-8"), re.M)]
+    if not sys.stdin.isatty():
+        erreur("La checklist est interactive (lancez-la dans un terminal).")
+    print(coul(f"Checklist OPSEC — {meta['nom']}", "1"))
+    non = [p for p in points if not oui_non(p, defaut=False)]
+    journal(d, f"Checklist OPSEC : {len(points) - len(non)}/{len(points)} validés"
+               + (" — à reprendre : " + " | ".join(non) if non else "."))
+    if non:
+        avert(f"{len(non)} point(s) à corriger avant de poursuivre.")
+    else:
+        ok("Tous les points sont validés.")
+
+
+def cmd_archiver(a):
+    d, meta = charger_meta(a.nom)
+    if (active() or {}).get("slug") == meta["slug"]:
+        erreur("Fermez d'abord l'enquête : enquete fermer")
+    dest = racine() / "_archives"
+    dest.mkdir(exist_ok=True)
+    meta["statut"] = "archivee"
+    meta["archivee_le"] = horodatage()
+    sauver_meta(d, meta)
+    journal(d, "Enquête archivée.")
+    archive = dest / f"{meta['slug']}_{horodatage_fichier()}.tar.gz"
+
+    def filtre(ti):
+        if any(x in ti.name for x in ("/cache2", "/startupCache", "/.profil-temp")) or ti.name.endswith(("/lock", "/.parentlock")):
+            return None
+        return ti
+
+    with tarfile.open(archive, "w:gz") as t:
+        t.add(d, arcname=meta["slug"], filter=filtre)
+    if a.chiffrer:
+        if not shutil.which("gpg"):
+            erreur("gpg introuvable : archive non chiffrée laissée en " + str(archive))
+        chiffree = Path(str(archive) + ".gpg")
+        r = subprocess.run(["gpg", "--symmetric", "--cipher-algo", "AES256", "-o", str(chiffree), str(archive)])
+        if r.returncode != 0:
+            erreur("Chiffrement échoué ; archive en clair conservée : " + str(archive))
+        archive.unlink()
+        archive = chiffree
+    h = sha256_fichier(archive)
+    Path(str(archive) + ".sha256").write_text(f"{h}  {archive.name}\n", encoding="utf-8")
+    ok(f"Archive : {archive}\n     sha256 : {h}")
+    if a.supprimer:
+        if not sys.stdin.isatty():
+            erreur("Suppression non faite : confirmation interactive requise.")
+        if input(f"  Tapez « {meta['slug']} » pour supprimer le dossier de travail : ").strip() == meta["slug"]:
+            shutil.rmtree(d)
+            ok("Dossier de travail supprimé (l'archive est conservée).")
+        else:
+            info("Suppression annulée.")
+
+
+def cmd_dossier(a):
+    d, _ = resoudre(a.enquete)
+    print(d)
+
+
+def cmd_notes(a):
+    d, _ = resoudre(a.enquete)
+    f = d / "notes" / "notes.md"
+    ed = os.environ.get("EDITOR")
+    if ed:
+        subprocess.call([ed, str(f)])
+    elif shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", str(f)], start_new_session=True)
+    else:
+        print(f)
+
+
+# --------------------------------------------------------------------------- CSV utilitaires
+def lire_csv(f):
+    if not Path(f).is_file():
+        return []
+    with open(f, newline="", encoding="utf-8") as h:
+        return list(csv.DictReader(h))
+
+
+def ecrire_csv(f, champs, lignes):
+    with open(f, "w", newline="", encoding="utf-8") as h:
+        w = csv.DictWriter(h, fieldnames=champs, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(lignes)
+
+
+# --------------------------------------------------------------------------- sélecteurs (pistes)
+def selecteurs(d):
+    return lire_csv(d / "selecteurs.csv")
+
+
+def ajouter_selecteur(d, type_, valeur, source="", lie_a="", note="", statut="a_explorer"):
+    lignes = selecteurs(d)
+    for l in lignes:
+        if l["type"] == type_ and l["valeur"].strip().lower() == valeur.strip().lower():
+            return l, False
+    if lie_a and lie_a not in {l["id"] for l in lignes}:
+        erreur(f"Sélecteur « {lie_a} » inconnu (voir : enquete pistes --tout).")
+    nid = f"S{len(lignes) + 1:03d}"
+    nouveau = {"id": nid, "type": type_, "valeur": valeur.strip(), "statut": statut, "source": source,
+               "lie_a": lie_a, "note": note, "ajoute_le": horodatage()}
+    lignes.append(nouveau)
+    ecrire_csv(d / "selecteurs.csv", SEL_CHAMPS, lignes)
+    journal(d, f"Sélecteur {nid} ajouté : {type_} « {valeur.strip()} »" + (f" (lié à {lie_a})" if lie_a else ""))
+    return nouveau, True
+
+
+def marquer_selecteur(d, ident, statut):
+    lignes = selecteurs(d)
+    for l in lignes:
+        if l["id"].lower() == ident.lower() or l["valeur"].lower() == ident.lower():
+            l["statut"] = statut
+            ecrire_csv(d / "selecteurs.csv", SEL_CHAMPS, lignes)
+            journal(d, f"Sélecteur {l['id']} ({l['valeur']}) → {STATUTS[statut]}")
+            return l
+    return None
+
+
+def cmd_ajouter(a):
+    d, meta = resoudre(a.enquete)
+    l, nouveau = ajouter_selecteur(d, a.type, a.valeur, a.source or "", (a.lien or "").upper(), a.note or "")
+    if nouveau:
+        ok(f"{l['id']} ajouté : {l['type']} « {l['valeur']} »   → enquete scan {l['type']} {l['valeur']!r}"
+           if l["type"] in SCANS else f"{l['id']} ajouté : {l['type']} « {l['valeur']} »")
+    else:
+        info(f"Déjà connu : {l['id']} ({STATUTS.get(l['statut'], l['statut'])}).")
+
+
+def cmd_pistes(a):
+    d, meta = resoudre(a.enquete)
+    lignes = selecteurs(d)
+    if not a.tout:
+        lignes = [l for l in lignes if l["statut"] in ("a_explorer", "en_cours")]
+    if not lignes:
+        info("Aucune piste ouverte." + ("" if a.tout else " (--tout pour tout voir)"))
+        return
+    tetes = ("ID", "TYPE", "VALEUR", "STATUT", "LIÉ À", "SOURCE")
+    rangs = [(l["id"], l["type"], l["valeur"], STATUTS.get(l["statut"], l["statut"]), l["lie_a"] or "-",
+              (l["source"] or "-")[:50]) for l in lignes]
+    larg = [max(len(x[i]) for x in rangs + [tetes]) for i in range(len(tetes))]
+    for r in [tetes] + rangs:
+        print("  ".join(v.ljust(larg[i]) for i, v in enumerate(r)))
+    a_faire = [l for l in lignes if l["statut"] == "a_explorer" and l["type"] in SCANS]
+    if a_faire:
+        print(f"\n  Suggestion : enquete scan {a_faire[0]['type']} {a_faire[0]['valeur']!r}")
+
+
+def cmd_marquer(a):
+    d, _ = resoudre(a.enquete)
+    l = marquer_selecteur(d, a.ident, a.statut)
+    if not l:
+        erreur(f"Sélecteur « {a.ident} » introuvable.")
+    ok(f"{l['id']} → {STATUTS[a.statut]}")
+
+
+# --------------------------------------------------------------------------- chronologie
+def cmd_chrono(a):
+    d, _ = resoudre(a.enquete)
+    f = d / "chronologie.csv"
+    lignes = lire_csv(f)
+    if a.date:
+        if not a.texte:
+            erreur("Usage : enquete chrono DATE \"événement\" [-s SOURCE]   (DATE au format AAAA-MM-JJ[ HH:MM])")
+        if not re.match(r"^\d{4}(-\d{2}(-\d{2})?)?([ T]\d{2}:\d{2})?$", a.date):
+            avert("Date hors format AAAA-MM-JJ[ HH:MM] : le tri chronologique risque d'être faux.")
+        lignes.append({"date": a.date, "evenement": " ".join(a.texte), "source": a.source or "",
+                       "ajoute_le": horodatage()})
+        lignes.sort(key=lambda l: l["date"])
+        ecrire_csv(f, CHRONO_CHAMPS, lignes)
+        journal(d, f"Chronologie : {a.date} — {' '.join(a.texte)}")
+        ok("Événement ajouté.")
+        return
+    if not lignes:
+        info("Chronologie vide. Ajouter : enquete chrono 2024-05-12 \"Création du compte X\" -s URL")
+    for l in lignes:
+        print(f"  {l['date']:<17} {l['evenement']}" + (f"   [{l['source']}]" if l["source"] else ""))
+
+
+# --------------------------------------------------------------------------- scans automatisés
+def _http_json(url, timeout=60):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def interne_crtsh(q, _dossier):
+    data = _http_json("https://crt.sh/?q=" + urllib.parse.quote("%." + q) + "&output=json", timeout=90)
+    noms = set()
+    for c in data:
+        for n in str(c.get("name_value", "")).splitlines():
+            n = n.strip().lower().lstrip("*.")
+            if n.endswith(q.lower()):
+                noms.add(n)
+    return f"{len(noms)} nom(s) trouvés dans les certificats (crt.sh) :\n" + "\n".join(sorted(noms))
+
+
+def interne_entreprises(q, _dossier):
+    data = _http_json("https://recherche-entreprises.api.gouv.fr/search?per_page=10&q=" + urllib.parse.quote(q))
+    out = [f"{data.get('total_results', '?')} résultat(s) — API Recherche d'entreprises (data.gouv.fr)\n"]
+    for r in data.get("results", []):
+        siege = r.get("siege") or {}
+        out.append(f"■ {r.get('nom_complet')}  — SIREN {r.get('siren')}")
+        out.append(f"  Créée le {r.get('date_creation')} · état {r.get('etat_administratif')} · "
+                   f"activité {r.get('activite_principale')}")
+        out.append(f"  Siège : {siege.get('adresse') or siege.get('geo_adresse') or '?'}")
+        for dg in r.get("dirigeants", [])[:10]:
+            nom = dg.get("denomination") or f"{dg.get('prenoms', '')} {dg.get('nom', '')}".strip()
+            out.append(f"  - {nom} ({dg.get('qualite') or dg.get('type_dirigeant') or '?'})")
+        out.append(f"  https://annuaire-entreprises.data.gouv.fr/entreprise/{r.get('siren')}\n")
+    return "\n".join(out)
+
+
+def interne_gps(q, _dossier):
+    if not shutil.which("exiftool"):
+        return "exiftool absent."
+    r = subprocess.run(["exiftool", "-n", "-json", "-GPSLatitude", "-GPSLongitude", "-DateTimeOriginal", q],
+                       capture_output=True, text=True, timeout=60)
+    try:
+        info_ = json.loads(r.stdout)[0]
+    except (json.JSONDecodeError, IndexError):
+        return "Aucune métadonnée lisible."
+    lat, lon = info_.get("GPSLatitude"), info_.get("GPSLongitude")
+    if lat is None or lon is None:
+        return "Pas de coordonnées GPS dans le fichier (souvent supprimées par les réseaux sociaux)."
+    return (f"Coordonnées GPS : {lat}, {lon}\nDate de prise de vue : {info_.get('DateTimeOriginal', '?')}\n"
+            f"OpenStreetMap : https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}\n"
+            f"Google Maps   : https://www.google.com/maps?q={lat},{lon}\n")
+
+
+# type → liste de (nom, commande | fonction interne)
+SCANS = {
+    "pseudo": [("sherlock", ["sherlock", "{q}", "--print-found"]),
+               ("maigret", ["maigret", "{q}"]),
+               ("socialscan", ["socialscan", "{q}"])],
+    "email": [("holehe", ["holehe", "{q}", "--only-used"]),
+              ("h8mail", ["h8mail", "-t", "{q}"]),
+              ("socialscan", ["socialscan", "{q}"])],
+    "telephone": [("phoneinfoga", ["phoneinfoga", "scan", "-n", "{q}"])],
+    "domaine": [("whois", ["whois", "{q}"]),
+                ("dns-ns", ["dig", "+short", "NS", "{q}"]),
+                ("dns-a", ["dig", "+short", "A", "{q}"]),
+                ("dns-mx", ["dig", "+short", "MX", "{q}"]),
+                ("dns-txt", ["dig", "+short", "TXT", "{q}"]),
+                ("crtsh", interne_crtsh),
+                ("subfinder", ["subfinder", "-silent", "-d", "{q}"]),
+                ("theharvester", ["theHarvester", "-d", "{q}", "-b", "crtsh,duckduckgo"])],
+    "image": [("exiftool", ["exiftool", "-a", "-G1", "{q}"]),
+              ("gps", interne_gps)],
+    "organisation": [("recherche-entreprises", interne_entreprises)],
+}
+SCAN_LOCAL = {"image"}  # ne sortent pas sur le réseau
+
+
+def cmd_scan(a):
+    d, meta = resoudre(a.enquete)
+    type_, valeur = a.type, a.valeur.strip()
+    if type_ not in SCAN_LOCAL:
+        verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+    cible = valeur
+    if type_ == "image":
+        src = Path(valeur).expanduser()
+        if not src.is_file():
+            erreur(f"Fichier introuvable : {src}")
+        if d.resolve() not in src.resolve().parents:
+            dest = d / "preuves" / f"{horodatage_fichier()}_{src.name}"
+            shutil.copy2(src, dest)
+            enregistrer_preuve(d, dest, source=a.source or str(src), note="image analysée (original)")
+            src = dest
+        cible = str(src.resolve())
+        valeur = src.name
+    dossier = d / "exports" / "scans" / f"{horodatage_fichier()}_{type_}_{slug(valeur)[:40] or 'x'}"
+    dossier.mkdir(parents=True)
+
+    print(coul(f"Scan {type_} : {valeur}", "1"))
+    bilan = []
+    for nom, outil in SCANS[type_]:
+        sortie = dossier / f"{nom}.txt"
+        debut = horodatage()
+        if callable(outil):
+            try:
+                texte, code = outil(cible, dossier), 0
+            except Exception as e:  # noqa: BLE001
+                texte, code = f"Erreur : {e}", 1
+            entete = f"# {nom} (intégré) — cible : {cible}\n# début {debut}\n\n"
+        else:
+            if not shutil.which(outil[0]):
+                print(f"  {coul('absent', '33')}  {nom}  (non installé)")
+                bilan.append(f"{nom}: absent")
+                continue
+            cmd = [x.replace("{q}", cible) for x in outil]
+            print(f"  …       {nom}", end="\r", flush=True)
+            try:
+                r = subprocess.run(cmd, cwd=dossier, capture_output=True, text=True, timeout=a.delai)
+                texte, code = r.stdout + ("\n--- stderr ---\n" + r.stderr if r.stderr.strip() else ""), r.returncode
+            except subprocess.TimeoutExpired:
+                texte, code = f"Délai dépassé ({a.delai} s).", 124
+            entete = f"# {' '.join(cmd)}\n# début {debut} — fin {horodatage()} — code retour {code}\n\n"
+        sortie.write_text(entete + texte, encoding="utf-8")
+        etat = coul("ok", "32") if code == 0 else coul(f"code {code}", "33")
+        print(f"  {etat:<7} {nom:<22} {len(texte.splitlines())} ligne(s)")
+        bilan.append(f"{nom}: {code}")
+    for f in sorted(dossier.rglob("*")):
+        if f.is_file():
+            enregistrer_preuve(d, f, source=f"scan {type_} {valeur}", note="sortie d'outil")
+    sel_type = type_ if type_ in SEL_TYPES else "autre"
+    ajouter_selecteur(d, sel_type, valeur, source="scan")
+    marquer_selecteur(d, valeur, "explore")
+    journal(d, f"Scan {type_} « {valeur} » — {', '.join(bilan)} — résultats : `{dossier.relative_to(d)}`")
+    ok(f"Résultats : {dossier}")
+    print("  Lisez-les, puis ajoutez ce qui est pertinent : enquete ajouter TYPE VALEUR --lien ID -s SOURCE")
+
+
+# --------------------------------------------------------------------------- graphe
+def generer_dot(d, meta):
+    couleurs = {"a_explorer": "#fdebd0", "en_cours": "#d6eaf8", "explore": "#d5f5e3", "ecarte": "#e5e7e9"}
+
+    def esc(t):
+        return str(t).replace("\\", "\\\\").replace('"', '\\"')
+
+    l = ['digraph enquete {', '  rankdir=LR; bgcolor="transparent";',
+         '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];',
+         '  edge [color="#888888"];',
+         f'  cible [label="{esc(meta["nom"])}", fillcolor="{meta["couleur_hex"]}", fontcolor="white", shape=ellipse];']
+    for s in selecteurs(d):
+        style = ', style="rounded,filled,dashed"' if s["statut"] == "ecarte" else ""
+        l.append(f'  {s["id"]} [label="{esc(s["type"])}\\n{esc(s["valeur"])}", '
+                 f'fillcolor="{couleurs.get(s["statut"], "#ffffff")}"{style}];')
+        l.append(f'  {s["lie_a"] or "cible"} -> {s["id"]};')
+    l.append("}")
+    return "\n".join(l) + "\n"
+
+
+def dot_vers_svg(dot):
+    if not shutil.which("dot"):
+        return None
+    r = subprocess.run(["dot", "-Tsvg"], input=dot, capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        return None
+    return r.stdout[r.stdout.find("<svg"):]
+
+
+def cmd_graphe(a):
+    d, meta = resoudre(a.enquete)
+    dot = generer_dot(d, meta)
+    (d / "exports" / "graphe.dot").write_text(dot, encoding="utf-8")
+    svg = dot_vers_svg(dot)
+    if svg:
+        (d / "exports" / "graphe.svg").write_text(svg, encoding="utf-8")
+        ok(f"Graphe : {d / 'exports/graphe.svg'}")
+    else:
+        avert("Graphviz (dot) absent : seul le fichier .dot est produit.")
+        ok(f"Graphe : {d / 'exports/graphe.dot'}")
+
+
+# --------------------------------------------------------------------------- rapport
+def cmd_rapport(a):
+    d, meta = resoudre(a.enquete)
+    e = html.escape
+    c = meta["couleur_hex"]
+    notes = (d / "notes" / "notes.md")
+    notes_html = md_vers_html(notes.read_text(encoding="utf-8")) if notes.is_file() else ""
+    sels = selecteurs(d)
+    chrono = lire_csv(d / "chronologie.csv")
+    preuves, problemes = verifier_registre(d)
+    svg = dot_vers_svg(generer_dot(d, meta)) if sels else None
+    tete = preuves[-1]["chaine"] if preuves else "—"
+
+    def tableau(entetes, rangs):
+        if not rangs:
+            return "<p><i>Aucun élément.</i></p>"
+        h = "".join(f"<th>{e(x)}</th>" for x in entetes)
+        b = "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in rangs)
+        return f"<table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>"
+
+    t_sel = tableau(["ID", "Type", "Valeur", "Statut", "Lié à", "Source"],
+                    [[e(s["id"]), e(s["type"]), f"<b>{e(s['valeur'])}</b>", e(STATUTS.get(s["statut"], s["statut"])),
+                      e(s["lie_a"] or "—"), e(s["source"])] for s in sels])
+    t_chr = tableau(["Date", "Événement", "Source"],
+                    [[e(x["date"]), e(x["evenement"]), e(x["source"])] for x in chrono])
+    t_pre = tableau(["#", "Horodatage (UTC)", "Fichier", "SHA-256", "Source", "Note"],
+                    [[str(i), e(p["horodatage_utc"]), e(p["fichier"]), f"<code>{e(p['sha256'])}</code>",
+                      e(p["source"]), e(p["note"])] for i, p in enumerate(preuves, 1)])
+    integrite = (f"<p class='ok'>Registre intègre : {len(preuves)} preuve(s), empreintes et chaînage vérifiés "
+                 f"le {horodatage()}.</p>" if not problemes else
+                 "<p class='ko'>ANOMALIES DÉTECTÉES :</p><ul>" + "".join(f"<li>{e(p)}</li>" for p in problemes) + "</ul>")
+    opsec = ""
+    if a.avec_opsec:
+        jr = (d / "journal.md").read_text(encoding="utf-8") if (d / "journal.md").is_file() else ""
+        opsec = (f"<h2>Annexe — conditions de collecte (confidentiel)</h2><p>Persona : {e(meta.get('persona') or 'aucune')} · "
+                 f"sortie : {e(meta.get('pays') or '—')} · empreinte : {e(meta['empreinte'])}</p>"
+                 f"<h3>Journal</h3>{md_vers_html(jr)}")
+    page = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<title>Rapport — {e(meta['nom'])}</title><style>
+body{{font-family:Georgia,serif;max-width:1000px;margin:auto;padding:30px;color:#222;line-height:1.45}}
+header{{border-bottom:4px solid #c8102e;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end}}
+h1{{margin:0 0 6px}} h2{{color:#a50f24;border-bottom:1px solid #e6d5d7;margin-top:34px}}
+.marque{{display:flex;align-items:center;white-space:nowrap;flex-shrink:0;margin-left:20px;font-family:system-ui,sans-serif;font-weight:700;letter-spacing:.35em;color:#c8102e;font-size:12px;padding-bottom:10px}}
+th{{background:#f7eeef!important}}
+h3{{color:#444}} table{{border-collapse:collapse;width:100%;font-family:system-ui,sans-serif;font-size:12.5px;margin:8px 0}}
+th{{background:#f3f3f3;text-align:left}} td,th{{border:1px solid #ddd;padding:4px 6px;vertical-align:top}}
+code{{font-size:10.5px;word-break:break-all}} .ok{{color:#1e8449;font-weight:bold}} .ko{{color:#c0392b;font-weight:bold}}
+.meta{{color:#666;font-family:system-ui,sans-serif;font-size:13px}} svg{{max-width:100%;height:auto}}
+ul li input{{display:none}}
+@media print{{body{{padding:0}} h2{{page-break-after:avoid}} table{{page-break-inside:auto}}}}
+</style></head><body>
+<header><div><h1>{e(meta['nom'])}</h1>
+<p class="meta">Rapport d'enquête OSINT · {e(TYPES.get(meta['type'], meta['type']))} · ouverte le {e(meta['cree_le'])}
+· rapport généré le {horodatage()}</p></div><div class="marque">{logo_html(40)}KITSUNE</div></header>
+<h2>Synthèse et notes</h2>{notes_html}
+<h2>Sélecteurs et liens</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}
+<h2>Chronologie</h2>{t_chr}
+<h2>Registre des preuves</h2>{integrite}{t_pre}
+<p class="meta">Empreinte de tête du registre (chaînage SHA-256) : <code>{e(tete)}</code><br>
+Toute modification d'une preuve ou d'une ligne du registre change cette valeur.</p>
+{opsec}
+<p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}). Pour un PDF : Fichier → Imprimer → Enregistrer en PDF.</p>
+</body></html>"""
+    sortie = d / "exports" / f"rapport_{horodatage_fichier()}.html"
+    sortie.write_text(page, encoding="utf-8")
+    journal(d, f"Rapport généré : `{sortie.relative_to(d)}`" + (" (avec annexe OPSEC)" if a.avec_opsec else ""))
+    if problemes:
+        avert(f"Le registre présente {len(problemes)} anomalie(s) : elles figurent dans le rapport.")
+    ok(f"Rapport : {sortie}")
+    if a.ouvrir and shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", str(sortie)], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# --------------------------------------------------------------------------- diagnostic d'anonymat
+def cmd_diagnostic(_a):
+    resultats = []
+
+    def r(etat, sujet, detail):
+        resultats.append((etat, sujet, detail))
+
+    vpns = interfaces_vpn()
+    r("OK" if vpns else "ÉCHEC", "VPN", ", ".join(vpns) or "aucune interface VPN active")
+
+    ips = []
+    for url in (CFG["url_verif_ip"], "https://ifconfig.co/json"):
+        try:
+            data = _http_json(url, timeout=8)
+            ips.append((data.get("ip"), (data.get("country") or data.get("country_iso") or "").upper()))
+        except Exception:  # noqa: BLE001
+            pass
+    if not ips:
+        r("ATTENTION", "IP publique", "impossible à vérifier")
+    elif len({i for i, _ in ips}) > 1:
+        r("ATTENTION", "IP publique", "réponses différentes selon le service : " + ", ".join(f"{i} ({p})" for i, p in ips))
+    else:
+        r("OK", "IP publique", f"{ips[0][0]} ({ips[0][1] or '?'})")
+
+    try:
+        ns = re.findall(r"^nameserver\s+(\S+)", Path("/etc/resolv.conf").read_text(), re.M)
+    except OSError:
+        ns = []
+    if any(x.startswith("192.168.") for x in ns):
+        r("ATTENTION", "DNS", f"{', '.join(ns)} : serveur de la box/du réseau local, possible fuite DNS hors VPN")
+    else:
+        r("OK" if ns else "ATTENTION", "DNS", ", ".join(ns) or "aucun serveur lu")
+
+    try:
+        v6 = Path("/proc/sys/net/ipv6/conf/all/disable_ipv6").read_text().strip() == "1"
+    except OSError:
+        v6 = True
+    r("OK" if v6 else "ATTENTION", "IPv6", "désactivé" if v6 else "actif : risque de fuite hors tunnel IPv4")
+
+    ks = "/usr/local/sbin/kitsune-killswitch"
+    if os.path.exists(ks):
+        rc = subprocess.run(["sudo", "-n", ks, "status"], capture_output=True).returncode
+        r({0: "OK", 3: "ÉCHEC"}.get(rc, "ATTENTION"), "Kill-switch",
+          {0: "actif", 3: "inactif : sudo kitsune-killswitch on"}.get(rc, "état inconnu : sudo kitsune-killswitch status"))
+    else:
+        r("ATTENTION", "Kill-switch", "non installé")
+
+    r("OK" if shutil.which("firejail") else "ATTENTION", "Bac à sable", "firejail présent" if shutil.which("firejail") else "firejail absent")
+    pol = any(Path(p).is_file() for p in ("/etc/firefox/policies/policies.json", "/usr/lib/firefox-esr/distribution/policies.json"))
+    r("OK" if pol else "ATTENTION", "Politiques Firefox", "installées" if pol else "absentes")
+    tz = os.environ.get("TZ") or (Path("/etc/timezone").read_text().strip() if Path("/etc/timezone").is_file() else "?")
+    r("OK" if tz in ("UTC", "Etc/UTC") else "ATTENTION", "Fuseau système", tz)
+    hote = os.uname().nodename
+    r("OK" if hote in ("workstation", "localhost", "debian") else "ATTENTION", "Nom d'hôte", hote)
+
+    teintes = {"OK": "32", "ATTENTION": "33", "ÉCHEC": "31"}
+    print(coul("Diagnostic d'anonymat du poste", "1"))
+    for etat, sujet, detail in resultats:
+        print(f"  {coul(etat.ljust(9), teintes[etat])} {sujet:<20} {detail}")
+    echecs = sum(1 for x in resultats if x[0] == "ÉCHEC")
+    print("\n  À compléter dans le navigateur d'une enquête : https://ipleak.net et https://browserleaks.com/webrtc")
+    if echecs:
+        sys.exit(1)
+
+
+# --------------------------------------------------------------------------- démonstration
+def cmd_demo(_a):
+    if (racine() / "demo").exists():
+        erreur("L'enquête « demo » existe déjà (enquete archiver demo --supprimer pour la retirer).")
+    ns = argparse.Namespace(nom="demo", type="pseudo", persona="Camille Durand", pays="FR", vpn="",
+                            description="Enquête d'exemple : relier un pseudonyme à une présence en ligne.",
+                            selecteur="exemple_osint", empreinte="uniforme", langue=None, fuseau=None, couleur="violet")
+    cmd_nouvelle(ns)
+    d = racine() / "demo"
+    s2, _ = ajouter_selecteur(d, "email", "exemple.osint@example.org", source="bio du profil GitHub", lie_a="S001")
+    ajouter_selecteur(d, "domaine", "example.org", source="domaine de l'e-mail", lie_a=s2["id"])
+    ajouter_selecteur(d, "url", "https://github.com/exemple_osint", source="sherlock", lie_a="S001", statut="explore")
+    ajouter_selecteur(d, "pseudo", "exemple-osint", source="variante testée", lie_a="S001", statut="ecarte",
+                      note="homonyme sans lien")
+    marquer_selecteur(d, "S001", "explore")
+    for date, ev, src in [("2019-03-02", "Création du compte GitHub exemple_osint", "https://github.com/exemple_osint"),
+                          ("2021-11-15", "Premier commit signé avec exemple.osint@example.org", "historique git"),
+                          ("2024-06-01", "Dernière activité publique observée", "https://github.com/exemple_osint")]:
+        lignes = lire_csv(d / "chronologie.csv")
+        lignes.append({"date": date, "evenement": ev, "source": src, "ajoute_le": horodatage()})
+        ecrire_csv(d / "chronologie.csv", CHRONO_CHAMPS, sorted(lignes, key=lambda l: l["date"]))
+    capture = d / "preuves" / f"{horodatage_fichier()}_profil-github.txt"
+    capture.write_text("Exemple de capture : profil public exemple_osint\nBio : contact exemple.osint@example.org\n",
+                       encoding="utf-8")
+    enregistrer_preuve(d, capture, source="https://github.com/exemple_osint", note="capture d'exemple")
+    notes = d / "notes" / "notes.md"
+    notes.write_text(notes.read_text(encoding="utf-8").replace(
+        "- Demandeur / finalité :", "- Demandeur / finalité : démonstration de l'outil"), encoding="utf-8")
+    journal(d, "Données de démonstration ajoutées.")
+    cmd_rapport(argparse.Namespace(enquete="demo", avec_opsec=False, ouvrir=False))
+    print("""
+  Explorez la démo :
+    enquete pistes -e demo --tout     enquete chrono -e demo
+    enquete verifier -e demo          enquete ouvrir demo --sans-vpn   (tableau de bord + lanceur)
+""")
+
+
+# --------------------------------------------------------------------------- CLI
+def main():
+    p = argparse.ArgumentParser(prog="enquete", description="Kitsune — enquêtes OSINT cloisonnées : profils, garde-fous, preuves.")
+    p.add_argument("--version", action="version", version=f"enquete {VERSION}")
+    sp = p.add_subparsers(dest="cmd", metavar="COMMANDE")
+
+    def sub(nom, fonction, aide, alias=()):
+        s = sp.add_parser(nom, help=aide, aliases=list(alias), description=aide)
+        s.set_defaults(fn=fonction)
+        return s
+
+    def opt_e(s):
+        s.add_argument("-e", "--enquete", help="enquête visée (défaut : l'enquête active)")
+
+    s = sub("nouvelle", cmd_nouvelle, "créer une enquête cloisonnée", ("new",))
+    s.add_argument("nom")
+    s.add_argument("-t", "--type", choices=list(TYPES))
+    s.add_argument("-p", "--persona", help="nom de l'identité fictive dédiée")
+    s.add_argument("--pays", help="code ISO du pays de sortie VPN attendu (ex. FR)")
+    s.add_argument("--vpn", help="interface VPN dédiée exigée (ex. wg-fr)")
+    s.add_argument("-d", "--description", help="objet de l'enquête")
+    s.add_argument("--empreinte", choices=["uniforme", "persona"],
+                   help="uniforme = anti-pistage Firefox (UTC, en-US) ; persona = langue/fuseau de la persona")
+    s.add_argument("--langue")
+    s.add_argument("--fuseau")
+    s.add_argument("--couleur", choices=list(COULEURS))
+    s.add_argument("-s", "--selecteur", help="sélecteur de départ (pseudo, e-mail, domaine…)")
+
+    s = sub("ouvrir", cmd_ouvrir, "contrôler puis ouvrir le navigateur de l'enquête", ("open",))
+    s.add_argument("nom")
+    s.add_argument("-y", "--oui", action="store_true", help="sauter les rappels interactifs")
+    s.add_argument("--sans-vpn", action="store_true", help="ne pas exiger de VPN (consigné)")
+    s.add_argument("--sans-firejail", action="store_true", help="ne pas isoler le navigateur")
+    s.add_argument("--forcer", action="store_true", help="passer outre un contrôle bloquant (consigné)")
+    s.add_argument("--essai", action="store_true", help="tout préparer sans lancer le navigateur")
+
+    sub("fermer", cmd_fermer, "clore la session de l'enquête active", ("close",))
+    sub("liste", cmd_liste, "lister les enquêtes", ("ls",))
+    sub("statut", cmd_statut, "enquête active, VPN et IP de sortie", ("status",))
+
+    s = sub("note", cmd_note, "ajouter une ligne horodatée au journal", ("log",))
+    s.add_argument("texte", nargs="+")
+    opt_e(s)
+
+    s = sub("preuve", cmd_preuve, "verser un fichier aux preuves (copie + SHA-256 + registre)", ("evidence",))
+    s.add_argument("fichiers", nargs="+")
+    s.add_argument("-s", "--source", help="URL ou origine de l'élément")
+    s.add_argument("-n", "--note")
+    s.add_argument("--deplacer", action="store_true", help="déplacer au lieu de copier")
+    opt_e(s)
+
+    s = sub("capture", cmd_capture, "capturer une page (HTML, en-têtes, contexte, capture d'écran)")
+    s.add_argument("url")
+    s.add_argument("--ecran", action="store_true", help="capture d'écran via Firefox sans interface")
+    s.add_argument("--archiver", action="store_true", help="demander aussi l'archivage sur la Wayback Machine")
+    s.add_argument("-n", "--note")
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
+    opt_e(s)
+
+    s = sub("verifier", cmd_verifier, "vérifier l'intégrité du registre de preuves", ("verify",))
+    opt_e(s)
+
+    s = sub("guide", cmd_guide, "afficher un guide méthodologique")
+    s.add_argument("sujet", nargs="?")
+
+    s = sub("checklist", cmd_checklist, "dérouler la checklist OPSEC complète")
+    opt_e(s)
+
+    s = sub("archiver", cmd_archiver, "archiver une enquête (tar.gz, option chiffrement GPG)", ("archive",))
+    s.add_argument("nom")
+    s.add_argument("--chiffrer", action="store_true")
+    s.add_argument("--supprimer", action="store_true", help="supprimer le dossier de travail après archivage")
+
+    s = sub("ajouter", cmd_ajouter, "ajouter un sélecteur (piste) à l'enquête", ("add",))
+    s.add_argument("type", choices=SEL_TYPES)
+    s.add_argument("valeur")
+    s.add_argument("-l", "--lien", help="ID du sélecteur dont il découle (ex. S001)")
+    s.add_argument("-s", "--source")
+    s.add_argument("-n", "--note")
+    opt_e(s)
+
+    s = sub("pistes", cmd_pistes, "lister les sélecteurs à explorer", ("selecteurs",))
+    s.add_argument("--tout", action="store_true", help="inclure les pistes explorées et écartées")
+    opt_e(s)
+
+    s = sub("marquer", cmd_marquer, "changer le statut d'un sélecteur")
+    s.add_argument("ident", help="ID (S001) ou valeur")
+    s.add_argument("statut", choices=list(STATUTS))
+    opt_e(s)
+
+    s = sub("chrono", cmd_chrono, "chronologie : sans argument liste, sinon ajoute un événement")
+    s.add_argument("date", nargs="?", help="AAAA-MM-JJ[ HH:MM]")
+    s.add_argument("texte", nargs="*")
+    s.add_argument("-s", "--source")
+    opt_e(s)
+
+    s = sub("scan", cmd_scan, "lancer les outils adaptés sur un sélecteur et ranger les résultats")
+    s.add_argument("type", choices=list(SCANS))
+    s.add_argument("valeur", help="valeur (ou chemin du fichier pour image)")
+    s.add_argument("-s", "--source", help="origine (pour une image)")
+    s.add_argument("--delai", type=int, default=600, help="délai max par outil, en secondes (défaut 600)")
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
+    opt_e(s)
+
+    s = sub("graphe", cmd_graphe, "graphe des sélecteurs et de leurs liens (SVG via Graphviz)")
+    opt_e(s)
+
+    s = sub("rapport", cmd_rapport, "générer le rapport HTML de l'enquête (imprimable en PDF)", ("report",))
+    s.add_argument("--avec-opsec", action="store_true", help="ajouter persona et journal en annexe (usage interne)")
+    s.add_argument("--ouvrir", action="store_true", help="ouvrir le rapport après génération")
+    opt_e(s)
+
+    sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))
+    sub("demo", cmd_demo, "créer une enquête de démonstration complète")
+
+    s = sub("dossier", cmd_dossier, "afficher le chemin du dossier de l'enquête", ("path",))
+    opt_e(s)
+    s = sub("notes", cmd_notes, "ouvrir les notes de l'enquête")
+    opt_e(s)
+
+    a = p.parse_args()
+    if not getattr(a, "fn", None):
+        p.print_help()
+        return
+    try:
+        a.fn(a)
+    except KeyboardInterrupt:
+        print()
+        erreur("Interrompu.", 130)
+
+
+if __name__ == "__main__":
+    main()

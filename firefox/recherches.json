@@ -1,0 +1,62 @@
+{
+  "personne": [
+    ["Google — nom exact", "https://www.google.com/search?q=%22{q}%22"],
+    ["Google — LinkedIn", "https://www.google.com/search?q=%22{q}%22+site%3Alinkedin.com"],
+    ["Google — documents PDF", "https://www.google.com/search?q=%22{q}%22+filetype%3Apdf"],
+    ["Google — actualités", "https://www.google.com/search?tbm=nws&q=%22{q}%22"],
+    ["Bing", "https://www.bing.com/search?q=%22{q}%22"],
+    ["Yandex", "https://yandex.com/search/?text=%22{q}%22"],
+    ["DuckDuckGo", "https://duckduckgo.com/?q=%22{q}%22"],
+    ["Annuaire des entreprises (dirigeants)", "https://annuaire-entreprises.data.gouv.fr/rechercher?terme={q}"],
+    ["Pappers", "https://www.pappers.fr/recherche?q={q}"]
+  ],
+  "pseudo": [
+    ["Google — pseudo exact", "https://www.google.com/search?q=%22{q}%22"],
+    ["WhatsMyName", "https://whatsmyname.app/?q={q}"],
+    ["GitHub", "https://github.com/{q}"],
+    ["Reddit", "https://www.reddit.com/user/{q}"],
+    ["X / Twitter", "https://x.com/{q}"],
+    ["Instagram", "https://www.instagram.com/{q}/"],
+    ["TikTok", "https://www.tiktok.com/@{q}"],
+    ["YouTube", "https://www.youtube.com/@{q}"],
+    ["Telegram", "https://t.me/{q}"],
+    ["Twitch", "https://www.twitch.tv/{q}"]
+  ],
+  "email": [
+    ["Google — adresse exacte", "https://www.google.com/search?q=%22{q}%22"],
+    ["Bing", "https://www.bing.com/search?q=%22{q}%22"],
+    ["Have I Been Pwned", "https://haveibeenpwned.com/account/{q}"],
+    ["Intelligence X", "https://intelx.io/?s={q}"],
+    ["GitHub — commits", "https://github.com/search?type=commits&q={q}"]
+  ],
+  "telephone": [
+    ["Google", "https://www.google.com/search?q=%22{q}%22"],
+    ["Bing", "https://www.bing.com/search?q=%22{q}%22"],
+    ["Yandex", "https://yandex.com/search/?text=%22{q}%22"],
+    ["DuckDuckGo", "https://duckduckgo.com/?q=%22{q}%22"]
+  ],
+  "domaine": [
+    ["Google — pages indexées", "https://www.google.com/search?q=site%3A{q}"],
+    ["crt.sh — certificats", "https://crt.sh/?q=%25.{q}"],
+    ["urlscan.io", "https://urlscan.io/search/#domain%3A{q}"],
+    ["Wayback Machine", "https://web.archive.org/web/*/{q}*"],
+    ["ViewDNS — WHOIS", "https://viewdns.info/whois/?domain={q}"],
+    ["ViewDNS — IP partagée", "https://viewdns.info/reverseip/?t=1&host={q}"],
+    ["SecurityTrails — DNS", "https://securitytrails.com/domain/{q}/dns"],
+    ["Shodan", "https://www.shodan.io/search?query=hostname%3A{q}"]
+  ],
+  "ip": [
+    ["Shodan", "https://www.shodan.io/host/{q}"],
+    ["Censys", "https://search.censys.io/hosts/{q}"],
+    ["ipinfo", "https://ipinfo.io/{q}"],
+    ["AbuseIPDB", "https://www.abuseipdb.com/check/{q}"],
+    ["ViewDNS — domaines sur l'IP", "https://viewdns.info/reverseip/?t=1&host={q}"]
+  ],
+  "organisation": [
+    ["Annuaire des entreprises", "https://annuaire-entreprises.data.gouv.fr/rechercher?terme={q}"],
+    ["Pappers", "https://www.pappers.fr/recherche?q={q}"],
+    ["OpenCorporates", "https://opencorporates.com/companies?q={q}"],
+    ["Google — nom exact", "https://www.google.com/search?q=%22{q}%22"],
+    ["Google — LinkedIn", "https://www.google.com/search?q=%22{q}%22+site%3Alinkedin.com%2Fcompany"]
+  ]
+}

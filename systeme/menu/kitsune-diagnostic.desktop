@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diagnostic d'anonymat
+Comment=Vérifier VPN, IP, DNS, IPv6 et kill-switch
+Exec=bash -c "enquete diagnostic; read -r -p 'Entrée pour fermer' _"
+Icon=security-high
+Terminal=true
+Categories=X-Kitsune;

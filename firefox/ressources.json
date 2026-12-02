@@ -1,0 +1,56 @@
+{
+  "Moteurs de recherche": [
+    ["Google", "https://www.google.com"],
+    ["Bing", "https://www.bing.com"],
+    ["DuckDuckGo", "https://duckduckgo.com"],
+    ["Yandex", "https://yandex.com"],
+    ["Startpage", "https://www.startpage.com"]
+  ],
+  "Recherche d'images inversée": [
+    ["Google Lens", "https://lens.google.com"],
+    ["Yandex Images", "https://yandex.com/images/"],
+    ["Bing Visual Search", "https://www.bing.com/visualsearch"],
+    ["TinEye", "https://tineye.com"]
+  ],
+  "Archives du web": [
+    ["Wayback Machine", "https://web.archive.org"],
+    ["archive.today", "https://archive.ph"]
+  ],
+  "Pseudos, e-mails, fuites": [
+    ["WhatsMyName", "https://whatsmyname.app"],
+    ["Epieos", "https://epieos.com"],
+    ["Have I Been Pwned", "https://haveibeenpwned.com"],
+    ["Intelligence X", "https://intelx.io"]
+  ],
+  "Domaines et infrastructure": [
+    ["crt.sh (certificats)", "https://crt.sh"],
+    ["DNSDumpster", "https://dnsdumpster.com"],
+    ["urlscan.io", "https://urlscan.io"],
+    ["ViewDNS", "https://viewdns.info"],
+    ["Shodan", "https://www.shodan.io"],
+    ["Censys", "https://search.censys.io"]
+  ],
+  "Entreprises": [
+    ["Annuaire des entreprises", "https://annuaire-entreprises.data.gouv.fr"],
+    ["Pappers", "https://www.pappers.fr"],
+    ["Infogreffe", "https://www.infogreffe.fr"],
+    ["BODACC", "https://www.bodacc.fr"],
+    ["OpenCorporates", "https://opencorporates.com"]
+  ],
+  "Cartes et géolocalisation": [
+    ["Google Maps", "https://www.google.com/maps"],
+    ["OpenStreetMap", "https://www.openstreetmap.org"],
+    ["Overpass Turbo", "https://overpass-turbo.eu"],
+    ["Géoportail", "https://www.geoportail.gouv.fr"],
+    ["SunCalc (ombres)", "https://www.suncalc.org"]
+  ],
+  "Tests de fuite (à faire au début)": [
+    ["ipleak.net", "https://ipleak.net"],
+    ["BrowserLeaks WebRTC", "https://browserleaks.com/webrtc"],
+    ["DNS Leak Test", "https://www.dnsleaktest.com"]
+  ],
+  "Référentiels": [
+    ["OSINT Framework", "https://osintframework.com"],
+    ["Bellingcat Toolkit", "https://bellingcat.gitbook.io/toolkit"]
+  ]
+}

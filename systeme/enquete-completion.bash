@@ -1,0 +1,29 @@
+# Complétion bash de la commande `enquete`
+_enquete() {
+  local cur prev cmds racine
+  cur="${COMP_WORDS[COMP_CWORD]}"
+  prev="${COMP_WORDS[COMP_CWORD-1]}"
+  cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
+        ajouter pistes marquer chrono scan graphe rapport diagnostic demo dossier notes"
+  racine="$HOME/Enquetes"
+  if (( COMP_CWORD == 1 )); then
+    mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
+  fi
+  case "$prev" in
+    ouvrir|archiver|-e|--enquete)
+      mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
+    scan)
+      mapfile -t COMPREPLY < <(compgen -W "pseudo email telephone domaine image organisation" -- "$cur"); return ;;
+    ajouter)
+      mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
+    guide)
+      mapfile -t COMPREPLY < <(compgen -W "$(find /opt/kitsune/guides -name '*.md' -printf '%f\n' 2>/dev/null | sed 's/\.md$//')" -- "$cur"); return ;;
+    -t|--type)
+      mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine image organisation" -- "$cur"); return ;;
+  esac
+  if [[ "${COMP_WORDS[1]}" == marquer && $COMP_CWORD -eq 3 ]]; then
+    mapfile -t COMPREPLY < <(compgen -W "a_explorer en_cours explore ecarte" -- "$cur"); return
+  fi
+  mapfile -t COMPREPLY < <(compgen -f -- "$cur")
+}
+complete -o filenames -F _enquete enquete kitsune

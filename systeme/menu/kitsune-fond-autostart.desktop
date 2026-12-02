@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kitsune — fond d'écran
+Exec=kitsune-fond --auto
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

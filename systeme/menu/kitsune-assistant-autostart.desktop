@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Kitsune — premier démarrage
+Exec=kitsune-assistant --auto
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

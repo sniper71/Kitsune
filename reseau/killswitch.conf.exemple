@@ -1,0 +1,12 @@
+# Configuration du kill-switch VPN — /etc/kitsune/killswitch.conf
+
+# Interfaces VPN autorisées, séparées par des espaces.
+# Astuce cloisonnement : une interface par pays/persona (wg-fr, wg-de…).
+VPN_INTERFACES="wg0 tun0"
+
+# Points d'entrée de vos serveurs VPN : IP:PORT/PROTO, séparés par des espaces.
+# IP obligatoire (pas de nom de domaine : il faudrait du DNS hors tunnel).
+VPN_ENDPOINTS="203.0.113.10:51820/udp"
+
+# 1 = autoriser le réseau local (partage avec l'hôte, imprimante…). 0 = étanche.
+AUTORISER_LAN=0

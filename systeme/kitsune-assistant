@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Assistant de premier démarrage du poste OSINT.
+#   kitsune-assistant          lance l'assistant
+#   kitsune-assistant --auto   (autostart) ne fait rien si l'assistant a déjà été terminé
+set -uo pipefail
+MARQUEUR="$HOME/.config/kitsune/premier-demarrage-fait"
+
+if [[ "${1:-}" == --auto ]]; then
+  [[ -f "$MARQUEUR" ]] && exit 0
+  for t in x-terminal-emulator xfce4-terminal gnome-terminal konsole xterm; do
+    if command -v "$t" >/dev/null; then exec "$t" -e "$0"; fi
+  done
+  exit 0
+fi
+
+titre() { printf '\n\033[1;31m━━ %s ━━\033[0m\n' "$*"; }
+oui()   { local r; read -r -p "  $1 [O/n] " r; [[ -z "$r" || "$r" =~ ^[oOyY] ]]; }
+
+clear
+cat <<'EOF'
+
+        /\   /\        K I T S U N E
+       /  \_/  \       OSINT · cloisonné · discret
+       \ ◣   ◢ /
+        \  ▾  /        Premier démarrage
+         `---´
+
+   Quelques minutes pour sécuriser votre poste avant votre
+   première enquête. Chaque étape peut être passée, et
+   l'assistant relancé depuis le menu Kitsune.
+EOF
+
+titre "1/6  Mot de passe"
+echo "  Le mot de passe livré avec l'image est public. Changez-le."
+if oui "Changer le mot de passe maintenant ?"; then passwd; fi
+
+titre "2/6  VPN WireGuard"
+cat <<'EOF'
+  Téléchargez le fichier de configuration WireGuard (.conf) chez votre
+  fournisseur VPN (Mullvad, Proton, IVPN…). Pour cloisonner, prenez un
+  fichier par pays/persona et nommez l'interface en conséquence (wg-fr…).
+  (OpenVPN : importez-le via l'icône réseau, puis adaptez le kill-switch.)
+EOF
+while oui "Importer une configuration WireGuard ?"; do
+  read -r -e -p "  Chemin du fichier .conf : " f; f="${f/#\~/$HOME}"
+  [[ -r "$f" ]] || { echo "  Fichier introuvable."; continue; }
+  read -r -p "  Nom de l'interface (lettres, chiffres, -, 15 car. max, ex. wg-fr) : " nom
+  [[ "$nom" =~ ^[a-zA-Z0-9_-]{1,15}$ ]] || { echo "  Nom invalide."; continue; }
+  tmp="$(mktemp -d)"; cp "$f" "$tmp/$nom.conf"
+  ep="$(sed -n -E 's/^[[:space:]]*Endpoint[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' "$tmp/$nom.conf" | head -1)"
+  hote="${ep%:*}"; port="${ep##*:}"
+  if [[ -z "$ep" || -z "$port" ]]; then echo "  Pas de ligne Endpoint lisible."; rm -rf "$tmp"; continue; fi
+  if ! [[ "$hote" =~ ^[0-9.]+$ ]]; then
+    ip="$(getent ahostsv4 "$hote" | awk 'NR==1{print $1}')"
+    [[ -n "$ip" ]] || { echo "  Impossible de résoudre $hote."; rm -rf "$tmp"; continue; }
+    sed -i -E "s|^([[:space:]]*Endpoint[[:space:]]*=[[:space:]]*).*|\1$ip:$port|" "$tmp/$nom.conf"
+    echo "  $hote → $ip (IP fixée pour que le kill-switch n'ait pas besoin de DNS)"
+    hote="$ip"
+  fi
+  if nmcli connection import type wireguard file "$tmp/$nom.conf" >/dev/null; then
+    echo "  Connexion « $nom » importée."
+    nmcli connection up "$nom" >/dev/null && echo "  Tunnel actif."
+  else
+    echo "  Échec de l'import NetworkManager."
+  fi
+  rm -rf "$tmp"
+  echo "  Pensez à supprimer le fichier d'origine (il contient votre clé privée) : $f"
+  if oui "Ajouter ce VPN au kill-switch et l'activer ?"; then
+    ifs=""; eps=""
+    if sudo test -r /etc/kitsune/killswitch.conf; then
+      # shellcheck disable=SC1090
+      eval "$(sudo grep -E '^(VPN_INTERFACES|VPN_ENDPOINTS)=' /etc/kitsune/killswitch.conf)"
+      ifs="${VPN_INTERFACES:-}"; eps="${VPN_ENDPOINTS:-}"
+      [[ "$eps" == *203.0.113.10* ]] && { ifs=""; eps=""; }   # valeurs d'exemple
+    fi
+    ifs="$(echo "$ifs $nom" | xargs)"; eps="$(echo "$eps $hote:$port/udp" | xargs)"
+    printf 'VPN_INTERFACES="%s"\nVPN_ENDPOINTS="%s"\nAUTORISER_LAN=0\n' "$ifs" "$eps" |
+      sudo tee /etc/kitsune/killswitch.conf >/dev/null
+    sudo systemctl enable kitsune-killswitch >/dev/null 2>&1
+    sudo kitsune-killswitch on
+  fi
+done
+
+titre "3/6  Mise à jour des outils"
+if oui "Mettre à jour le système et les outils OSINT maintenant (quelques minutes) ?"; then sudo kitsune-maj; fi
+
+titre "4/6  Diagnostic d'anonymat"
+enquete diagnostic || echo "  → Corrigez les points en ÉCHEC avant une vraie enquête."
+
+titre "5/6  Snapshot"
+cat <<'EOF'
+  Éteignez la VM et prenez un SNAPSHOT « propre » dans votre hyperviseur.
+  Restaurez-le entre deux enquêtes sensibles.
+EOF
+
+titre "6/6  Découverte"
+if oui "Créer l'enquête de démonstration pour découvrir l'outil ?"; then
+  enquete demo && echo "  → Essayez : enquete ouvrir demo --sans-vpn"
+fi
+
+mkdir -p "$(dirname "$MARQUEUR")" && date -u +%FT%TZ >"$MARQUEUR"
+printf '\n  Configuration terminée. Aide : enquete --help · Guides : enquete guide\n\n'
+read -r -p "  Appuyez sur Entrée pour fermer." _

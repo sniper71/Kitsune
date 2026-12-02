@@ -1,0 +1,13 @@
+[Unit]
+Description=Kill-switch VPN du poste OSINT (nftables)
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/kitsune-killswitch on
+ExecStop=/usr/local/sbin/kitsune-killswitch off
+
+[Install]
+WantedBy=multi-user.target

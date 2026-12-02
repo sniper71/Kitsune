@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kitsune — Enquêtes
+Comment=Lister les enquêtes et accéder aux guides
+Exec=bash -c "enquete liste; echo; enquete --help; exec bash"
+Icon=kitsune
+Terminal=true
+Categories=X-Kitsune;

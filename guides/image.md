@@ -1,0 +1,22 @@
+# Guide : image ou vidéo
+
+## Avant de commencer
+- [ ] L'original est versé aux preuves AVANT toute manipulation : `enquete preuve image.jpg --source URL`
+- [ ] On travaille sur une copie dans exports/
+
+## Étapes
+1. Métadonnées : `exiftool image.jpg` (appareil, date, GPS). Les réseaux sociaux les suppriment souvent.
+2. Recherche inversée sur PLUSIEURS moteurs : Google Lens, Yandex (très bon pour visages et lieux), Bing, TinEye (première apparition).
+3. Recadrer des zones (enseigne, bâtiment, paysage) et relancer les recherches sur chaque zone.
+4. Géolocalisation : panneaux, langue, plaques, végétation, sens de circulation, prises électriques ; vérifier sur Google Maps / Street View, OpenStreetMap, Géoportail.
+5. Requête Overpass Turbo pour trouver des combinaisons d'éléments (ex. église + pont + station-service à moins de 200 m).
+6. Chronolocalisation : ombres et SunCalc, météo du jour.
+7. Vidéo : `yt-dlp URL` pour l'original, puis `ffmpeg -i video.mp4 -vf fps=1 exports/img_%04d.png` pour extraire des images clés.
+
+## Pièges
+- Une image ancienne recyclée : chercher la PREMIÈRE apparition
+- Images générées par IA : incohérences (mains, textes, reflets)
+- Ne pas publier de visages de tiers
+
+## À consigner
+- Chaque indice de localisation, avec la vue qui le confirme (capture versée aux preuves)

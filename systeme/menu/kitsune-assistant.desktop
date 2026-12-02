@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Assistant Kitsune
+Comment=Mot de passe, VPN, kill-switch, mise à jour, diagnostic
+Exec=kitsune-assistant
+Icon=kitsune
+Terminal=true
+Categories=X-Kitsune;

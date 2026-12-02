@@ -1,0 +1,42 @@
+# Méthodologie générale d'une enquête OSINT
+
+## 1. Cadrer (avant toute recherche)
+- [ ] La question à laquelle l'enquête doit répondre est écrite en une phrase dans notes/notes.md
+- [ ] Le cadre est légitime : demandeur identifié, finalité claire, droit applicable vérifié (RGPD, vie privée, droit du travail…)
+- [ ] Le périmètre est fixé : ce qu'on cherche, et surtout ce qu'on NE cherche PAS
+- [ ] Le niveau de discrétion est choisi : passif strict (on ne touche pas aux serveurs de la cible) ou semi-passif
+
+## 2. Préparer l'environnement
+1. `enquete nouvelle NOM` : une enquête = un dossier, un profil navigateur, une persona, une sortie VPN.
+2. Persona : créée et « vieillie » AVANT l'enquête, jamais reliée à votre identité réelle ni à une autre enquête.
+3. `enquete checklist` au moins une fois par enquête.
+4. `enquete ouvrir NOM` à chaque session : contrôles VPN/pays, puis navigateur isolé.
+
+## 3. Collecter
+1. Partir des éléments connus (sélecteurs : nom, pseudo, e-mail, téléphone, domaine, image).
+2. Pour chaque sélecteur, suivre le guide dédié : `enquete guide pseudo`, `enquete guide email`…
+3. Chaque nouveau sélecteur trouvé = une nouvelle piste à noter dans « Pistes à explorer ».
+4. Capturer AU MOMENT où on le voit : un contenu peut disparaître dans l'heure.
+   - Page web : extension SingleFile, puis `enquete preuve fichier.html --source URL`
+   - Ou bien : `enquete capture URL --ecran`
+5. Une ligne de journal pour chaque étape significative : `enquete note "…"`
+
+## 4. Vérifier
+- Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »
+- Noter la fiabilité de la source ET de l'information (grille A-F / 1-6)
+- Chercher activement ce qui CONTREDIT votre hypothèse (biais de confirmation)
+- Attention aux homonymes : un même pseudo n'implique pas la même personne
+
+## 5. Documenter et restituer
+- Séparer clairement faits confirmés, hypothèses et pistes abandonnées
+- Chaque fait du rapport renvoie à une preuve du registre (nom de fichier + SHA-256)
+- `enquete verifier` avant de livrer : le registre doit être intègre
+- `enquete archiver NOM --chiffrer` en fin d'enquête
+
+## Pièges classiques
+- Ouvrir un compte personnel « juste deux minutes » dans le navigateur d'enquête
+- Réutiliser une persona d'une enquête à l'autre (elle relie vos enquêtes entre elles)
+- Liker, s'abonner ou voir une story : la cible le voit
+- LinkedIn affiche qui a consulté un profil si vous êtes connecté
+- Cliquer sur un lien raccourci ou traqué envoyé par la cible
+- Ouvrir un document de la cible hors bac à sable (balises de pistage, macros)

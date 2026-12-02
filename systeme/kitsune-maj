@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Mise à jour complète du poste OSINT : système, outils Python, PhoneInfoga, SpiderFoot, outils Go.
+set -uo pipefail
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+U="${SUDO_USER:-}"
+[[ -n "$U" && "$U" != root ]] || U="$(getent passwd 1000 | cut -d: -f1)"
+H="$(getent passwd "$U" | cut -d: -f6)"
+DEST=/opt/kitsune
+ECHECS=()
+etape() { printf '\n\033[1;31m==> %s\033[0m\n' "$*"; }
+essayer() { local n="$1"; shift; if "$@"; then echo "  ok  $n"; else echo "  ÉCHEC  $n"; ECHECS+=("$n"); fi; }
+en_user() { sudo -u "$U" -H env PATH="$H/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"; }
+
+etape "Système (apt)"
+essayer apt bash -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get -y -q full-upgrade && apt-get -y -q autoremove'
+
+etape "Outils Python (pipx, utilisateur $U)"
+essayer pipx en_user pipx upgrade-all
+
+etape "PhoneInfoga"
+essayer phoneinfoga bash -c 'set -e; t=$(mktemp -d)
+  curl -fsSL -o "$t/p.tgz" https://github.com/sundowndev/phoneinfoga/releases/latest/download/phoneinfoga_Linux_x86_64.tar.gz
+  tar -xzf "$t/p.tgz" -C "$t"; install -m755 "$t/phoneinfoga" /usr/local/bin/phoneinfoga; rm -rf "$t"'
+
+if [[ -d "$DEST/outils/spiderfoot/.git" ]]; then
+  etape "SpiderFoot"
+  essayer spiderfoot bash -c "en_user() { sudo -u '$U' -H \"\$@\"; }
+    en_user git -C '$DEST/outils/spiderfoot' pull -q &&
+    en_user '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r '$DEST/outils/spiderfoot/requirements.txt'"
+fi
+
+if command -v go >/dev/null && [[ -x /usr/local/bin/subfinder ]]; then
+  etape "Outils Go"
+  essayer subfinder env GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+fi
+
+date -u +"%Y-%m-%d %H:%M UTC" >/etc/kitsune/derniere-maj
+etape "Terminé"
+((${#ECHECS[@]})) && printf 'Échecs : %s\n' "${ECHECS[*]}" || echo "Tout est à jour."

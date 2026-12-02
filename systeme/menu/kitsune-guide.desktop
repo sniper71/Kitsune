@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Guide de Kitsune
+Exec=xdg-open /opt/kitsune/README.md
+Icon=kitsune
+Terminal=false
+Categories=X-Kitsune;

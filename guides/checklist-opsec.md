@@ -1,0 +1,29 @@
+# Checklist OPSEC (enquete checklist)
+
+## Machine
+- [ ] La VM a été restaurée depuis un snapshot propre, ou est dédiée à cette enquête
+- [ ] Le presse-papiers partagé et le glisser-déposer avec l'hôte sont désactivés
+- [ ] Aucun dossier partagé avec l'hôte n'est monté en écriture
+- [ ] Le système et les outils sont à jour
+
+## Réseau
+- [ ] Le VPN est actif sur la sortie prévue pour cette enquête
+- [ ] Le kill-switch est actif (sudo kitsune-killswitch status)
+- [ ] Un test de fuite DNS/WebRTC a été fait dans cette VM avec ce VPN
+
+## Identité
+- [ ] La persona est dédiée à cette enquête et n'a jamais servi ailleurs
+- [ ] Ses identifiants sont dans KeePassXC, pas dans le navigateur
+- [ ] Le numéro et l'e-mail de la persona ne sont pas liés à moi
+- [ ] La photo de profil de la persona n'est pas une vraie personne retrouvable par recherche inversée
+
+## Comportement
+- [ ] Je ne contacte pas la cible et je n'interagis pas avec ses contenus
+- [ ] Je n'ouvre pas les documents de la cible hors du bac à sable
+- [ ] Je ne clique pas sur des liens raccourcis/traqués sans les avoir développés
+- [ ] Je sais quand m'arrêter : le périmètre est écrit dans les notes
+
+## Données
+- [ ] Les éléments collectés sont rangés dans preuves/ avec leur source
+- [ ] Les données personnelles hors périmètre ne sont pas conservées
+- [ ] L'archive finale sera chiffrée

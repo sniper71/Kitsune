@@ -1,0 +1,18 @@
+/* Bandeau d'enquête — généré par `enquete ouvrir`, ne pas éditer dans le profil. */
+#navigator-toolbox::before {
+  content: "ENQUÊTE : __NOM__   ·   Persona : __PERSONA__   ·   Sortie : __PAYS__";
+  display: block;
+  background: __COULEUR__;
+  color: #ffffff;
+  font-weight: bold;
+  font-size: 13px;
+  text-align: center;
+  padding: 3px 0;
+  letter-spacing: .03em;
+}
+#navigator-toolbox {
+  border-bottom: 3px solid __COULEUR__ !important;
+}
+#TabsToolbar .tabbrowser-tab[selected] .tab-background {
+  border-top: 2px solid __COULEUR__ !important;
+}
