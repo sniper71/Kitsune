@@ -1,0 +1,9 @@
+{
+  "racine": "~/Enquetes",
+  "url_verif_ip": "https://ipinfo.io/json",
+  "interfaces_vpn": ["wg", "tun", "tap", "proton", "mullvad", "nordlynx", "pvpn"],
+  "vpn_obligatoire": true,
+  "firejail": "auto",
+  "langue_par_defaut": "en-US",
+  "fuseau_par_defaut": "UTC"
+}

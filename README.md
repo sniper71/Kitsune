@@ -1,0 +1,162 @@
+# 🦊 Kitsune
+
+> Dans la mythologie japonaise, le kitsune est un renard esprit qui change d'apparence et gagne une queue à chaque étape de sa sagesse.
+> Ici, les déguisements sont vos **personas** et chaque queue est une **enquête cloisonnée**.
+
+Une VM Debian prête pour l'OSINT. Chaque enquête y est **cloisonnée** : elle a son propre navigateur, sa persona, sa sortie VPN, son journal et son registre de preuves. Des **garde-fous** empêchent les erreurs classiques, et des outils **automatisés** collectent, rangent, relient et produisent le rapport.
+
+```
+enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » marche aussi)
+```
+
+## Ce que vous obtenez
+
+**Cloisonnement**
+- Chaque enquête a son propre profil Firefox, enfermé par firejail : le navigateur ne voit que le dossier de l'enquête.
+- Une persona et une sortie VPN (pays, interface) par enquête, contrôlées à chaque ouverture.
+- Une seule enquête ouverte à la fois.
+- Kill-switch nftables : rien ne sort hors VPN.
+
+**Garde-fous**
+- Bandeau de couleur dans le navigateur : nom de l'enquête, persona, pays.
+- Invite du terminal : `[enquête : nom]` en couleur, et **`SANS VPN`** sur fond rouge dès que le tunnel tombe.
+- Refus d'ouvrir si le VPN est absent, si ce n'est pas le bon, si le pays ne correspond pas, ou si une autre enquête est ouverte.
+- Rappels avant chaque session.
+- Alerte à la fermeture pour les téléchargements pas encore versés aux preuves.
+- `--forcer` permet de passer outre, mais c'est toujours écrit dans le journal.
+
+**Guidage**
+- Tableau de bord à l'ouverture du navigateur : fiche de l'enquête, méthode avec cases à cocher, pistes, ressources.
+- **Lanceur de recherches** : vous tapez un pseudo, un e-mail, un domaine… et vous obtenez d'un coup 5 à 10 recherches prêtes à cliquer (dorks Google, plateformes, registres).
+- 9 guides : méthodologie, OPSEC, personne, pseudo, e-mail, téléphone, domaine, image, organisation. Plus une checklist OPSEC interactive.
+
+**Automatisation**
+- `enquete scan pseudo|email|telephone|domaine|image|organisation VALEUR` lance les bons outils. Chaque sortie est rangée, hachée et versée aux preuves, et la piste est marquée comme explorée.
+- Suivi des **pistes** : chaque sélecteur trouvé a un statut et est relié au sélecteur dont il découle.
+- **Chronologie** des événements de l'enquête.
+- **Graphe** des liens entre sélecteurs (Graphviz).
+- **Rapport HTML** imprimable en PDF : notes, graphe, pistes, chronologie, registre des preuves et attestation d'intégrité.
+
+**Preuves**
+- Chaque élément est horodaté en UTC, avec son empreinte SHA-256 et sa source.
+- Le registre est chaîné : chaque ligne contient le hachage de la précédente. `enquete verifier` détecte toute retouche, d'un fichier comme du registre.
+- Captures de pages : HTML, en-têtes, contexte, capture d'écran, archivage Wayback.
+- Archive finale chiffrée (GPG AES-256).
+
+**Intégration au système**
+- Menu « Kitsune » dans les applications.
+- Complétion des commandes avec la touche Tab.
+- Assistant de premier démarrage.
+- `kitsune-maj` met tout à jour (système, outils Python, PhoneInfoga, SpiderFoot).
+- `enquete diagnostic` vérifie l'anonymat du poste : VPN, IP, DNS, IPv6, kill-switch, firejail, fuseau, nom d'hôte.
+
+## Installation (construire la VM)
+
+1. Créez une VM (VirtualBox, VMware ou KVM) : 4 Go de RAM, 40 Go de disque, Debian 12 ou 13 installée depuis l'ISO netinst.
+   - Bureau : **XFCE**. Décochez « serveur SSH ».
+   - Compte utilisateur : **`osint`**, un nom générique plutôt que le vôtre.
+2. Dans les réglages de la VM, **désactivez** le presse-papiers partagé, le glisser-déposer et les dossiers partagés.
+3. Copiez ce dossier dans la VM, puis :
+   ```bash
+   sudo ./install.sh                 # options : --avec-go  --sans-durcissement  --sans-outils
+   ```
+4. Redémarrez. **L'assistant de premier démarrage** s'ouvre et vous guide : nouveau mot de passe, import de votre VPN WireGuard, kill-switch, mise à jour, diagnostic, démo.
+
+## Distribuer une image (OVA)
+
+Une fois la VM installée et testée :
+
+```bash
+unset HISTFILE                                    # cette session ne laissera pas d'historique
+sudo /opt/kitsune/preparer-image.sh --simulation # voir ce qui serait fait, sans rien toucher
+sudo /opt/kitsune/preparer-image.sh              # pour de vrai (confirmations à chaque étape)
+```
+
+Le script retire tout ce qui est personnel ou propre à la machine :
+- VPN, clés WireGuard, Wi-Fi enregistrés ;
+- enquêtes, Téléchargements, bases KeePassXC ;
+- historiques, caches, profils de navigateur, trousseaux, clés SSH et GPG ;
+- journaux, baux DHCP, identifiant machine (`machine-id`), clés d'hôte SSH (régénérées au démarrage) ;
+- votre nom complet dans le compte et le mot de passe root.
+
+Le mot de passe du compte est remis à une valeur connue (`osint` par défaut, `--mdp` pour la changer). L'assistant de premier démarrage est réarmé, puis l'espace libre et le swap sont remplis de zéros pour que l'image compresse bien. Une **vérification finale** liste ce qui reste.
+
+Ensuite :
+1. **Éteignez** la VM, sans la redémarrer : un redémarrage recréerait des identifiants.
+2. Exportez-la (VirtualBox : *Fichier → Exporter un appareil virtuel*, OVF 2.0, sans conserver les adresses MAC).
+3. Publiez l'OVA avec son empreinte : `sha256sum poste-osint.ova > poste-osint.ova.sha256`.
+4. Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand les sites changent.
+
+À la première connexion, l'utilisateur de votre image tombe directement sur l'assistant.
+
+## Déroulé d'une enquête
+
+```bash
+enquete nouvelle "dupont-fraude" -t pseudo -s jdupont75 --persona "Julie Martin" --pays FR --vpn wg-fr
+enquete ouvrir dupont-fraude            # contrôles → navigateur isolé + tableau de bord
+enquete scan pseudo jdupont75           # sherlock + maigret + socialscan, résultats rangés
+enquete ajouter email j.dupont@exemple.fr --lien S001 -s "bio GitHub"
+enquete scan email j.dupont@exemple.fr  # holehe + h8mail + socialscan
+enquete chrono 2021-04-02 "Création du compte GitHub" -s https://github.com/jdupont75
+enquete preuve ~/Enquetes/dupont-fraude/navigateur/Downloads/profil.html -s https://…
+enquete pistes                          # ce qui reste à explorer
+enquete fermer
+enquete rapport --ouvrir                # rapport HTML → Imprimer → PDF
+enquete archiver dupont-fraude --chiffrer
+```
+
+## Toutes les commandes
+
+| Commande | Rôle |
+|---|---|
+| `nouvelle NOM` | créer une enquête (assistant interactif si options absentes) |
+| `ouvrir NOM` | contrôles puis navigateur isolé (`--essai`, `--forcer`, `--sans-vpn`, `-y`) |
+| `fermer` | clore la session, signaler les téléchargements non versés |
+| `liste` · `statut` | vue d'ensemble · enquête active, VPN et IP |
+| `ajouter TYPE VALEUR [--lien ID]` | ajouter une piste (pseudo, email, domaine, ip, url…) |
+| `pistes [--tout]` · `marquer ID STATUT` | suivre les pistes (à explorer, en cours, exploré, écarté) |
+| `scan TYPE VALEUR` | lancer les outils adaptés, ranger et hacher les résultats |
+| `chrono [DATE "événement"]` | lister ou compléter la chronologie |
+| `graphe` · `rapport [--avec-opsec] [--ouvrir]` | graphe des liens · rapport HTML |
+| `note "texte"` | ligne de journal horodatée |
+| `preuve FICHIER… -s URL` · `capture URL [--ecran] [--archiver]` | verser aux preuves · capturer une page |
+| `verifier` | contrôle d'intégrité des preuves |
+| `guide [sujet]` · `checklist` | guides de méthode · checklist OPSEC interactive |
+| `diagnostic` | contrôle d'anonymat du poste |
+| `demo` | enquête d'exemple complète |
+| `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
+| `dossier` · `notes` | chemin du dossier · ouvrir les notes |
+
+Autres commandes du poste : `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
+
+## Structure d'une enquête
+
+```
+~/Enquetes/dupont-fraude/
+├── enquete.json        fiche (type, persona, pays, VPN, couleur, statut)
+├── journal.md          toutes les actions, horodatées UTC
+├── selecteurs.csv      pistes et liens entre elles
+├── chronologie.csv     événements datés
+├── notes/notes.md      cadre, hypothèses, faits confirmés
+├── identite/persona.md fiche de l'identité fictive
+├── preuves/            éléments versés + registre.csv (SHA-256 chaîné)
+├── captures/           captures de pages
+├── exports/            scans/, graphe, rapports
+└── navigateur/         « $HOME » du navigateur isolé (profil + Downloads)
+```
+
+## Personnaliser
+- `branding/` : fond d'écran et icône (voir `branding/LISEZMOI.md`). Remplacez les fichiers en gardant leur nom, puis relancez `install.sh`. Ils vont dans les dossiers système et survivent donc à `preparer-image.sh`.
+- `/opt/kitsune/firefox/recherches.json` : modèles du lanceur de recherches (`{q}` = valeur recherchée).
+- `/opt/kitsune/firefox/ressources.json` : liens du tableau de bord.
+- `/opt/kitsune/firefox/user.js` : préférences Firefox communes.
+- `/opt/kitsune/guides/*.md` : guides (ajoutez les vôtres).
+- `~/.config/kitsune/config.json` : dossier des enquêtes, service de vérification d'IP, noms d'interfaces VPN, VPN obligatoire ou non, firejail.
+
+## Limites à connaître
+- L'outil prévient beaucoup d'erreurs, **pas toutes** : se connecter à un compte personnel reste possible.
+- Les scans interrogent les plateformes depuis votre IP de sortie (VPN). `enquete capture` contacte directement le site visé.
+- Dans une VM en NAT, l'adresse MAC visible sur le réseau local est celle de l'hôte.
+- Le kill-switch exige les **IP** des serveurs VPN. L'assistant les résout pour vous à l'import WireGuard.
+- Faites un test de fuite (ipleak.net, BrowserLeaks WebRTC) avant la première vraie enquête. Les liens sont dans le tableau de bord.
+- Inscrivez chaque enquête dans un cadre légal (RGPD, vie privée). L'OSINT exploite des informations publiques, sans intrusion ni contact avec la cible.
