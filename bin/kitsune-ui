@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+kitsune-ui — interface graphique locale de Kitsune.
+
+Lance un petit serveur web sur 127.0.0.1 (port aléatoire) et ouvre l'interface
+dans le navigateur. Toutes les actions passent par la commande `enquete`, avec
+ses garde-fous (VPN, pays de sortie, une enquête à la fois…).
+
+Sécurité :
+  * écoute uniquement sur 127.0.0.1 ;
+  * jeton secret aléatoire : cookie HttpOnly SameSite=Strict + en-tête X-Kitsune ;
+  * en-têtes Host et Origin vérifiés (contre le « DNS rebinding » et les sites malveillants) ;
+  * fichiers d'enquête (pages capturées…) servis avec une CSP « sandbox » : aucun script exécuté.
+
+Usage : kitsune-ui            ouvre l'interface (démarre le serveur si besoin)
+        kitsune-ui --arreter  arrête le serveur
+"""
+import importlib.util
+import json
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+WS_HOME = Path(os.environ.get("KITSUNE_HOME", ICI.parent))
+ENQUETE = WS_HOME / "bin" / "enquete"
+PAGE = WS_HOME / "ui" / "index.html"
+ETAT = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "kitsune"
+ETAT_UI = ETAT / "ui.json"
+MAX_DEPOT = 500 * 1024 * 1024  # 500 Mo par fichier déposé
+SLUG_RE = re.compile(r"^[a-z0-9_-]{1,80}$")
+
+# Module `enquete` chargé pour les lectures (les actions passent par la commande, avec ses garde-fous)
+_chargeur = SourceFileLoader("enquete_mod", str(ENQUETE))
+_spec = importlib.util.spec_from_loader("enquete_mod", _chargeur)
+E = importlib.util.module_from_spec(_spec)
+_chargeur.exec_module(E)
+
+
+# --------------------------------------------------------------------------- tâches en arrière-plan
+TACHES = {}
+VERROU = threading.Lock()
+
+
+def lancer_tache(args, titre):
+    """Exécute `enquete ARGS` dans un fil séparé ; la sortie est consultable au fil de l'eau."""
+    tid = secrets.token_hex(6)
+    t = {"id": tid, "titre": titre, "lignes": [], "fini": False, "code": None, "debut": time.time()}
+    with VERROU:
+        TACHES[tid] = t
+
+    def travail():
+        try:
+            p = subprocess.Popen([sys.executable, str(ENQUETE)] + args, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                                 env=dict(os.environ, PYTHONUNBUFFERED="1"))
+            for ligne in p.stdout:
+                t["lignes"].append(ligne.rstrip("\n"))
+            t["code"] = p.wait()
+        except Exception as e:  # noqa: BLE001
+            t["lignes"].append(f"[x] {e}")
+            t["code"] = 1
+        t["fini"] = True
+
+    threading.Thread(target=travail, daemon=True).start()
+    # ménage des vieilles tâches
+    with VERROU:
+        for k in [k for k, v in TACHES.items() if v["fini"] and time.time() - v["debut"] > 3600]:
+            TACHES.pop(k, None)
+    return tid
+
+
+def executer(args, delai=120):
+    r = subprocess.run([sys.executable, str(ENQUETE)] + args, stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=delai)
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
+# --------------------------------------------------------------------------- lectures
+def liste_enquetes():
+    act = (E.active() or {}).get("slug")
+    res = []
+    for f in sorted(E.racine().glob("*/enquete.json")):
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        d = f.parent
+        sels = E.selecteurs(d)
+        res.append({
+            "slug": m["slug"], "nom": m["nom"], "type": m["type"], "statut": m.get("statut"),
+            "persona": m.get("persona"), "pays": m.get("pays"), "couleur": m.get("couleur_hex", "#888"),
+            "cree_le": m.get("cree_le"), "description": m.get("description"),
+            "pistes": sum(1 for s in sels if s["statut"] in ("a_explorer", "en_cours")),
+            "preuves": len(E.registre_lignes(d)), "active": m["slug"] == act,
+        })
+    return res
+
+
+def fichiers(dossier, base):
+    if not dossier.is_dir():
+        return []
+    return [{"nom": f.name, "chemin": f.relative_to(base).as_posix(), "taille": f.stat().st_size}
+            for f in sorted(dossier.iterdir()) if f.is_file()]
+
+
+def detail_enquete(slug):
+    d = E.racine() / slug
+    meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
+    scans = []
+    sd = d / "exports" / "scans"
+    if sd.is_dir():
+        for s in sorted(sd.iterdir(), reverse=True):
+            if s.is_dir():
+                scans.append({"nom": s.name, "fichiers": fichiers(s, d)})
+    captures = []
+    cd = d / "captures"
+    if cd.is_dir():
+        for c in sorted(cd.iterdir(), reverse=True):
+            if c.is_dir():
+                captures.append({"nom": c.name, "fichiers": fichiers(c, d)})
+    rapports = [f for f in fichiers(d / "exports", d) if f["nom"].startswith("rapport_")]
+    rapports.reverse()
+    lire = lambda p: p.read_text(encoding="utf-8") if p.is_file() else ""  # noqa: E731
+    return {
+        "meta": meta,
+        "active": (E.active() or {}).get("slug") == slug,
+        "selecteurs": E.selecteurs(d),
+        "chronologie": E.lire_csv(d / "chronologie.csv"),
+        "preuves": E.registre_lignes(d),
+        "journal": lire(d / "journal.md"),
+        "notes": lire(d / "notes" / "notes.md"),
+        "persona": lire(d / "identite" / "persona.md"),
+        "scans": scans, "captures": captures, "rapports": rapports,
+        "telechargements": [f.relative_to(d).as_posix() for f in E.telechargements_non_enregistres(d)],
+        "types_scan": list(E.SCANS), "types_selecteur": E.SEL_TYPES, "statuts": E.STATUTS,
+        "dossier": str(d),
+    }
+
+
+def etat_general():
+    return {
+        "enquetes": liste_enquetes(),
+        "active": (E.active() or {}).get("slug"),
+        "vpn": E.interfaces_vpn(),
+        "version": E.VERSION,
+        "types": E.TYPES, "couleurs": list(E.COULEURS),
+        "checklist": E.CHECKLIST_SESSION,
+        "racine": str(E.racine()),
+    }
+
+
+# --------------------------------------------------------------------------- serveur
+class Gestionnaire(BaseHTTPRequestHandler):
+    server_version = "Kitsune"
+    sys_version = ""
+
+    # ---- utilitaires
+    def log_message(self, fmt, *args):  # journal discret dans ui.log
+        sys.stderr.write("%s %s\n" % (time.strftime("%H:%M:%S"), fmt % args))
+
+    def _envoyer(self, code, corps, type_="application/json; charset=utf-8", entetes=None):
+        if isinstance(corps, (dict, list)):
+            corps = json.dumps(corps, ensure_ascii=False).encode()
+        elif isinstance(corps, str):
+            corps = corps.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", type_)
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        for k, v in (entetes or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corps)
+
+    def _json(self, obj, code=200):
+        self._envoyer(code, obj)
+
+    def _erreur(self, msg, code=400):
+        self._json({"erreur": msg}, code)
+
+    def _hote_valide(self):
+        attendu = f"127.0.0.1:{self.server.server_port}"
+        if self.headers.get("Host") not in (attendu, f"localhost:{self.server.server_port}"):
+            return False
+        origine = self.headers.get("Origin")
+        return origine in (None, f"http://{attendu}", f"http://localhost:{self.server.server_port}")
+
+    def _cookie_ok(self):
+        c = self.headers.get("Cookie", "")
+        return any(p.strip() == f"kt={self.server.jeton}" for p in c.split(";"))
+
+    def _autorise_api(self):
+        return (self._hote_valide() and self._cookie_ok()
+                and secrets.compare_digest(self.headers.get("X-Kitsune", ""), self.server.jeton))
+
+    def _corps_json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 1_000_000:
+            raise ValueError("requête trop volumineuse")
+        return json.loads(self.rfile.read(n) or b"{}") if n else {}
+
+    def _slug(self, s):
+        if not SLUG_RE.match(s or "") or not (E.racine() / s / "enquete.json").is_file():
+            raise LookupError("enquête inconnue")
+        return s
+
+    # ---- GET
+    def do_GET(self):
+        if not self._hote_valide():
+            return self._erreur("hôte refusé", 403)
+        u = urllib.parse.urlsplit(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        chemin = u.path
+
+        if chemin == "/":
+            jeton_url = (q.get("t") or [""])[0]
+            if jeton_url and secrets.compare_digest(jeton_url, self.server.jeton):
+                # pose le cookie puis redirige vers une URL sans jeton
+                self.send_response(303)
+                self.send_header("Set-Cookie", f"kt={self.server.jeton}; HttpOnly; SameSite=Strict; Path=/")
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if not self._cookie_ok():
+                return self._envoyer(403, "<h1>Accès refusé</h1><p>Lancez Kitsune depuis son icône.</p>",
+                                     "text/html; charset=utf-8")
+            page = PAGE.read_text(encoding="utf-8").replace("{{JETON}}", self.server.jeton)
+            return self._envoyer(200, page, "text/html; charset=utf-8", {
+                "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                           "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                           "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
+
+        if chemin == "/logo.png":
+            f = WS_HOME / "branding" / "logo-96.png"
+            return self._envoyer(200, f.read_bytes() if f.is_file() else b"", "image/png")
+
+        if chemin.startswith("/fichier/"):
+            if not self._cookie_ok():
+                return self._erreur("non autorisé", 403)
+            return self._servir_fichier(chemin[len("/fichier/"):])
+
+        if not chemin.startswith("/api/") or not self._autorise_api():
+            return self._erreur("non autorisé", 403)
+        try:
+            if chemin == "/api/etat":
+                return self._json(etat_general())
+            m = re.match(r"^/api/enquete/([^/]+)$", chemin)
+            if m:
+                return self._json(detail_enquete(self._slug(m.group(1))))
+            m = re.match(r"^/api/enquete/([^/]+)/graphe$", chemin)
+            if m:
+                s = self._slug(m.group(1))
+                d = E.racine() / s
+                svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
+                return self._json({"svg": svg})
+            m = re.match(r"^/api/tache/([0-9a-f]+)$", chemin)
+            if m:
+                t = TACHES.get(m.group(1))
+                if not t:
+                    return self._erreur("tâche inconnue", 404)
+                depuis = int((q.get("depuis") or ["0"])[0])
+                return self._json({"lignes": t["lignes"][depuis:], "total": len(t["lignes"]),
+                                   "fini": t["fini"], "code": t["code"], "titre": t["titre"]})
+            return self._erreur("introuvable", 404)
+        except LookupError as e:
+            return self._erreur(str(e), 404)
+        except Exception as e:  # noqa: BLE001
+            return self._erreur(f"erreur interne : {e}", 500)
+
+    def _servir_fichier(self, reste):
+        parties = urllib.parse.unquote(reste).split("/", 1)
+        if len(parties) != 2:
+            return self._erreur("chemin invalide")
+        try:
+            slug = self._slug(parties[0])
+        except LookupError:
+            return self._erreur("enquête inconnue", 404)
+        base = (E.racine() / slug).resolve()
+        cible = (base / parties[1]).resolve()
+        if base not in cible.parents or not cible.is_file() or "navigateur/.mozilla" in cible.as_posix():
+            return self._erreur("fichier refusé", 403)
+        type_ = mimetypes.guess_type(cible.name)[0] or "text/plain"
+        if type_.startswith("text/") or cible.suffix in (".md", ".csv", ".txt", ".json", ".dot", ".log"):
+            type_ = ("text/html" if cible.suffix in (".html", ".htm") else
+                     "image/svg+xml" if cible.suffix == ".svg" else "text/plain") + "; charset=utf-8"
+        # Contenu potentiellement hostile (pages capturées) : aucune exécution de script, origine isolée
+        return self._envoyer(200, cible.read_bytes(), type_, {
+            "Content-Security-Policy": "sandbox; default-src 'none'; img-src data: 'self'; style-src 'unsafe-inline'; media-src 'self'",
+            "Content-Disposition": f"inline; filename*=UTF-8''{urllib.parse.quote(cible.name)}"})
+
+    # ---- POST
+    def do_POST(self):
+        if not self._autorise_api():
+            return self._erreur("non autorisé", 403)
+        u = urllib.parse.urlsplit(self.path)
+        chemin = u.path
+        try:
+            if chemin == "/api/quitter":
+                self._json({"ok": True})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return
+            if chemin == "/api/nouvelle":
+                b = self._corps_json()
+                nom = (b.get("nom") or "").strip()
+                if not nom:
+                    return self._erreur("nom obligatoire")
+                args = ["nouvelle", nom, "-t", b.get("type") or "personne",
+                        "-p", b.get("persona") or "", "--pays", b.get("pays") or "",
+                        "--vpn", b.get("vpn") or "", "-d", b.get("description") or "",
+                        "-s", b.get("selecteur") or "", "--empreinte", b.get("empreinte") or "uniforme"]
+                if b.get("empreinte") == "persona":
+                    args += ["--langue", b.get("langue") or "fr-FR", "--fuseau", b.get("fuseau") or "Europe/Paris"]
+                avant = {p.name for p in E.racine().iterdir()} if E.racine().is_dir() else set()
+                code, sortie = executer(args)
+                nouveau = sorted({p.name for p in E.racine().iterdir()} - avant)
+                return self._json({"code": code, "sortie": sortie, "slug": nouveau[0] if nouveau else None},
+                                  200 if code == 0 else 400)
+            if chemin == "/api/demo":
+                return self._json({"tache": lancer_tache(["demo"], "Enquête de démonstration")})
+            if chemin == "/api/diagnostic":
+                return self._json({"tache": lancer_tache(["diagnostic"], "Diagnostic d'anonymat")})
+            if chemin == "/api/fermer":
+                code, sortie = executer(["fermer"])
+                return self._json({"code": code, "sortie": sortie})
+
+            m = re.match(r"^/api/enquete/([^/]+)/([a-z-]+)$", chemin)
+            if not m:
+                return self._erreur("introuvable", 404)
+            slug, action = self._slug(m.group(1)), m.group(2)
+
+            if action == "preuve-depot":  # corps brut = contenu du fichier
+                return self._depot(slug, urllib.parse.parse_qs(u.query))
+
+            b = self._corps_json()
+            e = ["-e", slug]
+            if action == "ouvrir":
+                args = ["ouvrir", slug, "-y"] + (["--forcer"] if b.get("forcer") else []) \
+                       + (["--sans-vpn"] if b.get("sans_vpn") else [])
+                return self._json({"tache": lancer_tache(args, "Ouverture de la session")})
+            if action == "scan":
+                t, v = b.get("type"), (b.get("valeur") or "").strip()
+                if t not in E.SCANS or not v:
+                    return self._erreur("type ou valeur invalide")
+                if t == "image" and not v.startswith("/"):
+                    v = str(E.racine() / slug / v)
+                return self._json({"tache": lancer_tache(["scan", t, v] + e, f"Scan {t} : {v}")})
+            if action == "capture":
+                url = (b.get("url") or "").strip()
+                if not url:
+                    return self._erreur("URL obligatoire")
+                args = ["capture", url] + e + (["--ecran"] if b.get("ecran") else []) \
+                       + (["--archiver"] if b.get("archiver") else [])
+                return self._json({"tache": lancer_tache(args, f"Capture : {url}")})
+            if action == "rapport":
+                args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else [])
+                return self._json({"tache": lancer_tache(args, "Génération du rapport")})
+            if action == "verifier":
+                return self._json({"tache": lancer_tache(["verifier"] + e, "Vérification des preuves")})
+            if action == "archiver":
+                args = ["archiver", slug] + (["--chiffrer"] if b.get("chiffrer") else [])
+                return self._json({"tache": lancer_tache(args, "Archivage")})
+            if action == "ajouter":
+                args = ["ajouter", b.get("type") or "autre", (b.get("valeur") or "").strip()] + e
+                if b.get("lien"):
+                    args += ["--lien", b["lien"]]
+                if b.get("source"):
+                    args += ["-s", b["source"]]
+                if b.get("note"):
+                    args += ["-n", b["note"]]
+            elif action == "marquer":
+                args = ["marquer", b.get("id") or "", b.get("statut") or ""] + e
+            elif action == "chrono":
+                args = ["chrono", b.get("date") or "", b.get("texte") or ""] + e \
+                       + (["-s", b["source"]] if b.get("source") else [])
+            elif action == "note":
+                args = ["note", b.get("texte") or ""] + e
+            elif action == "preuve-telechargement":
+                f = (E.racine() / slug / (b.get("fichier") or "")).resolve()
+                if (E.racine() / slug / "navigateur" / "Downloads").resolve() not in f.parents:
+                    return self._erreur("fichier refusé", 403)
+                args = ["preuve", str(f)] + e + (["-s", b["source"]] if b.get("source") else []) \
+                       + (["-n", b["note"]] if b.get("note") else [])
+            elif action == "notes":
+                d = E.racine() / slug
+                (d / "notes" / "notes.md").write_text(b.get("contenu") or "", encoding="utf-8")
+                E.journal(d, "Notes modifiées (interface).")
+                return self._json({"code": 0})
+            elif action == "persona":
+                d = E.racine() / slug
+                (d / "identite" / "persona.md").write_text(b.get("contenu") or "", encoding="utf-8")
+                E.journal(d, "Fiche persona modifiée (interface).")
+                return self._json({"code": 0})
+            else:
+                return self._erreur("action inconnue", 404)
+            code, sortie = executer(args)
+            return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+        except LookupError as ex:
+            return self._erreur(str(ex), 404)
+        except (ValueError, json.JSONDecodeError) as ex:
+            return self._erreur(str(ex))
+        except Exception as ex:  # noqa: BLE001
+            return self._erreur(f"erreur interne : {ex}", 500)
+
+    def _depot(self, slug, q):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0 or n > MAX_DEPOT:
+            return self._erreur("fichier vide ou trop volumineux (500 Mo max)")
+        nom = Path((q.get("nom") or ["fichier"])[0]).name or "fichier"
+        nom = re.sub(r"[^\w.\- ()àâäéèêëîïôöùûüç]", "_", nom)[:120]
+        d = E.racine() / slug
+        tmp = d / "preuves" / f".depot-{secrets.token_hex(4)}"
+        tmp.mkdir(parents=True)
+        f = tmp / nom
+        reste = n
+        with open(f, "wb") as h:
+            while reste > 0:
+                bloc = self.rfile.read(min(1 << 20, reste))
+                if not bloc:
+                    break
+                h.write(bloc)
+                reste -= len(bloc)
+        args = ["preuve", str(f), "--deplacer", "-e", slug]
+        for cle, opt in (("source", "-s"), ("note", "-n")):
+            if (q.get(cle) or [""])[0]:
+                args += [opt, q[cle][0]]
+        code, sortie = executer(args)
+        shutil.rmtree(tmp, ignore_errors=True)
+        return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+
+
+# --------------------------------------------------------------------------- démarrage
+def pid_vivant(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, TypeError):
+        return False
+
+
+def lire_etat():
+    try:
+        e = json.loads(ETAT_UI.read_text(encoding="utf-8"))
+        return e if pid_vivant(e.get("pid")) else None
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def serveur():
+    jeton = secrets.token_urlsafe(32)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Gestionnaire)
+    httpd.jeton = jeton
+    ETAT.mkdir(parents=True, exist_ok=True)
+    tmp = ETAT_UI.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"port": httpd.server_port, "jeton": jeton, "pid": os.getpid()}), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(ETAT_UI)
+    try:
+        httpd.serve_forever()
+    finally:
+        ETAT_UI.unlink(missing_ok=True)
+
+
+def ouvrir_navigateur(url):
+    for cmd in (["xdg-open", url], ["firefox-esr", "--new-window", url], ["firefox", "--new-window", url]):
+        if shutil.which(cmd[0]):
+            subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
+def main():
+    if "--serveur" in sys.argv:
+        return serveur()
+    if "--arreter" in sys.argv:
+        e = lire_etat()
+        if e:
+            os.kill(e["pid"], signal.SIGTERM)
+            print("Interface Kitsune arrêtée.")
+        else:
+            print("L'interface Kitsune n'est pas lancée.")
+        return
+    e = lire_etat()
+    if not e:
+        ETAT.mkdir(parents=True, exist_ok=True)
+        journal = open(ETAT / "ui.log", "a")
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--serveur"], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=journal, stderr=journal)
+        for _ in range(50):
+            time.sleep(0.1)
+            e = lire_etat()
+            if e:
+                break
+        if not e:
+            sys.exit("Impossible de démarrer l'interface Kitsune (voir ~/.local/state/kitsune/ui.log).")
+    url = f"http://127.0.0.1:{e['port']}/?t={e['jeton']}"
+    if "--url" in sys.argv or not ouvrir_navigateur(url):
+        print(url)
+
+
+if __name__ == "__main__":
+    main()

@@ -91,12 +91,13 @@ done
 # ---------------------------------------------------------------- outil enquete
 etape "Outil « enquete », guides et configuration Firefox"
 mkdir -p "$DEST/outils"
-for d in bin firefox guides reseau systeme; do rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"; done
+for d in bin firefox guides reseau systeme ui; do rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"; done
 cp "$SRC/README.md" "$SRC/preparer-image.sh" "$DEST/"
 [[ -f "$DEST/config.json" ]] || cp "$SRC/config.json" "$DEST/"
-chmod 755 "$DEST/bin/enquete" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
+chmod 755 "$DEST/bin/enquete" "$DEST/bin/kitsune-ui" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
 chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
+ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
 for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"

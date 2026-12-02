@@ -47,6 +47,7 @@ a{color:var(--rouge-doux)}
 <nav>
   <a href="#bienvenue">Bienvenue</a>
   <a href="#premiers-pas">Premiers pas</a>
+  <a href="#interface">L'interface Kitsune</a>
   <a href="#bureau">Le bureau</a>
   <a href="#enquete">Une enquête de A à Z</a>
   <a href="#garde-fous">Les garde-fous</a>
@@ -83,10 +84,27 @@ a{color:var(--rouge-doux)}
   une fois ces étapes terminées. Restaurez-le entre deux enquêtes sensibles.</p>
 </section>
 
+<section id="interface">
+  <h2>L'interface Kitsune</h2>
+  <p>L'icône <b>Kitsune</b> (le renard, en haut à gauche du bureau) ouvre l'interface graphique : tout le travail d'enquête se fait
+  sans terminal.</p>
+  <ul>
+    <li><b>Mes enquêtes</b> : la liste à gauche et les cartes de l'accueil. Créez-en une avec <b>+ Nouvelle enquête</b>.</li>
+    <li><b>Ouvrir la session</b> : cochez les quatre rappels, Kitsune contrôle le VPN et le pays, puis ouvre le navigateur isolé de l'enquête.</li>
+    <li><b>Pistes</b> : ajoutez chaque élément trouvé, indiquez d'où il découle, changez son statut, et cliquez sur <b>Scanner</b> pour lancer les outils adaptés.</li>
+    <li><b>Scans</b> : la sortie des outils s'affiche en direct, puis les résultats sont rangés et consultables.</li>
+    <li><b>Preuves</b> : glissez-déposez un fichier pour le verser aux preuves, capturez une page par son adresse, versez les téléchargements du navigateur.</li>
+    <li><b>Chronologie</b>, <b>Graphe</b> des liens, <b>Notes</b> et <b>fiche persona</b> (Ctrl+S pour enregistrer), <b>Rapports</b>, <b>Journal</b>.</li>
+  </ul>
+  <p class="astuce">L'interface fonctionne uniquement sur votre machine (adresse 127.0.0.1) et est protégée par une clé secrète :
+  aucun site web ne peut la piloter. Les pages capturées s'y affichent sans exécuter leurs scripts.</p>
+</section>
+
 <section id="bureau">
   <h2>Le bureau</h2>
   <table>
     <tr><th>Icône</th><th>À quoi elle sert</th></tr>
+    <tr><td><b>Kitsune</b></td><td>L'interface graphique : toutes vos enquêtes, sans terminal.</td></tr>
     <tr><td>Nouvelle enquête</td><td>Crée une enquête : nom, type de cible, persona, pays de sortie VPN.</td></tr>
     <tr><td>Ouvrir une enquête</td><td>Choisissez une enquête dans la liste. Les contrôles (VPN, pays) se font, puis son navigateur isolé s'ouvre.</td></tr>
     <tr><td>Mes enquêtes</td><td>Le dossier où tout est rangé : notes, preuves, captures, rapports.</td></tr>

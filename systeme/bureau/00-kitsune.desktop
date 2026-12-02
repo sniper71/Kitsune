@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Kitsune
+Comment=Interface de Kitsune : enquêtes, pistes, scans, preuves, rapports
+Exec=kitsune-ui
+Icon=kitsune
+Terminal=false

@@ -14,6 +14,10 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 
 ## Ce que vous obtenez
 
+**Interface graphique**
+- L'icône **Kitsune** du bureau (ou `kitsune-ui`) ouvre une application web locale : enquêtes, ouverture de session avec les contrôles, pistes, scans en direct, dépôt de preuves par glisser-déposer, capture de pages, chronologie, graphe, notes, persona, rapports et journal.
+- Écoute sur 127.0.0.1 uniquement, avec un jeton secret et une vérification des en-têtes Host et Origin. Les fichiers capturés sont affichés en « sandbox », sans exécuter leurs scripts.
+
 **Cloisonnement**
 - Chaque enquête a son propre profil Firefox, enfermé par firejail : le navigateur ne voit que le dossier de l'enquête.
 - Une persona et une sortie VPN (pays, interface) par enquête, contrôlées à chaque ouverture.
