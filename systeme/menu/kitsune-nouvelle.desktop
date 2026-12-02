@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nouvelle enquête
+Comment=Créer une enquête cloisonnée
+Exec=kitsune-nouvelle
+Icon=kitsune
+Terminal=true
+Categories=X-Kitsune;

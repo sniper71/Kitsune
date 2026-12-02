@@ -26,12 +26,16 @@ if [[ -d "$DEST/outils/spiderfoot/.git" ]]; then
   etape "SpiderFoot"
   essayer spiderfoot bash -c "en_user() { sudo -u '$U' -H \"\$@\"; }
     en_user git -C '$DEST/outils/spiderfoot' pull -q &&
-    en_user '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r '$DEST/outils/spiderfoot/requirements.txt'"
+    { en_user '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r '$DEST/outils/spiderfoot/requirements.txt' ||
+      { sed -E 's/[<>=~!].*\$//' '$DEST/outils/spiderfoot/requirements.txt' > /tmp/sf-req.txt &&
+        en_user '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r /tmp/sf-req.txt; }; }"
 fi
 
 if command -v go >/dev/null && [[ -x /usr/local/bin/subfinder ]]; then
   etape "Outils Go"
   essayer subfinder env GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+  [[ -x /usr/local/bin/gau ]] && essayer gau env GOBIN=/usr/local/bin go install github.com/lc/gau/v2/cmd/gau@latest
+  [[ -x /usr/local/bin/waybackurls ]] && essayer waybackurls env GOBIN=/usr/local/bin go install github.com/tomnomnom/waybackurls@latest
 fi
 
 date -u +"%Y-%m-%d %H:%M UTC" >/etc/kitsune/derniere-maj

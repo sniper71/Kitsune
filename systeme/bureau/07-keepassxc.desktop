@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Coffre de mots de passe
+Comment=KeePassXC : identifiants des personas
+Exec=keepassxc
+TryExec=keepassxc
+Icon=keepassxc
+Terminal=false

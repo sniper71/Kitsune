@@ -1,0 +1,14 @@
+#!/bin/bash
+# Assistant « Nouvelle enquête » (raccourci du bureau)
+R="$HOME/Enquetes"
+printf '\n\033[1;31m━━ KITSUNE · nouvelle enquête ━━\033[0m\n\n'
+read -r -p "  Nom de l'enquête : " nom
+[[ -n "$nom" ]] || exit 0
+avant="$(ls -1 "$R" 2>/dev/null)"
+if ! enquete nouvelle "$nom"; then read -r -p "  Entrée pour fermer" _; exit 1; fi
+slug="$(comm -13 <(echo "$avant" | sort) <(ls -1 "$R" | sort) | head -1)"
+read -r -p "  Ouvrir l'enquête maintenant ? [O/n] " r
+if [[ -z "$r" || "$r" =~ ^[oOyY] ]] && [[ -n "$slug" ]]; then
+  enquete ouvrir "$slug"
+fi
+read -r -p "  Entrée pour fermer cette fenêtre" _

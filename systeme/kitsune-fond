@@ -5,20 +5,32 @@
 #                         ensuite l'utilisateur reste libre de changer de fond.
 F=/usr/share/backgrounds/kitsune/fond-ecran.png
 M="$HOME/.config/kitsune/fond-applique"
+C=xfce4-desktop
 [ "${1:-}" = --auto ] && [ -f "$M" ] && exit 0
-[ -r "$F" ] || exit 0
+[ -r "$F" ] || { echo "Fond introuvable : $F" >&2; exit 1; }
 command -v xfconf-query >/dev/null 2>&1 || exit 0
+[ "${1:-}" = --auto ] && sleep 4        # laisser le bureau démarrer
 
-# xfdesktop crée ses propriétés (une par écran) quelques secondes après l'ouverture de session
-props=""
-for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-  props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$')
-  [ -n "$props" ] && break
-  sleep 1
-done
-[ -n "$props" ] || exit 0
-for p in $props; do xfconf-query -c xfce4-desktop -p "$p" -s "$F"; done
-for p in $(xfconf-query -c xfce4-desktop -l | grep '/image-style$'); do
-  xfconf-query -c xfce4-desktop -p "$p" -s 5   # 5 = zoomé (remplit l'écran)
+# Écrans déjà connus du bureau…
+props=$(xfconf-query -c $C -l 2>/dev/null | grep '/last-image$')
+# …et écrans détectés par xrandr : au premier démarrage, Xfce n'a encore rien enregistré.
+if command -v xrandr >/dev/null 2>&1; then
+  for m in $(xrandr --query 2>/dev/null | awk '/ connected/{print $1}'); do
+    props="$props /backdrop/screen0/monitor$m/workspace0/last-image"
+  done
+fi
+[ -n "$props" ] || props="/backdrop/screen0/monitor0/workspace0/last-image"
+
+# Même fond sur tous les bureaux virtuels
+xfconf-query -c $C -p /backdrop/single-workspace-mode -n -t bool -s true 2>/dev/null \
+  || xfconf-query -c $C -p /backdrop/single-workspace-mode -s true
+xfconf-query -c $C -p /backdrop/single-workspace-number -n -t int -s 0 2>/dev/null \
+  || xfconf-query -c $C -p /backdrop/single-workspace-number -s 0
+
+for p in $(printf '%s\n' $props | sort -u); do
+  base=${p%/last-image}
+  xfconf-query -c $C -p "$p" -n -t string -s "$F" 2>/dev/null || xfconf-query -c $C -p "$p" -s "$F"
+  # 5 = zoomé (remplit l'écran sans déformer)
+  xfconf-query -c $C -p "$base/image-style" -n -t int -s 5 2>/dev/null || xfconf-query -c $C -p "$base/image-style" -s 5
 done
 mkdir -p "$(dirname "$M")" && date -u +%FT%TZ >"$M"

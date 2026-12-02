@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Capture d'écran
+Comment=Capturer et annoter (Flameshot), puis verser aux preuves
+Exec=flameshot gui
+TryExec=flameshot
+Icon=org.flameshot.Flameshot
+Terminal=false

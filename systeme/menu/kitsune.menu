@@ -11,6 +11,12 @@
       <Filename>torbrowser.desktop</Filename>
       <Filename>org.keepassxc.KeePassXC.desktop</Filename>
       <Filename>cherrytree.desktop</Filename>
+      <Filename>org.flameshot.Flameshot.desktop</Filename>
+      <Filename>flameshot.desktop</Filename>
+      <Filename>vlc.desktop</Filename>
+      <Filename>gimp.desktop</Filename>
+      <Filename>webhttrack.desktop</Filename>
+      <Filename>sqlitebrowser.desktop</Filename>
     </Include>
   </Menu>
 </Menu>

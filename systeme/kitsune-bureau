@@ -1,0 +1,23 @@
+#!/bin/bash
+# Crée les raccourcis Kitsune sur le bureau.
+#   kitsune-bureau          (re)crée les raccourcis maintenant
+#   kitsune-bureau --auto   (ouverture de session) une seule fois par compte
+SRC=/opt/kitsune/systeme/bureau
+M="$HOME/.config/kitsune/bureau-cree"
+[[ "${1:-}" == --auto && -f "$M" ]] && exit 0
+[[ "${1:-}" == --auto ]] && sleep 3
+[[ -d "$SRC" ]] || exit 0
+
+D="$(xdg-user-dir DESKTOP 2>/dev/null)"
+[[ -n "$D" && "$D" != "$HOME" ]] || D="$HOME/Bureau"
+mkdir -p "$D"
+for f in "$SRC"/*.desktop; do
+  exe="$(sed -n 's/^TryExec=//p' "$f")"
+  [[ -z "$exe" ]] || command -v "$exe" >/dev/null 2>&1 || continue   # outil absent : pas de raccourci
+  n="$D/$(basename "$f")"
+  install -m755 "$f" "$n"
+  # Xfce 4.18+ : marque le lanceur « de confiance » (sinon il demande confirmation au premier clic)
+  command -v gio >/dev/null 2>&1 && \
+    gio set "$n" metadata::xfce-exe-checksum "$(sha256sum "$n" | cut -d' ' -f1)" 2>/dev/null
+done
+mkdir -p "$(dirname "$M")" && date -u +%FT%TZ >"$M"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tor Browser
+Exec=torbrowser-launcher
+TryExec=torbrowser-launcher
+Icon=torbrowser
+Terminal=false

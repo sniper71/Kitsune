@@ -1101,7 +1101,8 @@ def interne_gps(q, _dossier):
 SCANS = {
     "pseudo": [("sherlock", ["sherlock", "{q}", "--print-found"]),
                ("maigret", ["maigret", "{q}"]),
-               ("socialscan", ["socialscan", "{q}"])],
+               ("socialscan", ["socialscan", "{q}"]),
+               ("social-analyzer", ["social-analyzer", "--username", "{q}"])],
     "email": [("holehe", ["holehe", "{q}", "--only-used"]),
               ("h8mail", ["h8mail", "-t", "{q}"]),
               ("socialscan", ["socialscan", "{q}"])],
@@ -1113,9 +1114,12 @@ SCANS = {
                 ("dns-txt", ["dig", "+short", "TXT", "{q}"]),
                 ("crtsh", interne_crtsh),
                 ("subfinder", ["subfinder", "-silent", "-d", "{q}"]),
-                ("theharvester", ["theHarvester", "-d", "{q}", "-b", "crtsh,duckduckgo"])],
+                ("theharvester", ["theHarvester", "-d", "{q}", "-b", "crtsh,duckduckgo"]),
+                ("dnstwist", ["dnstwist", "--registered", "{q}"]),
+                ("gau", ["gau", "--subs", "{q}"])],
     "image": [("exiftool", ["exiftool", "-a", "-G1", "{q}"]),
-              ("gps", interne_gps)],
+              ("gps", interne_gps),
+              ("ocr", ["tesseract", "{q}", "stdout", "-l", "fra+eng"])],
     "organisation": [("recherche-entreprises", interne_entreprises)],
 }
 SCAN_LOCAL = {"image"}  # ne sortent pas sur le réseau

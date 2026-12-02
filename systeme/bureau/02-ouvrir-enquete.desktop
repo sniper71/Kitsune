@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Ouvrir une enquête
+Comment=Contrôles VPN puis navigateur isolé de l'enquête
+Exec=kitsune-ouvrir
+Icon=document-open
+Terminal=true

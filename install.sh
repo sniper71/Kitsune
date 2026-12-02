@@ -60,12 +60,33 @@ PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git 
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
          whois dnsutils graphviz bash-completion)
 if [[ $OUTILS == 1 ]]; then
-  PAQUETS+=(torbrowser-launcher network-manager-openvpn-gnome cherrytree ffmpeg imagemagick
-            sqlitebrowser xclip tree unzip p7zip-full)
+  PAQUETS+=(
+    # navigation, anonymat
+    torbrowser-launcher network-manager-openvpn-gnome torsocks proxychains4
+    # notes, preuves, médias
+    cherrytree flameshot vlc gimp ffmpeg imagemagick mediainfo poppler-utils
+    tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng httrack webhttrack
+    # domaines et infrastructure (passif / semi-passif)
+    dnstwist dnsrecon whatweb amass recon-ng theharvester
+    # données
+    sqlitebrowser csvkit ripgrep fd-find hashdeep jq xclip tree unzip p7zip-full
+    # compilation (outils Python à dépendances natives, ex. SpiderFoot)
+    build-essential python3-dev libxml2-dev libxslt1-dev libffi-dev libssl-dev
+    # bureau
+    x11-xserver-utils xdg-user-dirs)
 fi
 [[ $AVEC_GO == 1 ]] && PAQUETS+=(golang-go)
 export DEBIAN_FRONTEND=noninteractive
-for p in "${PAQUETS[@]}"; do essayer "apt:$p" apt-get install -y "$p"; done
+# Paquets qui n'existent pas dans toutes les versions de Debian : leur absence n'est pas une erreur
+OPTIONNELS=" theharvester recon-ng amass whatweb dnsrecon dnstwist webhttrack "
+for p in "${PAQUETS[@]}"; do
+  if [[ "$OPTIONNELS" == *" $p "* ]]; then
+    if apt-get install -y "$p" >>"$LOG" 2>&1; then echo "  ok     apt:$p"
+    else echo "  --     apt:$p (indisponible dans cette version de Debian, ignoré)"; fi
+  else
+    essayer "apt:$p" apt-get install -y "$p"
+  fi
+done
 
 # ---------------------------------------------------------------- outil enquete
 etape "Outil « enquete », guides et configuration Firefox"
@@ -73,11 +94,13 @@ mkdir -p "$DEST/outils"
 for d in bin firefox guides reseau systeme; do rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"; done
 cp "$SRC/README.md" "$SRC/preparer-image.sh" "$DEST/"
 [[ -f "$DEST/config.json" ]] || cp "$SRC/config.json" "$DEST/"
-chmod 755 "$DEST/bin/enquete" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image.sh" \
-          "$DEST/systeme/kitsune-maj" "$DEST/systeme/kitsune-assistant"
+chmod 755 "$DEST/bin/enquete" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
+chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
-install -m755 "$DEST/systeme/kitsune-assistant" /usr/local/bin/kitsune-assistant
+for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir; do
+  install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
+done
 mkdir -p /etc/kitsune
 echo "Kitsune — outil enquete $(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$DEST/bin/enquete") — installé le $(date -u +%F)" >/etc/kitsune/version
 
@@ -93,12 +116,14 @@ done
 install -Dm644 "$DEST/systeme/menu/kitsune.directory" /usr/share/desktop-directories/kitsune.directory
 install -Dm644 "$DEST/systeme/menu/kitsune.menu" /etc/xdg/menus/applications-merged/kitsune.menu
 install -Dm644 "$DEST/systeme/menu/kitsune-assistant-autostart.desktop" /etc/xdg/autostart/kitsune-assistant.desktop
+install -Dm644 "$DEST/systeme/menu/kitsune-bureau-autostart.desktop" /etc/xdg/autostart/kitsune-bureau.desktop
+rm -f "$REAL_HOME/.config/kitsune/bureau-cree"   # raccourcis du bureau (re)créés à la prochaine session
 # Lecture de l'état du kill-switch sans mot de passe (pour `enquete diagnostic`)
 echo 'ALL ALL=(root) NOPASSWD: /usr/local/sbin/kitsune-killswitch status' >/etc/sudoers.d/kitsune-killswitch
 chmod 440 /etc/sudoers.d/kitsune-killswitch
 visudo -cf /etc/sudoers.d/kitsune-killswitch >/dev/null || rm -f /etc/sudoers.d/kitsune-killswitch
 ln -sf "$DEST/bin/enquete" /usr/local/bin/kitsune
-echo "  ok     invite (enquête active / SANS VPN), complétion, menu « Kitsune », assistant au premier démarrage"
+echo "  ok     invite (enquête active / SANS VPN), complétion, menu « Kitsune », raccourcis du bureau, assistant"
 
 # ---------------------------------------------------------------- identité visuelle
 etape "Identité visuelle (fond d'écran, icône, écran de connexion)"
@@ -132,7 +157,8 @@ if [[ -f "$DEST/branding/kitsune.png" ]]; then
   echo "  ok     icône : kitsune.png"
 fi
 gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
-[[ -n "${SUDO_USER:-}" ]] && en_user env DISPLAY="${DISPLAY:-}" kitsune-fond >/dev/null 2>&1 || true
+# Le fond sera (ré)appliqué à la prochaine ouverture de session
+rm -f "$REAL_HOME/.config/kitsune/fond-applique"
 install -Dm644 "$DEST/firefox/policies.json" /etc/firefox/policies/policies.json
 [[ -d /usr/lib/firefox-esr ]] && install -Dm644 "$DEST/firefox/policies.json" /usr/lib/firefox-esr/distribution/policies.json
 en_user mkdir -p "$REAL_HOME/Enquetes"
@@ -142,9 +168,21 @@ echo "  ok     enquete → /usr/local/bin/enquete ; enquêtes dans $REAL_HOME/En
 if [[ $OUTILS == 1 ]]; then
   etape "Outils OSINT Python (pipx, pour $REAL_USER)"
   en_user pipx ensurepath >>"$LOG" 2>&1 || true
-  PIPX=(sherlock-project maigret holehe h8mail socialscan waybackpy ghunt yt-dlp
-        "git+https://github.com/laramies/theHarvester.git")
-  for t in "${PIPX[@]}"; do essayer "pipx:${t##*/}" en_user pipx install --force "$t"; done
+  PIPX=(
+    sherlock-project maigret socialscan social-analyzer   # pseudos
+    holehe h8mail ghunt                                   # e-mails
+    ignorant                                              # téléphones
+    instaloader toutatis gallery-dl yt-dlp                # réseaux sociaux, médias
+    waybackpy waymore                                     # archives du web
+    shodan censys                                         # infrastructure (clé API)
+    name-that-hash                                        # identification de hachages
+  )
+  for t in "${PIPX[@]}"; do essayer "pipx:$t" en_user pipx install --force "$t"; done
+  command -v dnstwist >/dev/null || essayer "pipx:dnstwist" en_user pipx install --force dnstwist
+  # theHarvester : paquet Debian si disponible, sinon depuis GitHub
+  if ! command -v theHarvester >/dev/null && ! command -v theharvester >/dev/null; then
+    essayer "pipx:theHarvester" en_user pipx install --force "git+https://github.com/laramies/theHarvester.git"
+  fi
 
   etape "PhoneInfoga"
   essayer phoneinfoga bash -c 'set -e; t=$(mktemp -d)
@@ -155,7 +193,12 @@ if [[ $OUTILS == 1 ]]; then
   essayer spiderfoot bash -c "set -e; rm -rf '$DEST/outils/spiderfoot'
     git clone --depth 1 https://github.com/smicallef/spiderfoot.git '$DEST/outils/spiderfoot'
     python3 -m venv '$DEST/outils/spiderfoot/.venv'
-    '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r '$DEST/outils/spiderfoot/requirements.txt'"
+    '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -U pip wheel
+    if ! '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r '$DEST/outils/spiderfoot/requirements.txt'; then
+      # versions épinglées trop anciennes pour le Python de Debian : on prend les versions récentes
+      sed -E 's/[<>=~!].*$//' '$DEST/outils/spiderfoot/requirements.txt' > /tmp/sf-req.txt
+      '$DEST/outils/spiderfoot/.venv/bin/pip' install -q -r /tmp/sf-req.txt
+    fi"
   cat >/usr/local/bin/spiderfoot <<EOF
 #!/bin/sh
 cd "$DEST/outils/spiderfoot" && exec "$DEST/outils/spiderfoot/.venv/bin/python" sf.py "\$@"
@@ -166,6 +209,8 @@ EOF
   if [[ $AVEC_GO == 1 ]]; then
     etape "Outils Go"
     essayer subfinder env GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+    essayer gau env GOBIN=/usr/local/bin go install github.com/lc/gau/v2/cmd/gau@latest
+    essayer waybackurls env GOBIN=/usr/local/bin go install github.com/tomnomnom/waybackurls@latest
   fi
 fi
 

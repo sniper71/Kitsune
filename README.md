@@ -43,6 +43,20 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Captures de pages : HTML, en-têtes, contexte, capture d'écran, archivage Wayback.
 - Archive finale chiffrée (GPG AES-256).
 
+**Bureau prêt à l'emploi**
+- Raccourcis sur le bureau : Nouvelle enquête, Ouvrir une enquête, Mes enquêtes, Diagnostic, Boîte à outils, Tor Browser, Coffre de mots de passe, Capture d'écran, Mise à jour, Guide.
+
+**Une cinquantaine d'outils**, présentés dans `enquete guide outils` (ou le raccourci « Boîte à outils ») :
+- pseudos : Sherlock, Maigret, socialscan, social-analyzer ;
+- e-mails : Holehe, h8mail, GHunt ;
+- téléphones : PhoneInfoga, ignorant ;
+- réseaux sociaux : Instaloader, Toutatis, gallery-dl, yt-dlp ;
+- domaines : theHarvester, subfinder, Amass, dnstwist, dnsrecon, WhatWeb, recon-ng, SpiderFoot, Shodan, Censys ;
+- archives : waybackpy, waymore, gau, waybackurls, HTTrack ;
+- médias : ExifTool, Tesseract (OCR), poppler, MediaInfo, FFmpeg, mat2, Flameshot, GIMP, VLC ;
+- données : ripgrep, fd, csvkit, jq, name-that-hash, hashdeep, DB Browser for SQLite ;
+- anonymat : Tor Browser, torsocks, proxychains, KeePassXC.
+
 **Intégration au système**
 - Menu « Kitsune » dans les applications.
 - Complétion des commandes avec la touche Tab.

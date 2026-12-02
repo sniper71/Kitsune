@@ -1,0 +1,17 @@
+#!/bin/bash
+# Choisir puis ouvrir une enquête (raccourci du bureau).  --dossier : ouvre le dossier des enquêtes.
+R="$HOME/Enquetes"
+if [[ "${1:-}" == --dossier ]]; then mkdir -p "$R"; exec xdg-open "$R"; fi
+
+mapfile -t L < <(find "$R" -mindepth 2 -maxdepth 2 -name enquete.json -printf '%h\n' 2>/dev/null \
+                 | xargs -r -n1 basename | grep -v '^_' | sort)
+printf '\n\033[1;31m━━ KITSUNE · ouvrir une enquête ━━\033[0m\n\n'
+if ((${#L[@]} == 0)); then
+  echo "  Aucune enquête pour l'instant : utilisez « Nouvelle enquête » sur le bureau."
+  read -r -p "  Entrée pour fermer" _; exit 0
+fi
+enquete liste; echo
+PS3=$'\n  Numéro de l\'enquête à ouvrir : '
+select e in "${L[@]}"; do [[ -n "$e" ]] && break; done
+enquete ouvrir "$e"
+read -r -p "  Entrée pour fermer cette fenêtre (le navigateur reste ouvert)" _
