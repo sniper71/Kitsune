@@ -75,6 +75,16 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 
 **Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
 
+**Entretien et fiabilité**
+- **Diagnostic réseau** (bouton « Réseau », `enquete reseau`) : pas d'Internet ? Kitsune vérifie la carte, l'adresse IPv4, le DHCP, la passerelle, le DNS (UDP et TCP), le kill-switch et l'IPv6, puis affiche la cause probable et la commande pour réparer.
+- **Mises à jour depuis l'interface** : un bandeau annonce une nouvelle version publiée sur GitHub, « Mettre à jour » ouvre un terminal (`sudo kitsune-maj kitsune`). La version précédente est conservée : `sudo kitsune-maj retour`.
+- **Outils mis à jour chaque semaine** automatiquement, seulement si un VPN est actif (`/var/log/kitsune-maj.log`).
+
+**Personnalisation**
+- **Vos propres outils** dans les scans, par un simple fichier `~/.config/kitsune/outils-perso.json` (exemple : `guides/outils-perso.exemple.json`) : bac à sable, preuves et santé des outils comme les autres.
+- **Rapports à votre image** : logo, organisation, mentions en bas de page, couleur.
+- **Frise chronologique** interactive.
+
 **Formation**
 - **Mode formation** : 3 exercices guidés (e-mail d'hameçonnage, photo à géolocaliser, pivot à partir d'un pseudo) sur des cibles entièrement fictives, hors ligne, avec indices et corrigé. Idéal pour débuter, ou pour une école.
 
@@ -135,7 +145,8 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - réseaux sociaux : Instaloader, Toutatis, gallery-dl, yt-dlp ; recherches Bluesky, Mastodon, Telegram ;
 - organisations : API Recherche d'entreprises, CrossLinked, metagoofil ;
 - cryptomonnaies : Blockchair (Bitcoin, Ethereum) ;
-- domaines : theHarvester, subfinder, Amass, dnstwist, dnsrecon, WhatWeb, recon-ng, SpiderFoot, Shodan, Censys ;
+- domaines : theHarvester, subfinder, Amass, dnstwist, dnsrecon, WhatWeb, recon-ng, SpiderFoot, Shodan, Censys, httpx, dnsx ;
+- analyse : Gephi (graphes), OpenRefine (tableaux) ; QGIS en option (`--avec-qgis`) ; mosint (e-mails) avec `--avec-go` ;
 - archives : waybackpy, waymore, gau, waybackurls, HTTrack ;
 - médias : ExifTool, Tesseract (OCR), poppler, MediaInfo, FFmpeg, Whisper (transcription locale), mat2, Flameshot, GIMP, VLC ;
 - documents de la cible : Dangerzone (version sûre) ;
@@ -154,11 +165,12 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 
 1. Créez une VM (VirtualBox, VMware ou KVM) : 4 Go de RAM, 40 Go de disque, Debian 12 ou 13 installée depuis l'ISO netinst.
    - Bureau : **XFCE**. Décochez « serveur SSH ».
+   - Partitionnement : **« Assisté – utiliser un disque entier avec LVM chiffré »** (recommandé). Sans cela, qui récupère le fichier de la VM peut lire tout ce qui n'est pas dans une enquête chiffrée. Si vous distribuez l'image, l'assistant de premier démarrage propose à chaque utilisateur de changer cette phrase de passe.
    - Compte utilisateur : **`osint`**, un nom générique plutôt que le vôtre.
 2. Dans les réglages de la VM, **désactivez** le presse-papiers partagé, le glisser-déposer et les dossiers partagés.
 3. Copiez ce dossier dans la VM, puis :
    ```bash
-   sudo bash install.sh              # options : --avec-ia  --avec-go  --sans-durcissement  --sans-outils
+   sudo bash install.sh              # options : --avec-ia  --avec-qgis  --avec-go  --sans-durcissement  --sans-outils
    ```
 4. Redémarrez. **L'assistant de premier démarrage** s'ouvre et vous guide : nouveau mot de passe, import de votre VPN WireGuard, kill-switch, mise à jour, diagnostic, démo.
 
@@ -246,6 +258,10 @@ enquete archiver dupont-fraude --chiffrer
 | `overpass [MODELE] [--texte X]` | requêtes Overpass Turbo |
 | `recherche-image FICHIER` | recherche inversée dans le navigateur de l'enquête |
 | `resumer [FICHIER]` | résumé / brouillon de synthèse par IA locale |
+| `reseau` | diagnostic réseau : cause probable et remède |
+| `version` | version installée et version disponible sur GitHub |
+| `outils-perso` | vos outils ajoutés aux scans |
+| `style-rapport --logo F --organisation X --mentions Y --couleur #RRGGBB` | rapports à votre image |
 | `jetable` | navigateur jetable hors enquête |
 | `rapport --pdf [--signer] [--horodater]` | rapport HTML + PDF, signé, horodaté |
 | `persona [liste\|ajouter\|voir\|modifier\|compte\|griller\|verifier]` | gérer les personas et leurs comptes |
@@ -262,7 +278,7 @@ enquete archiver dupont-fraude --chiffrer
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 
-Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`, `sudo kitsune-netns importer FICHIER.conf NOM` (VPN isolé).
+Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour des outils), `sudo kitsune-maj kitsune` (nouvelle version de Kitsune), `sudo kitsune-maj retour` (version précédente), `sudo kitsune-killswitch on|off|status`, `sudo kitsune-netns importer FICHIER.conf NOM` (VPN isolé).
 
 ## Structure d'une enquête
 

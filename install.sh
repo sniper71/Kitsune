@@ -1,25 +1,27 @@
 #!/usr/bin/env bash
 # =====================================================================
 #  Poste de travail OSINT — installation sur Debian 12/13 (amd64)
-#  Usage : sudo bash install.sh [--avec-go] [--avec-ia] [--sans-durcissement] [--sans-outils]
+#  Usage : sudo bash install.sh [--avec-go] [--avec-ia] [--avec-qgis] [--sans-durcissement] [--sans-outils]
 # =====================================================================
 set -uo pipefail
 
 usage() {
   cat <<'EOF'
 sudo ./install.sh [options]
-  --avec-go            installe aussi Go + subfinder (plus long)
+  --avec-go            installe aussi Go, puis compile subfinder, gau, waybackurls et mosint (plus long)
   --avec-ia            installe l'IA locale (Ollama + modèle qwen2.5:3b, ~2 Go) pour les résumés
+  --avec-qgis          installe QGIS (cartographie avancée, ~1 Go)
   --sans-durcissement  ne touche pas au système (fuseau, nom d'hôte, MAC, IPv6, services)
   --sans-outils        n'installe que l'outil `enquete`, Firefox et le kill-switch
 EOF
 }
 
-AVEC_GO=0; AVEC_IA=0; DURCIR=1; OUTILS=1
+AVEC_GO=0; AVEC_IA=0; AVEC_QGIS=0; DURCIR=1; OUTILS=1
 for arg in "$@"; do
   case "$arg" in
     --avec-go) AVEC_GO=1 ;;
     --avec-ia) AVEC_IA=1 ;;
+    --avec-qgis) AVEC_QGIS=1 ;;
     --sans-durcissement) DURCIR=0 ;;
     --sans-outils) OUTILS=0 ;;
     -h|--help) usage; exit 0 ;;
@@ -93,6 +95,13 @@ done
 # ---------------------------------------------------------------- outil enquete
 etape "Outil « enquete », guides et configuration Firefox"
 mkdir -p "$DEST/outils"
+# Version installée conservée : retour arrière possible avec « sudo kitsune-maj retour »
+if [[ -f "$DEST/bin/enquete" ]]; then
+  rm -rf /opt/kitsune.precedent && mkdir -p /opt/kitsune.precedent
+  for d in bin firefox formation guides reseau systeme tests ui; do [[ -d "$DEST/$d" ]] && cp -a "$DEST/$d" /opt/kitsune.precedent/; done
+  for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
+fi
+mkdir -p /etc/kitsune && echo "$SRC" >/etc/kitsune/source
 for d in bin firefox formation guides reseau systeme tests ui; do
   [[ -d "$SRC/$d" ]] || continue
   rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"
@@ -140,6 +149,11 @@ ln -sf "$DEST/bin/enquete" /usr/local/bin/kitsune
 install -Dm644 "$DEST/systeme/kitsune-surveillance.service" /etc/systemd/user/kitsune-surveillance.service
 install -Dm644 "$DEST/systeme/kitsune-surveillance.timer" /etc/systemd/user/kitsune-surveillance.timer
 systemctl --global enable kitsune-surveillance.timer >>"$LOG" 2>&1 || true
+# Mise à jour hebdomadaire des outils (seulement si un VPN est actif ; journal : /var/log/kitsune-maj.log)
+install -Dm644 "$DEST/systeme/kitsune-maj-outils.service" /etc/systemd/system/kitsune-maj-outils.service
+install -Dm644 "$DEST/systeme/kitsune-maj-outils.timer" /etc/systemd/system/kitsune-maj-outils.timer
+systemctl daemon-reload >>"$LOG" 2>&1 || true
+systemctl enable kitsune-maj-outils.timer >>"$LOG" 2>&1 || true
 echo "  ok     invite (enquête active / SANS VPN), complétion, menu « Kitsune », raccourcis du bureau, assistant"
 
 # ---------------------------------------------------------------- identité visuelle
@@ -267,6 +281,16 @@ if [[ $OUTILS == 1 ]]; then
     command -v dangerzone-cli >/dev/null || { rm -f /etc/apt/sources.list.d/fpf-apt-tools.list; echo "  --     Dangerzone indisponible : repli « PDF uniquement » utilisé par enquete securiser"; }
   fi
 
+  etape "Java (OpenRefine) et lanceurs de Gephi / OpenRefine"
+  essayer "apt:default-jre" apt-get install -y -q default-jre
+  printf '#!/bin/sh\nexec /opt/kitsune/outils/gephi/bin/gephi "$@"\n' >/usr/local/bin/gephi
+  printf '#!/bin/sh\n# OpenRefine : serveur local (127.0.0.1:3333), ses projets restent sur la machine\nexec /opt/kitsune/outils/openrefine/refine -i 127.0.0.1 "$@"\n' >/usr/local/bin/openrefine
+  chmod 755 /usr/local/bin/gephi /usr/local/bin/openrefine
+  if [[ $AVEC_QGIS == 1 ]]; then
+    etape "QGIS (cartographie)"
+    essayer "apt:qgis" apt-get install -y -q qgis
+  fi
+
   if [[ $AVEC_IA == 1 ]]; then
     etape "IA locale (Ollama, écoute sur 127.0.0.1 uniquement) + modèle de résumé"
     if ! command -v ollama >/dev/null; then
@@ -302,6 +326,8 @@ EOF
     essayer subfinder env GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
     essayer gau env GOBIN=/usr/local/bin go install github.com/lc/gau/v2/cmd/gau@latest
     essayer waybackurls env GOBIN=/usr/local/bin go install github.com/tomnomnom/waybackurls@latest
+    # mosint (e-mails) : compilé depuis les sources ; il exige un fichier ~/.mosint.yaml (clés des services)
+    essayer mosint env GOBIN=/usr/local/bin go install github.com/alpkeskin/mosint/v3/cmd/mosint@latest
   fi
 fi
 
@@ -327,15 +353,26 @@ if [[ $DURCIR == 1 ]]; then
   essayer "nom d'hôte générique" bash -c 'hostnamectl set-hostname workstation &&
     sed -i -E "s/^127\.0\.1\.1.*/127.0.1.1\tworkstation/" /etc/hosts'
   mkdir -p /etc/NetworkManager/conf.d
-  cat >/etc/NetworkManager/conf.d/90-kitsune-mac.conf <<'EOF'
+  # Machine virtuelle : la carte réseau virtuelle doit utiliser SA MAC d origine (« permanent ») (le NAT de VirtualBox ne répond qu'à elle :
+  # une MAC aléatoire empêche d'obtenir une adresse IPv4). Derrière le NAT, la MAC de la VM n'est de toute façon
+  # jamais visible à l'extérieur. Machine physique : MAC aléatoire en Wi-Fi, stable par réseau en filaire.
+  if systemd-detect-virt -q 2>/dev/null; then MAC_FILAIRE=permanent; else MAC_FILAIRE=stable; fi
+  cat >/etc/NetworkManager/conf.d/90-kitsune-mac.conf <<EOF
 [device]
 wifi.scan-rand-mac-address=yes
 
 [connection]
 wifi.cloned-mac-address=random
-ethernet.cloned-mac-address=random
+ethernet.cloned-mac-address=$MAC_FILAIRE
 EOF
-  echo "  ok     adresses MAC aléatoires (NetworkManager)"
+  # Les connexions existantes reprennent ce réglage (les versions précédentes imposaient « random » partout)
+  while IFS=: read -r nom type; do
+    case "$type" in
+      *ethernet) nmcli connection modify "$nom" ethernet.cloned-mac-address "$MAC_FILAIRE" ipv6.method disabled >>"$LOG" 2>&1 || true ;;
+      *wireless) nmcli connection modify "$nom" ipv6.method disabled >>"$LOG" 2>&1 || true ;;
+    esac
+  done < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null)
+  echo "  ok     adresses MAC : Wi-Fi aléatoire, filaire $MAC_FILAIRE ; IPv6 désactivé dans NetworkManager"
   cat >/etc/sysctl.d/90-kitsune.conf <<'EOF'
 # IPv6 désactivé : évite les fuites hors tunnel VPN IPv4
 net.ipv6.conf.all.disable_ipv6 = 1
@@ -344,6 +381,11 @@ net.ipv6.conf.lo.disable_ipv6 = 1
 kernel.dmesg_restrict = 1
 EOF
   essayer "sysctl" sysctl --system
+  # NetworkManager réactive l'IPv6 malgré sysctl : on le coupe aussi au démarrage du noyau (effectif au prochain redémarrage)
+  if [[ -f /etc/default/grub ]] && ! grep -q 'ipv6.disable=1' /etc/default/grub; then
+    sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"/\1 ipv6.disable=1"/' /etc/default/grub
+    essayer "IPv6 coupé au démarrage (GRUB)" update-grub
+  fi
   for s in avahi-daemon cups cups-browsed bluetooth; do
     systemctl list-unit-files "$s.service" >/dev/null 2>&1 && essayer "désactivation $s" systemctl disable --now "$s"
   done
