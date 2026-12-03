@@ -93,10 +93,14 @@ done
 # ---------------------------------------------------------------- outil enquete
 etape "Outil « enquete », guides et configuration Firefox"
 mkdir -p "$DEST/outils"
-for d in bin firefox guides reseau systeme ui; do rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"; done
-cp "$SRC/README.md" "$SRC/preparer-image.sh" "$DEST/"
+for d in bin firefox formation guides reseau systeme tests ui; do
+  [[ -d "$SRC/$d" ]] || continue
+  rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"
+done
+for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/"; done
 [[ -f "$DEST/config.json" ]] || cp "$SRC/config.json" "$DEST/"
-chmod 755 "$DEST/bin/enquete" "$DEST/bin/kitsune-ui" "$DEST/reseau/killswitch.sh" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
+chmod 755 "$DEST/bin/enquete" "$DEST/bin/kitsune-ui" "$DEST/reseau/killswitch.sh" "$DEST/reseau/kitsune-netns" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
+[[ -f "$DEST/publier.sh" ]] && chmod 755 "$DEST/publier.sh"
 chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
