@@ -24,6 +24,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -633,12 +634,25 @@ def pid_vivant(pid):
         return False
 
 
+def repond(port):
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=1):
+            return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
 def lire_etat():
+    """État de l'interface lancée, ou None. Une fiche laissée par une interface arrêtée brutalement
+    (panique, déconnexion, redémarrage) est ignorée et supprimée : son numéro de processus a pu être repris."""
     try:
         e = json.loads(ETAT_UI.read_text(encoding="utf-8"))
-        return e if pid_vivant(e.get("pid")) else None
     except (OSError, json.JSONDecodeError):
         return None
+    if pid_vivant(e.get("pid")) and repond(e.get("port")):
+        return e
+    ETAT_UI.unlink(missing_ok=True)
+    return None
 
 
 def serveur():
@@ -650,6 +664,7 @@ def serveur():
     tmp.write_text(json.dumps({"port": httpd.server_port, "jeton": jeton, "pid": os.getpid()}), encoding="utf-8")
     os.chmod(tmp, 0o600)
     tmp.replace(ETAT_UI)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # arrêt propre : la fiche est effacée
     try:
         httpd.serve_forever()
     finally:
