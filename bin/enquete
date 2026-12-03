@@ -36,6 +36,12 @@ import urllib.request
 from pathlib import Path
 
 VERSION = "1.1"
+
+# Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
+# depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
+for _dossier in ("/usr/local/sbin", "/usr/local/bin", str(Path.home() / ".local/bin")):
+    if _dossier not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = _dossier + os.pathsep + os.environ.get("PATH", "")
 WS_HOME = Path(os.environ.get("KITSUNE_HOME", Path(__file__).resolve().parent.parent))
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "kitsune"
 ACTIVE_FILE = STATE_DIR / "active.json"

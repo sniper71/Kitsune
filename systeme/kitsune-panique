@@ -27,8 +27,12 @@ if command -v xclip >/dev/null; then
 fi
 command -v xsel >/dev/null && { xsel -bc; xsel -pc; }
 
-# 5. écran
-xflock4 || loginctl lock-session || light-locker-command -l || dm-tool lock
+# 5. écran : LightDM sait toujours verrouiller (retour à l'écran de connexion) ; sinon les verrous de session
+if command -v dm-tool >/dev/null && pgrep -x lightdm >/dev/null; then
+  dm-tool lock
+else
+  xflock4 || loginctl lock-session || light-locker-command -l
+fi
 
 command -v notify-send >/dev/null && notify-send -a Kitsune -i kitsune -u critical "Kitsune : mode panique" \
   "Navigateurs fermés, enquêtes verrouillées, presse-papiers vidé, écran verrouillé."
