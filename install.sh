@@ -237,13 +237,18 @@ if [[ $OUTILS == 1 ]]; then
   etape "Dangerzone (version sûre des documents, dépôt officiel Freedom of the Press)"
   if ! command -v dangerzone-cli >/dev/null; then
     essayer dangerzone bash -c 'set -e
-      apt-get install -y -q podman lsb-release >/dev/null
+      apt-get install -y -q gpg ca-certificates >/dev/null
       mkdir -p /etc/apt/keyrings
+      CLE=/etc/apt/keyrings/fpf-apt-tools-archive-keyring.gpg; rm -f "$CLE"
+      # Format « gnupg-ring » (et non keybox) : seul format lu par sqv, le vérificateur d apt depuis Debian 13
       t=$(mktemp -d)
-      gpg -q --keyserver hkps://keys.openpgp.org --no-default-keyring --keyring "$t/fpf.gpg" \
-          --recv-keys "DE28 AB24 1FA4 8260 FAC9 B8BA A7C9 B385 2260 4281"
-      install -m644 "$t/fpf.gpg" /etc/apt/keyrings/fpf-apt-tools-archive-keyring.gpg; rm -rf "$t"
-      echo "deb [signed-by=/etc/apt/keyrings/fpf-apt-tools-archive-keyring.gpg] https://packages.freedom.press/apt-tools-prod $(lsb_release -cs) main" \
+      gpg -q --keyserver hkps://keys.openpgp.org --no-default-keyring --no-permission-warning --homedir "$t" \
+          --keyring "gnupg-ring:$CLE" --recv-keys DE28AB241FA48260FAC9B8BAA7C9B38522604281
+      gpg -q --homedir "$t" --no-default-keyring --keyring "gnupg-ring:$CLE" --with-colons --fingerprint \
+        | grep -q "^fpr:::::::::DE28AB241FA48260FAC9B8BAA7C9B38522604281:" || { echo "empreinte de clé inattendue"; exit 1; }
+      rm -rf "$t"; chmod 644 "$CLE"
+      . /etc/os-release
+      echo "deb [signed-by=$CLE] https://packages.freedom.press/apt-tools-prod ${VERSION_CODENAME} main" \
         >/etc/apt/sources.list.d/fpf-apt-tools.list
       apt-get update -q >/dev/null && apt-get install -y -q dangerzone >/dev/null'
     command -v dangerzone-cli >/dev/null || { rm -f /etc/apt/sources.list.d/fpf-apt-tools.list; echo "  --     Dangerzone indisponible : repli « PDF uniquement » utilisé par enquete securiser"; }

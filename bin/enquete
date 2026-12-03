@@ -2087,8 +2087,16 @@ def tester_outil(entree):
         sortie = (r.stdout + "\n" + r.stderr).strip()
         casse = any(x in sortie for x in ("Traceback (most recent call last)", "ModuleNotFoundError", "ImportError",
                                           "SyntaxError", "cannot execute", "error while loading shared"))
+        sortie = re.sub(r"\x1b\[[0-9;]*[A-Za-z]|\[[0-9;]+m", "", sortie)  # couleurs du terminal
         if r.returncode in (0, 1, 2) and sortie and not casse:
-            ligne = next((l.strip() for l in sortie.splitlines() if re.search(r"\d+\.\d+", l)), "")
+            lignes = [l.strip() for l in sortie.splitlines() if l.strip()]
+            ligne = next((l for l in lignes if re.search(r"(?i)\bversion\b|\bv\d+\.\d+", l) and len(l) < 90), "")
+            if not ligne:
+                v = re.search(r"\bv?\d+\.\d+(?:\.\d+)?\b", sortie)
+                ligne = v.group(0) if v and not lignes[0].startswith(("usage", "[-")) else ""
+            if re.search(r"[|\\_/]{6,}", ligne):  # bannière en art ASCII : garder le seul numéro de version
+                v = re.search(r"\bv?\d+\.\d+(?:\.\d+)?\b", ligne)
+                ligne = v.group(0) if v else ""
             return {"categorie": cat, "nom": nom, "etat": "ok", "detail": ligne[:70]}
         derniere = [l for l in sortie.splitlines() if l.strip()][-1:] or [f"code {r.returncode}"]
         return {"categorie": cat, "nom": nom, "etat": "erreur", "detail": derniere[0][:120]}
@@ -2110,6 +2118,8 @@ def cmd_outils(_a):
     print(coul("Santé des outils", "1") + "  (test de lancement de chaque outil)")
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         res = list(ex.map(tester_outil, SANTE))
+    ordre = list(dict.fromkeys(c for c, _n, _cmd in SANTE))
+    res.sort(key=lambda r: ordre.index(r["categorie"]))  # regroupement par catégorie (tri stable)
     teintes = {"ok": "32", "absent": "33", "erreur": "31"}
     cat = None
     for r in res:
