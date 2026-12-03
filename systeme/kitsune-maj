@@ -18,10 +18,9 @@ etape "Outils Python (pipx, utilisateur $U)"
 essayer pipx en_user pipx upgrade-all
 en_user bash -c 'command -v uv' >/dev/null 2>&1 && essayer "uv (theHarvester)" en_user uv tool upgrade --all
 
-etape "PhoneInfoga"
-essayer phoneinfoga bash -c 'set -e; t=$(mktemp -d)
-  curl -fsSL -o "$t/p.tgz" https://github.com/sundowndev/phoneinfoga/releases/latest/download/phoneinfoga_Linux_x86_64.tar.gz
-  tar -xzf "$t/p.tgz" -C "$t"; install -m755 "$t/phoneinfoga" /usr/local/bin/phoneinfoga; rm -rf "$t"'
+etape "Binaires GitHub (empreintes vérifiées)"
+essayer binaires /usr/local/sbin/kitsune-binaires
+essayer "shodan (setuptools)" en_user pipx inject shodan setuptools
 
 if [[ -d "$DEST/outils/spiderfoot/.git" ]]; then
   etape "SpiderFoot"

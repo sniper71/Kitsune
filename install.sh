@@ -208,16 +208,17 @@ if [[ $OUTILS == 1 ]]; then
   command -v dnstwist >/dev/null || essayer "pipx:dnstwist" en_user pipx install --force dnstwist
   # theHarvester exige un Python plus récent que celui de Debian : uv installe un Python
   # dédié (sans toucher au système), sauf si le paquet Debian est disponible.
+  # shodan a besoin de setuptools (pkg_resources), absent des environnements Python 3.12+
+  essayer "pipx:shodan (setuptools)" en_user pipx inject shodan setuptools
   if ! command -v theHarvester >/dev/null && ! command -v theharvester >/dev/null; then
     essayer "pipx:uv" en_user pipx install --force uv
     essayer "theHarvester (uv, Python 3.14)" en_user uv tool install --force --python 3.14 \
       "git+https://github.com/laramies/theHarvester.git"
   fi
 
-  etape "PhoneInfoga"
-  essayer phoneinfoga bash -c 'set -e; t=$(mktemp -d)
-    curl -fsSL -o "$t/p.tgz" https://github.com/sundowndev/phoneinfoga/releases/latest/download/phoneinfoga_Linux_x86_64.tar.gz
-    tar -xzf "$t/p.tgz" -C "$t"; install -m755 "$t/phoneinfoga" /usr/local/bin/phoneinfoga; rm -rf "$t"'
+  etape "Binaires GitHub (PhoneInfoga, subfinder, gau, amass, waybackurls), empreintes vérifiées"
+  install -m755 "$DEST/systeme/kitsune-binaires" /usr/local/sbin/kitsune-binaires
+  /usr/local/sbin/kitsune-binaires 2>&1 | tee -a "$LOG" | grep -E "ok|ÉCHEC|--" || true
 
   etape "SpiderFoot"
   essayer spiderfoot bash -c "set -e; rm -rf '$DEST/outils/spiderfoot'

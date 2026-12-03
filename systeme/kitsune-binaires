@@ -1,0 +1,49 @@
+#!/bin/bash
+# Installe ou met à jour les outils distribués sous forme de binaires sur GitHub
+# (dernière version publiée), en vérifiant leur empreinte SHA-256 quand l'éditeur la publie.
+set -uo pipefail
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+command -v jq >/dev/null && command -v curl >/dev/null || { echo "jq et curl sont nécessaires."; exit 1; }
+if [[ "$(uname -m)" != "x86_64" ]]; then
+  echo "  --     binaires GitHub : architecture $(uname -m) non prise en charge, ignorés."; exit 0
+fi
+
+installer() {  # dépôt  motif-de-l-archive  nom-du-binaire
+  local depot="$1" motif="$2" bin="$3" api url sums nom t f attendu="" verif
+  api="$(curl -fsSL "https://api.github.com/repos/$depot/releases/latest")" \
+    || { echo "  ÉCHEC  $bin (API GitHub injoignable)"; return 1; }
+  url="$(jq -r --arg m "$motif" '.assets[] | select(.name | test($m)) | .browser_download_url' <<<"$api" | head -1)"
+  sums="$(jq -r '.assets[] | select(.name | test("checksums?\\.txt$|sha256"; "i")) | .browser_download_url' <<<"$api" | head -1)"
+  [[ -n "$url" ]] || { echo "  ÉCHEC  $bin (archive introuvable dans la dernière version)"; return 1; }
+  t="$(mktemp -d)"; nom="$(basename "$url")"
+  curl -fsSL -o "$t/$nom" "$url" || { rm -rf "$t"; echo "  ÉCHEC  $bin (téléchargement)"; return 1; }
+  verif="aucune empreinte publiée par l'éditeur"
+  if [[ -n "$sums" ]] && curl -fsSL -o "$t/sommes" "$sums"; then
+    attendu="$(grep -F "$nom" "$t/sommes" | awk '{print $1}' | head -1)"
+    if [[ -n "$attendu" ]]; then
+      if [[ "$(sha256sum "$t/$nom" | cut -d' ' -f1)" != "$attendu" ]]; then
+        rm -rf "$t"; echo "  ÉCHEC  $bin : EMPREINTE SHA-256 INCORRECTE, fichier rejeté"; return 1
+      fi
+      verif="empreinte SHA-256 vérifiée"
+    fi
+  fi
+  mkdir "$t/x"
+  case "$nom" in
+    *.zip) unzip -q "$t/$nom" -d "$t/x" ;;
+    *.tar.gz|*.tgz) tar -xzf "$t/$nom" -C "$t/x" ;;
+    *) cp "$t/$nom" "$t/x/$bin" ;;
+  esac
+  f="$(find "$t/x" -type f -name "$bin" | head -1)"
+  [[ -n "$f" ]] || { rm -rf "$t"; echo "  ÉCHEC  $bin (binaire absent de l'archive)"; return 1; }
+  install -m755 "$f" "/usr/local/bin/$bin"
+  rm -rf "$t"
+  echo "  ok     $bin $(jq -r .tag_name <<<"$api") ($verif)"
+}
+
+ECHECS=0
+installer sundowndev/phoneinfoga   'Linux_x86_64\.tar\.gz$'  phoneinfoga  || ECHECS=$((ECHECS + 1))
+installer projectdiscovery/subfinder 'linux_amd64\.zip$'     subfinder    || ECHECS=$((ECHECS + 1))
+installer lc/gau                    'linux_amd64\.tar\.gz$'  gau          || ECHECS=$((ECHECS + 1))
+installer owasp-amass/amass         '[Ll]inux_amd64\.zip$'   amass        || ECHECS=$((ECHECS + 1))
+installer tomnomnom/waybackurls     'linux-amd64.*\.tgz$'    waybackurls  || ECHECS=$((ECHECS + 1))
+exit "$ECHECS"

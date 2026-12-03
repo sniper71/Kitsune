@@ -1502,7 +1502,7 @@ SANTE = [
     ("Domaines", "shodan", ["shodan", "--help"]), ("Domaines", "censys", ["censys", "--help"]),
     ("Domaines", "whois", ["whois", "--version"]), ("Domaines", "dig", ["dig", "-v"]),
     ("Archives", "waybackpy", ["waybackpy", "--version"]), ("Archives", "waymore", ["waymore", "--help"]),
-    ("Archives", "gau", ["gau", "--version"]),
+    ("Archives", "gau", ["gau", "--version"]), ("Archives", "waybackurls", ["waybackurls", "-h"]),
     ("Médias", "exiftool", ["exiftool", "-ver"]), ("Médias", "tesseract", ["tesseract", "--version"]),
     ("Médias", "ffmpeg", ["ffmpeg", "-version"]), ("Médias", "flameshot", ["flameshot", "--version"]),
     ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
