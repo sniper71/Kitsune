@@ -179,6 +179,7 @@ def etat_general():
         "racine": str(E.racine()),
         "chiffrement_disponible": shutil.which("gocryptfs") is not None,
         "sante": E.lire_sante(),
+        "version": E.VERSION,
         "personas": noms_personas(),
         "modeles": {k: v[1] for k, v in E.MODELES.items()},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),

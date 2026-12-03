@@ -40,7 +40,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.1"
+VERSION = "1.2"
 
 # Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
 # depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
@@ -2098,9 +2098,12 @@ def tester_outil(entree):
 
 def lire_sante():
     try:
-        return json.loads(FICHIER_SANTE.read_text(encoding="utf-8"))
+        s = json.loads(FICHIER_SANTE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
+    # liste des outils changée depuis la dernière vérification (mise à jour de Kitsune) : résultat périmé
+    s["perime"] = {r["nom"] for r in s.get("resultats", [])} != {nom for _c, nom, _cmd in SANTE}
+    return s
 
 
 def cmd_outils(_a):
