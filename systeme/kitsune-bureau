@@ -11,10 +11,16 @@ M="$HOME/.config/kitsune/bureau-cree"
 D="$(xdg-user-dir DESKTOP 2>/dev/null)"
 [[ -n "$D" && "$D" != "$HOME" ]] || D="$HOME/Bureau"
 mkdir -p "$D"
-# Retire les anciens raccourcis Kitsune (numérotés NN-nom.desktop) avant de recréer la série actuelle
-for old in "$D"/[0-9][0-9]-*.desktop; do
-  [[ -f "$old" ]] && grep -q -e '^Exec=kitsune-' -e '^Exec=enquete' -e 'enquete \|kitsune-maj\|kitsune/README' -e '^Exec=torbrowser-launcher' \
-     -e '^Exec=keepassxc' -e '^Exec=flameshot' "$old" && rm -f "$old"
+# Retire TOUS les raccourcis Kitsune existants avant de recréer la série actuelle (jamais de doublon) :
+#  - ceux qui portent la marque X-Kitsune=true (versions actuelles et futures) ;
+#  - les noms des toutes premières versions, qui n'avaient pas encore cette marque.
+ANCIENS="09-mise-a-jour.desktop 10-guide.desktop"
+for old in "$D"/*.desktop; do
+  [[ -f "$old" ]] || continue
+  b="$(basename "$old")"
+  if grep -q '^X-Kitsune=true' "$old" || [[ " $ANCIENS " == *" $b "* ]] || [[ -f "$SRC/$b" ]]; then
+    rm -f "$old"
+  fi
 done
 for f in "$SRC"/*.desktop; do
   exe="$(sed -n 's/^TryExec=//p' "$f")"

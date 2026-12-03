@@ -5,3 +5,4 @@ Comment=Dossier des enquêtes (notes, preuves, rapports)
 Exec=kitsune-ouvrir --dossier
 Icon=folder-documents
 Terminal=false
+X-Kitsune=true

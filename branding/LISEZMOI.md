@@ -4,6 +4,7 @@
 |---|---|---|
 | `fond-ecran.png` | fond du bureau et de l'écran de connexion | `/usr/share/backgrounds/kitsune/` |
 | `kitsune.png` | icône du menu « Kitsune » (512×512, fond transparent) | `/usr/share/icons/hicolor/512x512/apps/` et `/usr/share/pixmaps/` |
+| `avatar.png` | photo de profil sur l'écran de connexion (carré, 512×512) | `/usr/share/pixmaps/kitsune-avatar.png`, AccountsService, `~/.face` |
 | `logo-96.png` | petit logo du tableau de bord et des rapports | intégré directement dans les pages |
 
 Pour changer un élément :

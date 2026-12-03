@@ -5,3 +5,4 @@ Comment=Tous les outils installés et comment s'en servir
 Exec=bash -c "enquete guide outils | less"
 Icon=applications-utilities
 Terminal=true
+X-Kitsune=true

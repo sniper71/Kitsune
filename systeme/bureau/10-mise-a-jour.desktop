@@ -4,3 +4,4 @@ Name=Mettre à jour Kitsune
 Exec=bash -c "sudo kitsune-maj; read -r -p 'Entrée pour fermer' _"
 Icon=system-software-update
 Terminal=true
+X-Kitsune=true

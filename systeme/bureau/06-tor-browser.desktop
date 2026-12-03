@@ -5,3 +5,4 @@ Exec=torbrowser-launcher
 TryExec=torbrowser-launcher
 Icon=torbrowser
 Terminal=false
+X-Kitsune=true

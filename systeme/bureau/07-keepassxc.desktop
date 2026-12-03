@@ -6,3 +6,4 @@ Exec=keepassxc
 TryExec=keepassxc
 Icon=keepassxc
 Terminal=false
+X-Kitsune=true

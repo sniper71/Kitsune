@@ -5,3 +5,4 @@ Comment=Mot de passe, VPN, kill-switch, mise à jour, diagnostic
 Exec=kitsune-assistant
 Icon=preferences-system
 Terminal=true
+X-Kitsune=true

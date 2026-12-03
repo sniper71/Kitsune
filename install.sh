@@ -143,7 +143,11 @@ if [[ -f "$DEST/branding/fond-ecran.png" ]]; then
   # 3) écran de connexion LightDM
   if [[ -d /etc/lightdm ]]; then
     mkdir -p /usr/share/lightdm/lightdm-gtk-greeter.conf.d
-    printf '[greeter]\nbackground=%s\n' "$FOND" >/usr/share/lightdm/lightdm-gtk-greeter.conf.d/90-kitsune.conf
+    {
+      printf '[greeter]\nbackground=%s\n' "$FOND"
+      printf 'theme-name=Adwaita-dark\n'
+      [[ -f "$DEST/branding/avatar.png" ]] && printf 'default-user-image=/usr/share/pixmaps/kitsune-avatar.png\n'
+    } >/usr/share/lightdm/lightdm-gtk-greeter.conf.d/90-kitsune.conf
   fi
   echo "  ok     fond d'écran : $FOND"
 fi
@@ -158,6 +162,22 @@ if [[ -f "$DEST/branding/kitsune.png" ]]; then
   echo "  ok     icône : kitsune.png"
 fi
 gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
+# Avatar du renard : écran de connexion (comptes sans photo) et compte actuel
+if [[ -f "$DEST/branding/avatar.png" ]]; then
+  install -Dm644 "$DEST/branding/avatar.png" /usr/share/pixmaps/kitsune-avatar.png
+  install -Dm644 "$DEST/branding/avatar.png" /var/lib/AccountsService/icons/"$REAL_USER"
+  mkdir -p /var/lib/AccountsService/users
+  if [[ -f /var/lib/AccountsService/users/"$REAL_USER" ]] && grep -q '^Icon=' /var/lib/AccountsService/users/"$REAL_USER"; then
+    sed -i "s|^Icon=.*|Icon=/var/lib/AccountsService/icons/$REAL_USER|" /var/lib/AccountsService/users/"$REAL_USER"
+  elif [[ -f /var/lib/AccountsService/users/"$REAL_USER" ]]; then
+    sed -i "/^\[User\]/a Icon=/var/lib/AccountsService/icons/$REAL_USER" /var/lib/AccountsService/users/"$REAL_USER"
+  else
+    printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$REAL_USER" >/var/lib/AccountsService/users/"$REAL_USER"
+  fi
+  install -m644 -o "$REAL_USER" "$DEST/branding/avatar.png" "$REAL_HOME/.face"
+  install -Dm644 "$DEST/branding/avatar.png" /etc/skel/.face
+  echo "  ok     avatar du renard (écran de connexion)"
+fi
 # Le fond sera (ré)appliqué à la prochaine ouverture de session
 rm -f "$REAL_HOME/.config/kitsune/fond-applique"
 install -Dm644 "$DEST/firefox/policies.json" /etc/firefox/policies/policies.json

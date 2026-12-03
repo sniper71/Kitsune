@@ -6,3 +6,4 @@ Exec=flameshot gui
 TryExec=flameshot
 Icon=org.flameshot.Flameshot
 Terminal=false
+X-Kitsune=true

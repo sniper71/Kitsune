@@ -5,3 +5,4 @@ Comment=Créer une enquête cloisonnée
 Exec=kitsune-nouvelle
 Icon=kitsune
 Terminal=true
+X-Kitsune=true
