@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Guide Kitsune
+Exec=xdg-open /opt/kitsune/README.md
+Icon=help-browser
+Terminal=false

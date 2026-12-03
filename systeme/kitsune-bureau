@@ -23,6 +23,7 @@ for old in "$D"/*.desktop; do
   fi
 done
 for f in "$SRC"/*.desktop; do
+  [[ " $ANCIENS " == *" $(basename "$f") "* ]] && continue   # ancien nom resté dans le dépôt : ignoré
   exe="$(sed -n 's/^TryExec=//p' "$f")"
   [[ -z "$exe" ]] || command -v "$exe" >/dev/null 2>&1 || continue   # outil absent : pas de raccourci
   n="$D/$(basename "$f")"
@@ -31,4 +32,9 @@ for f in "$SRC"/*.desktop; do
   command -v gio >/dev/null 2>&1 && \
     gio set "$n" metadata::xfce-exe-checksum "$(sha256sum "$n" | cut -d' ' -f1)" 2>/dev/null
 done
+# Touche Impr. écran → capture versée aux preuves (Xfce)
+if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-capture >/dev/null 2>&1; then
+  xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Print" -n -t string -s kitsune-capture 2>/dev/null \
+    || xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Print" -s kitsune-capture 2>/dev/null
+fi
 mkdir -p "$(dirname "$M")" && date -u +%FT%TZ >"$M"

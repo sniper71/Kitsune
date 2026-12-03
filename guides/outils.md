@@ -50,7 +50,8 @@
 - `mediainfo video.mp4` : métadonnées d'une vidéo (P)
 - `ffmpeg -i video.mp4 -vf fps=1 img_%04d.png` : extraire une image par seconde (P)
 - `mat2 fichier` : nettoyer VOS fichiers avant de les partager (P)
-- Flameshot (raccourci « Capture d'écran ») : capture annotée, puis `enquete preuve`
+- Touche Impr. écran (ou raccourci « Capture d'écran ») : capture annotée, versée directement aux preuves de l'enquête ouverte
+- `enquete extraire` : repère e-mails, pseudos, téléphones, sous-domaines et URL dans le dernier scan, pour les ajouter aux pistes
 - GIMP, VLC : examen visuel des images et des vidéos
 
 ## Données et recherche

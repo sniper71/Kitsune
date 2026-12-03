@@ -4,7 +4,7 @@ _enquete() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
-        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide dossier notes"
+        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire dossier notes"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return

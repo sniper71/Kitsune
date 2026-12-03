@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -676,12 +677,20 @@ def cmd_ouvrir(a):
         info("Mode essai, commande qui serait lancée :\n    " + " ".join(cmd))
         return
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    ACTIVE_FILE.write_text(json.dumps({"slug": meta["slug"], "depuis": horodatage(), "ip": res["ip"]}), encoding="utf-8")
+    surveille = exiger_vpn and not res["problemes"]
+    ACTIVE_FILE.write_text(json.dumps({"slug": meta["slug"], "depuis": horodatage(), "ip": res["ip"],
+                                       "surveillance_vpn": surveille}), encoding="utf-8")
     forcage = " — CONTRÔLES FORCÉS : " + " ; ".join(res["problemes"]) if res["problemes"] else ""
     journal(d, f"Session ouverte — IP {res['ip'] or '?'} ({res['pays'] or '?'}), VPN {', '.join(res['vpn']) or 'aucun'}, "
                f"bac à sable {'oui' if sandbox else 'non'}{forcage}")
     subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok(f"Navigateur de l'enquête lancé (bandeau {meta['couleur']}). Fermez avec : enquete fermer")
+    if surveille:
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "veille"], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        info("Surveillance du VPN active : si le tunnel tombe, le navigateur de l'enquête sera fermé.")
+    else:
+        avert("Surveillance du VPN désactivée pour cette session (VPN non exigé ou contrôles forcés).")
 
 
 def telechargements_non_enregistres(d):
@@ -809,6 +818,7 @@ def cmd_capture(a):
     for f in fichiers:
         enregistrer_preuve(d, f, source=url, note=a.note or f"capture HTTP {code}")
     ok(f"Capture enregistrée : {cible.relative_to(d)} ({len(fichiers)} fichiers)")
+    annoncer_entites(d, cible)
 
     if a.archiver:
         try:
@@ -1191,7 +1201,252 @@ def cmd_scan(a):
     marquer_selecteur(d, valeur, "explore")
     journal(d, f"Scan {type_} « {valeur} » — {', '.join(bilan)} — résultats : `{dossier.relative_to(d)}`")
     ok(f"Résultats : {dossier}")
-    print("  Lisez-les, puis ajoutez ce qui est pertinent : enquete ajouter TYPE VALEUR --lien ID -s SOURCE")
+    annoncer_entites(d, dossier)
+
+
+# --------------------------------------------------------------------------- extraction des pistes
+PLATEFORMES = {
+    "github.com", "gitlab.com", "twitter.com", "x.com", "instagram.com", "facebook.com", "tiktok.com", "reddit.com",
+    "youtube.com", "linkedin.com", "t.me", "telegram.me", "twitch.tv", "medium.com", "pinterest.com", "vk.com",
+    "soundcloud.com", "keybase.io", "mastodon.social", "threads.net", "snapchat.com", "discord.com", "steamcommunity.com",
+}
+BRUIT_DOMAINES = ("w3.org", "schema.org", "googleapis.com", "gstatic.com", "google.com", "googletagmanager.com",
+                  "google-analytics.com", "doubleclick.net", "cloudflare.com", "cloudflareinsights.com", "jsdelivr.net",
+                  "unpkg.com", "gravatar.com", "fontawesome.com", "fonts.net", "bootstrapcdn.com", "jquery.com",
+                  "example.com", "example.org", "example.net", "mozilla.org", "archive.org", "wikipedia.org",
+                  "wikimedia.org", "apple.com", "microsoft.com", "akamaihd.net", "fbcdn.net", "cdninstagram.com",
+                  "twimg.com", "ytimg.com", "ggpht.com", "githubusercontent.com", "githubassets.com")
+WEBMAILS = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "outlook.com", "outlook.fr", "hotmail.com",
+            "hotmail.fr", "live.com", "live.fr", "msn.com", "icloud.com", "me.com", "proton.me", "protonmail.com",
+            "pm.me", "gmx.com", "gmx.fr", "orange.fr", "wanadoo.fr", "free.fr", "sfr.fr", "laposte.net", "aol.com",
+            "yandex.ru", "mail.ru", "tutanota.com", "bbox.fr", "neuf.fr"}
+PSEUDOS_URL = {
+    "github.com": r"^/([A-Za-z0-9-]{1,39})/?$", "gitlab.com": r"^/([A-Za-z0-9._-]{2,40})/?$",
+    "twitter.com": r"^/([A-Za-z0-9_]{2,15})/?$", "x.com": r"^/([A-Za-z0-9_]{2,15})/?$",
+    "instagram.com": r"^/([A-Za-z0-9._]{2,30})/?$", "tiktok.com": r"^/@([A-Za-z0-9._]{2,24})/?$",
+    "reddit.com": r"^/u(?:ser)?/([A-Za-z0-9_-]{3,20})/?$", "t.me": r"^/([A-Za-z0-9_]{5,32})/?$",
+    "youtube.com": r"^/@([A-Za-z0-9._-]{3,30})/?$", "twitch.tv": r"^/([A-Za-z0-9_]{4,25})/?$",
+    "medium.com": r"^/@([A-Za-z0-9._-]{2,40})/?$", "keybase.io": r"^/([A-Za-z0-9_]{2,16})/?$",
+    "pinterest.com": r"^/([A-Za-z0-9_]{3,30})/?$", "soundcloud.com": r"^/([A-Za-z0-9_-]{3,25})/?$",
+    "vk.com": r"^/([A-Za-z0-9_.]{5,32})/?$", "threads.net": r"^/@([A-Za-z0-9._]{2,30})/?$",
+    "linkedin.com": r"^/in/([A-Za-z0-9-]{3,100})/?$", "facebook.com": r"^/([A-Za-z0-9.]{5,50})/?$",
+}
+CHEMINS_RESERVES = {"login", "signup", "search", "explore", "about", "home", "settings", "help", "privacy", "terms",
+                    "share", "intent", "i", "hashtag", "p", "watch", "results", "feed", "notifications", "messages",
+                    "features", "pricing", "topics", "orgs", "sponsors", "marketplace", "apps", "site", "legal",
+                    "policies", "accounts", "web", "channel", "c", "user", "users", "r", "join", "download",
+                    "contact", "blog", "status", "security", "enterprise", "team", "docs", "api", "embed", "tags"}
+RE_EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}\b")
+RE_URL = re.compile(r"https?://[^\s\"'<>()\[\]{}|\\^`]+", re.I)
+RE_TEL = re.compile(r"(?<![\w+])(?:\+\d{1,3}[ .-]?(?:\(0\)[ .-]?)?\d(?:[ .-]?\d){6,13}|0[1-9](?:[ .-]?\d{2}){4})(?![\w])")
+EXT_FICHIERS = {"png", "jpg", "jpeg", "gif", "svg", "webp", "js", "css", "ico", "woff", "woff2", "json", "xml"}
+
+
+def _domaine_bruit(hote):
+    return any(hote == b or hote.endswith("." + b) for b in BRUIT_DOMAINES)
+
+
+def _plateforme(hote):
+    h = hote[4:] if hote.startswith("www.") else hote
+    h = h[2:] if h.startswith("m.") else h
+    return h if h in PLATEFORMES else None
+
+
+def extraire_entites(dossier, contexte=None, cible=None):
+    """Repère e-mails, URL, pseudos (depuis les URL de profils), téléphones et domaines dans les fichiers texte."""
+    trouves = {}
+
+    def noter(type_, valeur):
+        cle = (type_, valeur.lower())
+        if cle in trouves:
+            trouves[cle]["occurrences"] += 1
+        else:
+            trouves[cle] = {"type": type_, "valeur": valeur, "occurrences": 1}
+
+    cible = (cible or "").lower()
+    for f in sorted(Path(dossier).rglob("*")):
+        if not f.is_file() or f.name == "entites.json" or f.suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip"):
+            continue
+        try:
+            brut = f.read_bytes()[:5_000_000].decode("utf-8", "replace")
+        except OSError:
+            continue
+        texte = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", brut)
+        texte = re.sub(r"(?s)<[^>]+>", " ", texte)
+        for m in RE_EMAIL.finditer(brut):
+            e = m.group(0).strip(".")
+            dom = e.split("@")[1].lower()
+            if dom.rsplit(".", 1)[-1] in EXT_FICHIERS or _domaine_bruit(dom) or "noreply" in e.lower():
+                continue
+            noter("email", e)
+            if dom not in WEBMAILS and dom != cible:
+                noter("domaine", dom)
+        for m in RE_URL.finditer(brut):
+            u = m.group(0).rstrip(".,;:!?)]}'\"")[:300]
+            try:
+                p = urllib.parse.urlsplit(u)
+            except ValueError:
+                continue
+            hote = (p.hostname or "").lower()
+            if not hote or _domaine_bruit(hote) or "." not in hote:
+                continue
+            if p.path.rsplit(".", 1)[-1].lower() in EXT_FICHIERS:
+                continue
+            plat = _plateforme(hote)
+            if plat:
+                mp = re.match(PSEUDOS_URL.get(plat, r"^$"), p.path)
+                if mp and mp.group(1).lower() not in CHEMINS_RESERVES:
+                    noter("pseudo", mp.group(1))
+                    noter("url", f"https://{plat}{p.path.rstrip('/')}")
+                continue
+            if contexte in ("capture", "domaine"):
+                noter("url", u)
+                if contexte == "capture" or (cible and (hote == cible or hote.endswith("." + cible))):
+                    noter("domaine", hote[4:] if hote.startswith("www.") else hote)
+            elif contexte in ("pseudo", "email") and p.path not in ("", "/"):
+                noter("url", u)
+        if contexte == "domaine" and cible:
+            for m in re.finditer(r"\b(?:[a-z0-9-]+\.)+" + re.escape(cible) + r"\b", texte.lower()):
+                noter("domaine", m.group(0))
+        if contexte in ("telephone", "capture", None):
+            for m in RE_TEL.finditer(texte):
+                chiffres = re.sub(r"\D", "", m.group(0))
+                if 9 <= len(chiffres) <= 15 and len(set(chiffres)) > 2:
+                    noter("telephone", m.group(0).strip())
+    return sorted(trouves.values(), key=lambda x: (x["type"], -x["occurrences"], x["valeur"].lower()))[:400]
+
+
+def contexte_dossier(d, dossier):
+    """Type et valeur d'un dossier de scan (exports/scans/AAAAMMJJTHHMMSSZ_type_valeur) ou de capture."""
+    dossier = Path(dossier)
+    if dossier.parent.name == "captures":
+        return "capture", None, None
+    m = re.match(r"^\d{8}T\d{6}Z_([a-z]+)_(.+)$", dossier.name)
+    if not m:
+        return None, None, None
+    type_, sl = m.group(1), m.group(2)
+    for s in selecteurs(d):
+        if slug(s["valeur"])[:40] == sl:
+            return type_, s["valeur"], s["id"]
+    return type_, None, None
+
+
+def entites_nouvelles(d, dossier):
+    contexte, valeur, lien = contexte_dossier(d, dossier)
+    cible = valeur if contexte == "domaine" else None
+    connus = {(s["type"], s["valeur"].strip().lower()) for s in selecteurs(d)}
+    ents = [e for e in extraire_entites(dossier, contexte, cible)
+            if (e["type"], e["valeur"].lower()) not in connus and e["valeur"].lower() != (valeur or "").lower()]
+    return ents, lien
+
+
+def annoncer_entites(d, dossier):
+    try:
+        ents, lien = entites_nouvelles(d, dossier)
+    except Exception as e:  # noqa: BLE001 — l'extraction ne doit jamais faire échouer un scan
+        avert(f"Extraction des pistes impossible : {e}")
+        return
+    (Path(dossier) / "entites.json").write_text(json.dumps({"lien": lien, "entites": ents}, ensure_ascii=False, indent=1),
+                                               encoding="utf-8")
+    if not ents:
+        print("  Aucune nouvelle piste détectée automatiquement.")
+        return
+    par_type = {}
+    for e in ents:
+        par_type[e["type"]] = par_type.get(e["type"], 0) + 1
+    info(f"{len(ents)} piste(s) potentielle(s) détectée(s) : "
+         + ", ".join(f"{n} {t}" for t, n in sorted(par_type.items())))
+    rel = Path(dossier).relative_to(d)
+    print(f"  Les examiner : enquete extraire {rel}   (ou onglet Scans/Preuves de l'interface)")
+
+
+def cmd_extraire(a):
+    d, meta = resoudre(a.enquete)
+    if a.chemin:
+        dossier = (d / a.chemin) if not Path(a.chemin).is_absolute() else Path(a.chemin)
+    else:
+        scans = sorted((d / "exports" / "scans").glob("*/")) if (d / "exports" / "scans").is_dir() else []
+        if not scans:
+            erreur("Aucun scan dans cette enquête.")
+        dossier = scans[-1]
+    dossier = dossier.resolve()
+    if d.resolve() not in dossier.parents or not dossier.is_dir():
+        erreur("Le dossier doit être un scan ou une capture de l'enquête.")
+    ents, lien = entites_nouvelles(d, dossier)
+    lien = (a.lien or lien or "").upper()
+    if not ents:
+        info("Aucune nouvelle piste détectée.")
+        return
+    tetes = ("TYPE", "VALEUR", "VU")
+    rangs = [(e["type"], e["valeur"], str(e["occurrences"])) for e in ents]
+    larg = [max(len(x[i]) for x in rangs + [tetes]) for i in range(3)]
+    for r in [tetes] + rangs:
+        print("  " + "  ".join(v.ljust(larg[i]) for i, v in enumerate(r)))
+    if a.ajouter:
+        types = set(a.types.split(",")) if a.types else None
+        n = 0
+        for e in ents:
+            if types and e["type"] not in types:
+                continue
+            _, nouveau = ajouter_selecteur(d, e["type"] if e["type"] in SEL_TYPES else "autre", e["valeur"],
+                                           source=f"extraction auto : {dossier.relative_to(d)}", lie_a=lien)
+            n += nouveau
+        ok(f"{n} piste(s) ajoutée(s)" + (f", liées à {lien}" if lien else "") + ".")
+    else:
+        print(f"\n  Tout ajouter : enquete extraire {dossier.relative_to(d)} --ajouter [--types email,pseudo]"
+              + (f"  (liées à {lien})" if lien else ""))
+
+
+# --------------------------------------------------------------------------- surveillance du VPN
+def notifier(titre, message, urgent=False):
+    if shutil.which("notify-send"):
+        try:
+            subprocess.run(["notify-send", "-a", "Kitsune", "-i", "kitsune", "-u", "critical" if urgent else "normal",
+                            titre, message], timeout=5, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def fermer_navigateur(slug_):
+    if shutil.which("firejail"):
+        subprocess.run(["firejail", f"--shutdown=kitsune-{slug_}"], capture_output=True, timeout=15)
+    subprocess.run(["pkill", "-f", "--", f"--class kitsune-{slug_}"], capture_output=True)
+
+
+def cmd_veille(_a):
+    """Tourne en arrière-plan pendant une session : ferme le navigateur de l'enquête si le VPN tombe."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    pidf = STATE_DIR / "veille.pid"
+    try:
+        os.kill(int(pidf.read_text()), 0)
+        return  # déjà en cours
+    except (OSError, ValueError):
+        pass
+    pidf.write_text(str(os.getpid()))
+    alerte = False
+    try:
+        while True:
+            act = active()
+            if not act or not act.get("surveillance_vpn"):
+                break
+            f = racine() / act["slug"] / "enquete.json"
+            if not f.is_file():
+                break
+            meta = json.loads(f.read_text(encoding="utf-8"))
+            vpns = interfaces_vpn()
+            vpn_ok = (meta["vpn"] in vpns) if meta.get("vpn") else bool(vpns)
+            if not vpn_ok and not alerte:
+                fermer_navigateur(meta["slug"])
+                journal(f.parent, "ALERTE : VPN perdu pendant la session — navigateur de l'enquête fermé automatiquement.")
+                notifier("Kitsune : VPN coupé", f"Le navigateur de l'enquête « {meta['nom']} » a été fermé par sécurité. "
+                         "Rétablissez le VPN, puis rouvrez la session.", urgent=True)
+                alerte = True
+            elif vpn_ok and alerte:
+                notifier("Kitsune : VPN rétabli", f"Vous pouvez rouvrir la session « {meta['nom']} ».")
+                alerte = False
+            time.sleep(3)
+    finally:
+        pidf.unlink(missing_ok=True)
 
 
 # --------------------------------------------------------------------------- graphe
@@ -1529,6 +1784,17 @@ def main():
     sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))
     sub("demo", cmd_demo, "créer une enquête de démonstration complète")
     sub("aide", cmd_aide, "ouvrir le guide utilisateur", ("help-guide",))
+
+    s = sub("extraire", cmd_extraire, "repérer les nouvelles pistes dans un scan ou une capture")
+    s.add_argument("chemin", nargs="?", help="dossier du scan ou de la capture (défaut : dernier scan)")
+    s.add_argument("--ajouter", action="store_true", help="ajouter les pistes détectées")
+    s.add_argument("--types", help="limiter aux types, ex. email,pseudo")
+    s.add_argument("-l", "--lien", help="ID de la piste dont elles découlent (défaut : la piste scannée)")
+    opt_e(s)
+
+    s = sp.add_parser("veille")          # usage interne (lancée par « ouvrir »), masquée de l'aide
+    s.set_defaults(fn=cmd_veille)
+    sp._choices_actions = [x for x in sp._choices_actions if x.dest != "veille"]
 
     s = sub("dossier", cmd_dossier, "afficher le chemin du dossier de l'enquête", ("path",))
     opt_e(s)

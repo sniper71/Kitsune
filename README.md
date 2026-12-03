@@ -25,6 +25,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Kill-switch nftables : rien ne sort hors VPN.
 
 **Garde-fous**
+- **Surveillance du VPN** : pendant une session, si le tunnel tombe, le navigateur de l'enquête est fermé immédiatement, avec une alerte et une entrée au journal.
 - Bandeau de couleur dans le navigateur : nom de l'enquête, persona, pays.
 - Invite du terminal : `[enquête : nom]` en couleur, et **`SANS VPN`** sur fond rouge dès que le tunnel tombe.
 - Refus d'ouvrir si le VPN est absent, si ce n'est pas le bon, si le pays ne correspond pas, ou si une autre enquête est ouverte.
@@ -38,6 +39,8 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - 9 guides : méthodologie, OPSEC, personne, pseudo, e-mail, téléphone, domaine, image, organisation. Plus une checklist OPSEC interactive.
 
 **Automatisation**
+- **Pistes détectées automatiquement** : après chaque scan ou capture, Kitsune repère les e-mails, pseudos (profils), téléphones, sous-domaines et URL encore inconnus, et les propose en un clic (`enquete extraire`, ou « Pistes détectées » dans l'interface).
+- **Capture d'écran → preuves** : touche Impr. écran ou icône du bureau. L'image est versée directement, horodatée et hachée, dans l'enquête ouverte.
 - `enquete scan pseudo|email|telephone|domaine|image|organisation VALEUR` lance les bons outils. Chaque sortie est rangée, hachée et versée aux preuves, et la piste est marquée comme explorée.
 - Suivi des **pistes** : chaque sélecteur trouvé a un statut et est relié au sélecteur dont il découle.
 - **Chronologie** des événements de l'enquête.
@@ -137,6 +140,7 @@ enquete archiver dupont-fraude --chiffrer
 | `ajouter TYPE VALEUR [--lien ID]` | ajouter une piste (pseudo, email, domaine, ip, url…) |
 | `pistes [--tout]` · `marquer ID STATUT` | suivre les pistes (à explorer, en cours, exploré, écarté) |
 | `scan TYPE VALEUR` | lancer les outils adaptés, ranger et hacher les résultats |
+| `extraire [DOSSIER] [--ajouter]` | repérer les nouvelles pistes dans un scan ou une capture |
 | `chrono [DATE "événement"]` | lister ou compléter la chronologie |
 | `graphe` · `rapport [--avec-opsec] [--ouvrir]` | graphe des liens · rapport HTML |
 | `note "texte"` | ligne de journal horodatée |
@@ -149,7 +153,7 @@ enquete archiver dupont-fraude --chiffrer
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 
-Autres commandes du poste : `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
+Autres commandes du poste : `kitsune-ui` (interface), `kitsune-capture` (capture vers les preuves), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
 
 ## Structure d'une enquête
 

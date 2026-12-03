@@ -92,7 +92,8 @@ a{color:var(--rouge-doux)}
     <li><b>Mes enquêtes</b> : la liste à gauche et les cartes de l'accueil. Créez-en une avec <b>+ Nouvelle enquête</b>.</li>
     <li><b>Ouvrir la session</b> : cochez les quatre rappels, Kitsune contrôle le VPN et le pays, puis ouvre le navigateur isolé de l'enquête.</li>
     <li><b>Pistes</b> : ajoutez chaque élément trouvé, indiquez d'où il découle, changez son statut, et cliquez sur <b>Scanner</b> pour lancer les outils adaptés.</li>
-    <li><b>Scans</b> : la sortie des outils s'affiche en direct, puis les résultats sont rangés et consultables.</li>
+    <li><b>Scans</b> : la sortie des outils s'affiche en direct, puis les résultats sont rangés et consultables.
+      Le bouton <b>Pistes détectées</b> liste ce que Kitsune a repéré dans les résultats : cochez, ajoutez.</li>
     <li><b>Preuves</b> : glissez-déposez un fichier pour le verser aux preuves, capturez une page par son adresse, versez les téléchargements du navigateur.</li>
     <li><b>Chronologie</b>, <b>Graphe</b> des liens, <b>Notes</b> et <b>fiche persona</b> (Ctrl+S pour enregistrer), <b>Rapports</b>, <b>Journal</b>.</li>
   </ul>
@@ -112,7 +113,7 @@ a{color:var(--rouge-doux)}
     <tr><td>Boîte à outils</td><td>La liste de tous les outils installés, avec un exemple pour chacun.</td></tr>
     <tr><td>Tor Browser</td><td>Navigation par le réseau Tor, pour les consultations les plus sensibles.</td></tr>
     <tr><td>Coffre de mots de passe</td><td>KeePassXC : les identifiants de vos personas. Jamais dans le navigateur.</td></tr>
-    <tr><td>Capture d'écran</td><td>Capture annotée (Flameshot), à verser ensuite aux preuves.</td></tr>
+    <tr><td>Capture d'écran</td><td>Sélectionnez une zone, annotez, validez avec <kbd>Entrée</kbd> : l'image est <b>versée directement aux preuves</b> de l'enquête ouverte (horodatée, hachée). Aussi avec la touche <kbd>Impr. écran</kbd>.</td></tr>
     <tr><td>Assistant de configuration</td><td>Relance la configuration : mot de passe, VPN, kill-switch, mise à jour, diagnostic.</td></tr>
     <tr><td>Mettre à jour Kitsune</td><td>Met à jour le système et tous les outils. À faire régulièrement.</td></tr>
     <tr><td>Guide Kitsune</td><td>Ce guide.</td></tr>
@@ -141,6 +142,8 @@ a{color:var(--rouge-doux)}
     <li>le <b>lanceur de recherches</b> : tapez un pseudo, un e-mail ou un domaine, cliquez sur <i>Générer</i>, et obtenez 5 à 10 recherches prêtes à ouvrir.</li>
   </ul>
   <p>Ce navigateur est enfermé dans le dossier de l'enquête : ses cookies, son historique et ses téléchargements lui sont propres.</p>
+  <p><b>Surveillance du VPN :</b> pendant toute la session, Kitsune vérifie le tunnel. S'il tombe, le navigateur de l'enquête est
+  <b>fermé immédiatement</b>, une alerte s'affiche et l'incident est noté au journal. Rétablissez le VPN, puis rouvrez la session.</p>
 
   <h3>3. Chercher et automatiser</h3>
   <p>Dans un terminal, <code>enquete scan</code> lance les bons outils sur une piste et range automatiquement les résultats :</p>
@@ -148,6 +151,13 @@ a{color:var(--rouge-doux)}
 enquete scan email    j.dupont@exemple.fr
 enquete scan domaine  exemple.fr
 enquete scan image    ~/Enquetes/mon-enquete/navigateur/Downloads/photo.jpg</code></pre>
+  <p><b>Pistes détectées automatiquement :</b> après chaque scan ou capture de page, Kitsune repère dans les résultats les e-mails,
+  pseudos (profils de réseaux sociaux), téléphones, sous-domaines et adresses web <b>que vous ne suivez pas encore</b>.
+  Dans l'interface, cliquez sur <b>Pistes détectées</b>, cochez celles qui méritent d'être suivies, puis ajoutez-les en un clic.
+  Elles sont automatiquement reliées à la piste scannée.</p>
+<pre><code>enquete extraire                       # pistes repérées dans le dernier scan
+enquete extraire --ajouter --types email,pseudo</code></pre>
+  <p class="astuce">Vérifiez toujours avant d'ajouter : un même pseudo sur une autre plateforme est souvent un homonyme.</p>
 
   <h3>4. Suivre les pistes</h3>
   <p>Chaque nouvel élément trouvé est une <b>piste</b>. Notez d'où elle vient : Kitsune dessine ensuite le graphe des liens.</p>
@@ -158,6 +168,8 @@ enquete marquer S002 ecarte        # piste abandonnée (homonyme…)</code></pre
   <h3>5. Conserver les preuves</h3>
   <p>Un contenu peut disparaître dans l'heure : <b>capturez au moment où vous le voyez</b>.</p>
   <ul>
+    <li><b>Capture d'écran</b> : touche <kbd>Impr. écran</kbd> (ou l'icône du bureau), sélectionnez, annotez, <kbd>Entrée</kbd>.
+      L'image va directement dans les preuves de l'enquête ouverte.</li>
     <li>Dans le navigateur : l'extension <b>SingleFile</b> enregistre la page entière dans les Téléchargements de l'enquête.</li>
     <li>Puis versez le fichier aux preuves :</li>
   </ul>
@@ -188,6 +200,7 @@ enquete rapport --ouvrir</code></pre>
     <tr><td>« Aucune interface VPN active détectée »</td><td>Ouverture refusée : vous seriez visible avec votre vraie adresse.</td><td>Activez le VPN, puis recommencez.</td></tr>
     <tr><td>« Pays de sortie XX ≠ pays prévu »</td><td>Votre VPN sort dans un autre pays que celui de la persona.</td><td>Changez de serveur VPN.</td></tr>
     <tr><td>« L'enquête … est déjà ouverte »</td><td>Une seule enquête à la fois, pour ne pas mélanger les identités.</td><td>Fermez l'autre : <code>enquete fermer</code>.</td></tr>
+    <tr><td>Alerte « VPN coupé » et navigateur fermé</td><td>Le tunnel est tombé pendant la session : Kitsune a coupé le navigateur pour qu'aucune page ne se recharge sans VPN.</td><td>Rétablissez le VPN, puis <b>Ouvrir la session</b> à nouveau.</td></tr>
     <tr><td>« téléchargement(s) pas encore enregistré(s) »</td><td>Des fichiers récupérés ne sont pas dans les preuves.</td><td>Versez-les avec <code>enquete preuve</code>, ou ignorez-les s'ils sont inutiles.</td></tr>
   </table>
   <p class="astuce">L'option <code>--forcer</code> permet de passer outre un contrôle, mais c'est toujours noté dans le journal de l'enquête.</p>
@@ -232,6 +245,7 @@ enquete rapport --ouvrir</code></pre>
     <tr><td><code>enquete note "texte"</code></td><td>ajoute une ligne au journal</td></tr>
     <tr><td><code>enquete notes</code></td><td>ouvre les notes de l'enquête</td></tr>
     <tr><td><code>enquete graphe</code></td><td>graphe des liens entre pistes</td></tr>
+    <tr><td><code>enquete extraire</code></td><td>pistes repérées dans le dernier scan</td></tr>
     <tr><td><code>enquete checklist</code></td><td>checklist de sécurité complète</td></tr>
     <tr><td><code>enquete guide</code></td><td>tous les guides de méthode</td></tr>
     <tr><td><code>enquete --help</code></td><td>toutes les commandes</td></tr>
@@ -249,6 +263,10 @@ enquete rapport --ouvrir</code></pre>
   <h3>Où sont mes fichiers ?</h3>
   <p>Dans <b>Mes enquêtes</b>. Chaque enquête a ses dossiers <code>notes</code>, <code>preuves</code>,
   <code>captures</code>, <code>exports</code> (scans, rapports) et <code>navigateur/Downloads</code>.</p>
+  <h3>Mon navigateur d'enquête s'est fermé tout seul.</h3>
+  <p>C'est la surveillance du VPN : le tunnel est tombé. Le journal de l'enquête le mentionne. Reconnectez le VPN, puis rouvrez la session.</p>
+  <h3>La capture d'écran ne va pas dans les preuves.</h3>
+  <p>Elle n'est versée que si une session d'enquête est ouverte. Sans enquête ouverte, c'est une capture classique. Validez avec <kbd>Entrée</kbd> (pas avec le bouton « copier »).</p>
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>

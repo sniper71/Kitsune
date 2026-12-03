@@ -1,0 +1,26 @@
+#!/bin/bash
+# Capture d'écran (Flameshot) versée directement aux preuves de l'enquête ouverte.
+#  - sélectionnez la zone, annotez si besoin, puis validez avec Entrée (Échap pour annuler) ;
+#  - sans enquête ouverte : capture classique de Flameshot, rien n'est versé.
+ETAT="${XDG_STATE_HOME:-$HOME/.local/state}/kitsune/active.json"
+notifier() { command -v notify-send >/dev/null && notify-send -a Kitsune -i kitsune "$@"; return 0; }
+
+command -v flameshot >/dev/null || { notifier "Kitsune" "Flameshot n'est pas installé."; exit 1; }
+slug=""
+[[ -r "$ETAT" ]] && slug="$(sed -n 's/.*"slug": *"\([a-z0-9_-]*\)".*/\1/p' "$ETAT")"
+if [[ -z "$slug" ]]; then
+  notifier "Kitsune" "Aucune enquête ouverte : capture classique, non versée aux preuves."
+  exec flameshot gui
+fi
+
+dir="$(mktemp -d)"; trap 'rm -rf "$dir"' EXIT
+f="$dir/capture-ecran_$(date -u +%Y%m%dT%H%M%SZ).png"
+flameshot gui --raw >"$f" 2>/dev/null
+[[ -s "$f" ]] || exit 0                               # capture annulée
+
+if out="$(enquete preuve "$f" --deplacer -e "$slug" -n "capture d'écran" 2>&1)"; then
+  notifier "Capture versée aux preuves" "Enquête « $slug » — horodatée et hachée."
+else
+  notifier -u critical "Capture NON versée" "$out"
+  cp "$f" "$HOME/" 2>/dev/null && notifier "Kitsune" "Copie de secours : ~/$(basename "$f")"
+fi

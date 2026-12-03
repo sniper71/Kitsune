@@ -17,8 +17,10 @@
 2. Pour chaque sélecteur, suivre le guide dédié : `enquete guide pseudo`, `enquete guide email`…
 3. Chaque nouveau sélecteur trouvé = une nouvelle piste à noter dans « Pistes à explorer ».
 4. Capturer AU MOMENT où on le voit : un contenu peut disparaître dans l'heure.
+   - Écran : touche Impr. écran, puis sélectionner et valider avec Entrée → versé directement aux preuves
    - Page web : extension SingleFile, puis `enquete preuve fichier.html --source URL`
    - Ou bien : `enquete capture URL --ecran`
+   - Après un scan ou une capture : `enquete extraire` (ou « Pistes détectées » dans l'interface) propose les nouvelles pistes trouvées
 5. Une ligne de journal pour chaque étape significative : `enquete note "…"`
 
 ## 4. Vérifier

@@ -271,6 +271,15 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 d = E.racine() / s
                 svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
                 return self._json({"svg": svg})
+            m = re.match(r"^/api/enquete/([^/]+)/entites$", chemin)
+            if m:
+                s_ = self._slug(m.group(1))
+                d = E.racine() / s_
+                dossier = (d / (q.get("dossier") or [""])[0]).resolve()
+                if d.resolve() not in dossier.parents or not dossier.is_dir():
+                    return self._erreur("dossier refusé", 403)
+                ents, lien = E.entites_nouvelles(d, dossier)
+                return self._json({"entites": ents, "lien": lien})
             m = re.match(r"^/api/tache/([0-9a-f]+)$", chemin)
             if m:
                 t = TACHES.get(m.group(1))
@@ -398,6 +407,17 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("fichier refusé", 403)
                 args = ["preuve", str(f)] + e + (["-s", b["source"]] if b.get("source") else []) \
                        + (["-n", b["note"]] if b.get("note") else [])
+            elif action == "ajouter-pistes":
+                d = E.racine() / slug
+                lien = (b.get("lien") or "").upper()
+                if lien and lien not in {x["id"] for x in E.selecteurs(d)}:
+                    return self._erreur("piste d'origine inconnue")
+                n = 0
+                for el in (b.get("elements") or [])[:400]:
+                    t, v = el.get("type"), (el.get("valeur") or "").strip()
+                    if t in E.SEL_TYPES and v:
+                        n += E.ajouter_selecteur(d, t, v, source=b.get("source") or "extraction auto", lie_a=lien)[1]
+                return self._json({"code": 0, "sortie": f"{n} piste(s) ajoutée(s)."})
             elif action == "notes":
                 d = E.racine() / slug
                 (d / "notes" / "notes.md").write_text(b.get("contenu") or "", encoding="utf-8")

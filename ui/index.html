@@ -291,7 +291,8 @@ function oScans() {
       <div class="champ" style="flex:3"><label>Valeur (pour une image : chemin du fichier, ex. navigateur/Downloads/photo.jpg)</label><input type="text" name="valeur" required></div>
       <button class="btn p">Lancer le scan</button></form>
     <p class="meta" style="color:var(--gris)">Les outils interrogent les plateformes depuis votre sortie VPN. Les résultats sont rangés, hachés et versés aux preuves automatiquement.</p>
-    ${d.scans.length ? d.scans.map(s => `<details><summary><b>${h(s.nom.replace(/^(\d{8})T(\d{2})(\d{2})\d{2}Z_/, (_, a, b, c) => `${a.slice(6)}/${a.slice(4, 6)} ${b}:${c} · `).replace(/_/, " · "))}</b> <span style="color:var(--gris)">${s.fichiers.length} fichier(s)</span></summary>
+    ${d.scans.length ? d.scans.map(s => `<details><summary><b>${h(s.nom.replace(/^(\d{8})T(\d{2})(\d{2})\d{2}Z_/, (_, a, b, c) => `${a.slice(6)}/${a.slice(4, 6)} ${b}:${c} · `).replace(/_/, " · "))}</b> <span style="color:var(--gris)">${s.fichiers.length} fichier(s)</span>
+      <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('exports/scans/${h(s.nom)}')">Pistes détectées</button></summary>
       <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul></details>`).join("")
       : `<div class="vide">Aucun scan pour l'instant.</div>`}`;
   $("f-scan").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); tache(poste(urlE("scan"), f), () => rendreContenu()); };
@@ -315,6 +316,9 @@ function oPreuves() {
     ${d.telechargements.length ? `<h3 style="margin-top:22px">Téléchargements à verser</h3><table>${d.telechargements.map(f => `<tr><td>${h(f.split("/").pop())}</td>
       <td style="width:45%"><input type="text" placeholder="Source (URL)" id="src-${h(btoa(unescape(encodeURIComponent(f))).replace(/=/g, ""))}"></td>
       <td style="width:1%"><button class="btn s p" onclick="verserTelechargement(${h(JSON.stringify(f))})">Verser</button></td></tr>`).join("")}</table>` : ""}
+    ${d.captures.length ? `<h3 style="margin-top:22px">Pages capturées</h3>${d.captures.map(c => `<details><summary><b>${h(c.nom)}</b>
+      <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('captures/${h(c.nom)}')">Pistes détectées</button></summary>
+      <ul>${c.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul></details>`).join("")}` : ""}
     <h3 style="margin-top:22px">Registre des preuves</h3>
     ${d.preuves.length ? `<table><tr><th>#</th><th>Horodatage UTC</th><th>Fichier</th><th>SHA-256</th><th>Source</th></tr>
       ${d.preuves.slice().reverse().map((p, i) => `<tr><td class="mono">${d.preuves.length - i}</td><td style="white-space:nowrap">${h(dateCourte(p.horodatage_utc))}</td>
@@ -343,6 +347,31 @@ async function deposer(liste) {
 function verserTelechargement(f) {
   const id = "src-" + btoa(unescape(encodeURIComponent(f))).replace(/=/g, "");
   act("preuve-telechargement", { fichier: f, source: ($(id) || {}).value || "" }, "Fichier versé aux preuves.");
+}
+
+/* ---- Pistes détectées automatiquement */
+async function pistesDetectees(dossier) {
+  let r; try { r = await api(`${urlE("entites")}?dossier=${encodeURIComponent(dossier)}`); } catch (e) { toast(e.message, true); return; }
+  if (!r.entites.length) { toast("Aucune nouvelle piste détectée dans ce dossier."); return; }
+  const ids = S.d.selecteurs.map(s => `<option value="${h(s.id)}" ${s.id === r.lien ? "selected" : ""}>${h(s.id)} · ${h(s.valeur)}</option>`).join("");
+  const v = fenetre(`<h3>Pistes détectées (${r.entites.length})</h3>
+    <p style="color:var(--gris)">Repérées automatiquement dans <code>${h(dossier)}</code>. Cochez celles qui méritent d'être suivies :
+    beaucoup de résultats de plateformes sont des homonymes.</p>
+    <div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn s" id="tout">Tout cocher</button><button class="btn s" id="rien">Tout décocher</button>
+      <span style="flex:1"></span><label style="color:var(--gris)">Découlent de&nbsp;</label><select id="lien" style="width:auto"><option value="">—</option>${ids}</select></div>
+    <div style="max-height:46vh;overflow:auto"><table><tr><th></th><th>Type</th><th>Valeur</th><th>Vu</th></tr>
+    ${r.entites.map((e, i) => `<tr><td><input type="checkbox" class="ent" data-i="${i}"></td><td>${h(e.type)}</td><td style="word-break:break-all">${h(e.valeur)}</td><td>${e.occurrences}</td></tr>`).join("")}</table></div>
+    <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Ajouter la sélection</button></div>`);
+  const cases = [...v.querySelectorAll(".ent")];
+  v.querySelector("#tout").onclick = () => cases.forEach(c => c.checked = true);
+  v.querySelector("#rien").onclick = () => cases.forEach(c => c.checked = false);
+  v.querySelector("#go").onclick = async () => {
+    const elements = cases.filter(c => c.checked).map(c => r.entites[+c.dataset.i]);
+    if (!elements.length) { toast("Rien de coché.", true); return; }
+    v.remove();
+    await act("ajouter-pistes", { elements, lien: v.querySelector("#lien").value, source: "extraction auto : " + dossier });
+    S.onglet = "pistes"; rendreContenu();
+  };
 }
 
 /* ---- Chronologie */

@@ -58,7 +58,7 @@ essayer "apt update" apt-get update
 etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
-         whois dnsutils graphviz bash-completion)
+         whois dnsutils graphviz bash-completion libnotify-bin)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat
@@ -99,7 +99,7 @@ chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
-for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide; do
+for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
 done
 mkdir -p /etc/kitsune

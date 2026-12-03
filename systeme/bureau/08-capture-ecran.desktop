@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Capture d'écran
-Comment=Capturer et annoter (Flameshot), puis verser aux preuves
-Exec=flameshot gui
+Comment=Capturer et annoter : versé directement aux preuves de l'enquête ouverte (touche Impr. écran)
+Exec=kitsune-capture
 TryExec=flameshot
 Icon=org.flameshot.Flameshot
 Terminal=false
