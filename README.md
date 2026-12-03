@@ -4,7 +4,7 @@
 > Ici, les déguisements sont vos **personas** et chaque queue est une **enquête cloisonnée**.
 
 > 📘 **Vous utilisez Kitsune ?** Lisez le **guide utilisateur** : icône « Guide Kitsune » sur le bureau, ou commande `enquete aide` (fichier `guides/guide-utilisateur.html`).
-> Ce README s'adresse à ceux qui **construisent** l'image.
+> Ce README s'adresse à ceux qui **construisent** l'image. · 🇬🇧 [English version](README.en.md) · 🌐 Site : `docs/` (GitHub Pages)
 
 Une VM Debian prête pour l'OSINT. Chaque enquête y est **cloisonnée** : elle a son propre navigateur, sa persona, sa sortie VPN, son journal et son registre de preuves. Des **garde-fous** empêchent les erreurs classiques, et des outils **automatisés** collectent, rangent, relient et produisent le rapport.
 
@@ -60,6 +60,18 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - **Réglages modifiables** à tout moment (bouton « Réglages » ou `enquete modifier`) : nom, couleur, persona, pays, VPN, VPN isolé, empreinte.
 - **Temps passé** compté à chaque session, affiché et repris dans le rapport.
 - **Contrôle qualité** avant le rapport : cadre vide, preuves sans source, pistes non cotées, registre non horodaté, téléchargements non versés… avec une note sur 100.
+
+**Organiser son travail** (1.6)
+- **Recherche universelle** (accueil, `enquete analyser`) : collez une valeur, Kitsune reconnaît son type, l'ajoute et lance les outils adaptés.
+- **Tâches avec échéances** (onglet Notes, `enquete tache`), rappelées à l'accueil ; **notes liées** : `S002` et `P12` deviennent des liens vers la piste et la preuve, dans l'interface et dans le rapport.
+- **Profil horaire** de la cible (onglet Chronologie) : heures et jours d'activité d'après les événements datés.
+- **Variantes de pseudos** repérées dans les scans et les pages capturées (`lune.rousse` ↔ `lune_rousse42`), ajoutables d'un clic.
+- **Photos similaires** (empreinte perceptuelle locale) : une même image retrouvée dans l'enquête ou dans toutes, même légèrement recadrée, redimensionnée ou recompressée.
+
+**Contenus choquants, sites sensibles** (1.6)
+- **Mode flou** par enquête : images et vidéos floutées dans le navigateur, révélées au survol ou par Alt+Maj+F.
+- **Rappel de pause** après 90 min de session (`enquete pause`).
+- **Sortie Tor par enquête** : le navigateur passe par Tor, derrière le VPN ; sortie vérifiée par check.torproject.org à l'ouverture, Tor arrêté à la fermeture.
 
 **Sauvegarde et travail en équipe**
 - **Sauvegarde chiffrée** (AES-256) de tout (enquêtes, personas, clés API) vers une clé USB ou un disque externe, restaurable sur un autre poste. Les enquêtes chiffrées restent chiffrées dans la sauvegarde. Rappel sur l'accueil au-delà de 7 jours.
@@ -260,6 +272,13 @@ enquete archiver dupont-fraude --chiffrer
 | `resumer [FICHIER]` | résumé / brouillon de synthèse par IA locale |
 | `reseau` | diagnostic réseau : cause probable et remède |
 | `version` | version installée et version disponible sur GitHub |
+| `analyser VALEUR [--sans-scan]` | recherche universelle : type reconnu, piste ajoutée, outils lancés |
+| `tache [ajouter "texte" --pour AAAA-MM-JJ\|fait T001\|refaire\|retirer]` | tâches à faire de l'enquête |
+| `profil-horaire` | heures et jours d'activité d'après la chronologie |
+| `variantes` | variantes des pseudos suivis dans les fichiers de l'enquête |
+| `similaires [--toutes] [--seuil 10]` | photos semblables (recadrées, recompressées) |
+| `modifier --flou oui\|non --sortie vpn\|tor` | mode flou, sortie Tor |
+| `pause [MINUTES]` | rappel de pause (0 = désactivé) |
 | `outils-perso` | vos outils ajoutés aux scans |
 | `style-rapport --logo F --organisation X --mentions Y --couleur #RRGGBB` | rapports à votre image |
 | `jetable` | navigateur jetable hors enquête |
@@ -317,7 +336,8 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
 | `reseau/` | kill-switch nftables (service systemd + exemple de configuration) ; `kitsune-netns` : VPN isolé par enquête |
 | `firefox/` | durcissement du navigateur, lanceur de recherches, tableau de bord ; `capture/` : extension de capture automatique |
-| `guides/` | guide utilisateur (HTML), méthodologie, OPSEC, fiches par type de cible, boîte à outils |
+| `guides/` | guide utilisateur (HTML, en français et en anglais : `guide-utilisateur.en.html`), méthodologie, OPSEC, fiches par type de cible, boîte à outils |
+| `docs/` | site de présentation (GitHub Pages : Settings → Pages → branche `main`, dossier `/docs`) |
 | `guides/modeles/` | checklists des modèles d'enquête (Trace Labs, entreprise, hameçonnage, image) |
 | `branding/` | fond d'écran, logo, avatar de connexion |
 

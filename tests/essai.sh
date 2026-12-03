@@ -83,6 +83,36 @@ E style-rapport --reinitialiser >/dev/null
 { E reseau 2>&1 || true; } | attendu "Diagnostic réseau"   # sans réseau en essai : il doit seulement aller au bout
 E version | attendu "Kitsune installé"
 
+etape "Organisation (1.6) : recherche universelle, tâches, notes liées, profil horaire, variantes, photos"
+E analyser "lune.rousse@exemple.test" --sans-scan -e essai-a | attendu "email"
+E tache ajouter "Vérifier le registre" --pour 2000-01-01 -e essai-a >/dev/null
+E tache -e essai-a | attendu "RETARD"
+E tache fait T001 -e essai-a >/dev/null && E tache -e essai-a | attendu "T001"
+for h in "2024-05-02 22:15" "2024-05-03 23:40" "2024-05-04 21:05"; do E chrono -e essai-a "$h" "message" -s essai >/dev/null; done
+E profil-horaire -e essai-a | attendu "22"
+printf 'Voir S001 et P1.\n' >> "$T/Enquetes/essai-a/notes/notes.md"
+E rapport -e essai-a >/dev/null && grep -q 'href="#S001"' "$(ls -t "$T"/Enquetes/essai-a/exports/rapport_*.html | head -1)"
+mkdir -p "$T/Enquetes/essai-a/captures/pages"; echo "profils : jdoe_42 et j.doe" > "$T/Enquetes/essai-a/captures/pages/variantes.txt"
+E variantes -e essai-a | attendu "jdoe_42"
+if python3 -c "import PIL" 2>/dev/null; then
+  F2="$T/Enquetes/formation-02-photo"; mkdir -p "$F2/preuves"
+  python3 -c "from PIL import Image; i=Image.open('$F2/materiel/photo-vacances.jpg'); w,h=i.size; i.crop((w//50,h//50,w-w//50,h-h//50)).resize((w*2//3,h*2//3)).save('$F2/preuves/recadree.jpg',quality=60)"
+  E similaires -e formation-02-photo | attendu "distance"
+fi
+
+etape "Sécurité (1.6) : mode flou, sortie Tor, rappel de pause, site à jour"
+E modifier -e essai-a --flou oui --sortie tor >/dev/null
+E ouvrir essai-a -y --essai --forcer >/dev/null 2>&1
+grep -q 'network.proxy.socks_port", 9050' "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/user.js"
+grep -q 'data-kitsune-net' "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/chrome/userContent.css"
+E modifier -e essai-a --flou non --sortie vpn >/dev/null
+E pause 45 | attendu "45 min"
+for paire in "guide-utilisateur.html:guide.html" "guide-utilisateur.en.html:guide.en.html"; do
+  sed -e 's#\.\./branding/logo-96\.png#logo-96.png#g' -e 's#href="guide-utilisateur\.en\.html"#href="guide.en.html"#g' \
+      -e 's#href="guide-utilisateur\.html"#href="guide.html"#g' "$ICI/guides/${paire%%:*}" | cmp -s - "$ICI/docs/${paire##*:}" \
+    || { echo "ÉCHEC : docs/ pas à jour (bash docs/maj-site.sh)"; exit 1; }
+done
+
 etape "Interface : démarrage, jeton, accès refusé sans jeton"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null
 read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")

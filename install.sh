@@ -62,7 +62,8 @@ essayer "apt update" apt-get update
 etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
-         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf openssl)
+         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf openssl
+         python3-pil tor)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat
@@ -99,14 +100,14 @@ mkdir -p "$DEST/outils"
 if [[ -f "$DEST/bin/enquete" ]]; then
   rm -rf /opt/kitsune.precedent && mkdir -p /opt/kitsune.precedent
   for d in bin firefox formation guides reseau systeme tests ui; do [[ -d "$DEST/$d" ]] && cp -a "$DEST/$d" /opt/kitsune.precedent/; done
-  for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
+  for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
 fi
 mkdir -p /etc/kitsune && echo "$SRC" >/etc/kitsune/source
 for d in bin firefox formation guides reseau systeme tests ui; do
   [[ -d "$SRC/$d" ]] || continue
   rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"
 done
-for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/"; done
+for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/"; done
 [[ -f "$DEST/config.json" ]] || cp "$SRC/config.json" "$DEST/"
 chmod 755 "$DEST/bin/enquete" "$DEST/bin/kitsune-ui" "$DEST/reseau/killswitch.sh" "$DEST/reseau/kitsune-netns" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
 [[ -f "$DEST/publier.sh" ]] && chmod 755 "$DEST/publier.sh"
@@ -341,6 +342,14 @@ printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/kitsune-netns monter *, /usr/loc
   "$REAL_USER" >/etc/sudoers.d/kitsune-netns
 chmod 440 /etc/sudoers.d/kitsune-netns
 visudo -cf /etc/sudoers.d/kitsune-netns >/dev/null || rm -f /etc/sudoers.d/kitsune-netns
+# Tor (sortie Tor par enquête) : installé mais jamais démarré au boot — Kitsune le lance à l'ouverture d'une
+# session « sortie Tor » (donc VPN déjà vérifié) et l'arrête à la fermeture.
+if systemctl list-unit-files tor.service >/dev/null 2>&1; then
+  systemctl disable --now tor.service >/dev/null 2>&1 || true
+  printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl start tor, /usr/bin/systemctl stop tor\n' "$REAL_USER" >/etc/sudoers.d/kitsune-tor
+  chmod 440 /etc/sudoers.d/kitsune-tor
+  visudo -cf /etc/sudoers.d/kitsune-tor >/dev/null || rm -f /etc/sudoers.d/kitsune-tor
+fi
 [[ -f /etc/kitsune/killswitch.conf ]] || install -Dm600 "$DEST/reseau/killswitch.conf.exemple" /etc/kitsune/killswitch.conf
 install -Dm644 "$DEST/reseau/kitsune-killswitch.service" /etc/systemd/system/kitsune-killswitch.service
 systemctl daemon-reload >>"$LOG" 2>&1 || true

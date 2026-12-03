@@ -2,6 +2,25 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.6] — 2026-12-03
+
+**Organiser son travail**
+- **Recherche universelle** à l'accueil (`enquete analyser`) : type reconnu en direct, piste ajoutée, outils installés lancés.
+- **Tâches avec échéances** (onglet Notes, `enquete tache`) ; les tâches proches ou en retard s'affichent à l'accueil.
+- **Notes liées** : `S002` (piste) et `P12` (preuve n° 12) deviennent des liens dans l'aperçu des notes et dans le rapport.
+- **Profil horaire** (onglet Chronologie, `enquete profil-horaire`) : heures et jours d'activité.
+- **Variantes de pseudos** (onglet Pistes, `enquete variantes`) trouvées dans les scans et les pages capturées.
+- **Photos similaires** (onglet Preuves, `enquete similaires`) par empreinte perceptuelle, dans l'enquête ou toutes (même légèrement recadrées ou recompressées).
+
+**Bien-être et sécurité**
+- **Mode flou** par enquête (`enquete modifier --flou oui`) : images floutées, révélées au survol ou par Alt+Maj+F (extension 1.2).
+- **Rappel de pause** pendant les longues sessions (90 min par défaut, `enquete pause`).
+- **Sortie Tor par enquête** (`enquete modifier --sortie tor`) : Tor derrière le VPN, vérifié à l'ouverture, arrêté à la fermeture ; Tor n'est plus jamais lancé au démarrage du système.
+
+**Documentation**
+- **Site de présentation** dans `docs/` (GitHub Pages).
+- **Guide utilisateur en anglais** (`guides/guide-utilisateur.en.html`) et **README en anglais** (`README.en.md`).
+
 ## [1.5] — 2026-12-03
 
 **Fiabilité**
