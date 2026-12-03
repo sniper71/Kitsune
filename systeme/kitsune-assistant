@@ -97,6 +97,10 @@ titre "6/6  Découverte"
 if oui "Créer l'enquête de démonstration pour découvrir l'outil ?"; then
   enquete demo && echo "  → Essayez : enquete ouvrir demo --sans-vpn"
 fi
+echo "  → Pour apprendre pas à pas : bouton « Formation » de l'interface Kitsune (exercices fictifs, hors ligne)."
+if ! enquete signature voir >/dev/null 2>&1 && oui "Créer votre clé de signature des rapports (prouve qu'un rapport n'a pas été modifié) ?"; then
+  enquete signature init
+fi
 
 mkdir -p "$(dirname "$MARQUEUR")" && date -u +%FT%TZ >"$MARQUEUR"
 printf '\n  Configuration terminée. Aide : enquete --help · Guides : enquete guide\n\n'

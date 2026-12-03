@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Kitsune — essai de bout en bout, sans réseau ni VM : à lancer avant chaque publication (et par GitHub Actions).
+#   bash tests/essai.sh
+set -euo pipefail
+ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+T="$(mktemp -d)"; trap 'python3 "$ICI/bin/kitsune-ui" --arreter >/dev/null 2>&1 || true; rm -rf "$T"' EXIT
+export HOME="$T" XDG_STATE_HOME="$T/etat" XDG_CONFIG_HOME="$T/config" KITSUNE_HOME="$ICI"
+mkdir -p "$XDG_CONFIG_HOME/kitsune"
+echo '{"vpn_obligatoire": false, "capture_auto": true}' > "$XDG_CONFIG_HOME/kitsune/config.json"
+E() { python3 "$ICI/bin/enquete" "$@"; }
+n=0; etape() { n=$((n + 1)); printf '\n\033[1m%2d. %s\033[0m\n' "$n" "$*"; }
+attendu() { grep -q -- "$1" || { echo "ÉCHEC : « $1 » attendu"; exit 1; }; }
+
+etape "Syntaxe des scripts et du code"
+for f in "$ICI"/install.sh "$ICI"/preparer-image.sh "$ICI"/publier.sh "$ICI"/reseau/killswitch.sh $(grep -l '^#!.*bash' "$ICI"/systeme/* 2>/dev/null); do bash -n "$f"; done
+python3 -m py_compile "$ICI/bin/enquete" "$ICI/bin/kitsune-ui"; rm -rf "$ICI/bin/__pycache__"
+python3 -c "import json,glob; [json.load(open(f)) for f in glob.glob('$ICI/formation/*/exercice.json') + glob.glob('$ICI/firefox/*.json') + ['$ICI/firefox/capture/manifest.json']]"
+
+etape "Démonstration, registre, rapport signé"
+E demo >/dev/null
+E verifier -e demo | attendu "Registre intègre"
+E rapport -e demo --signer | attendu "Rapport signé"
+
+etape "Capture automatique (fichier déposé par l'extension) et historique"
+E nouvelle "Essai A" -t pseudo -p "" --pays DE --vpn "" -d essai -s jdoe --en-clair >/dev/null
+E ouvrir essai-a -y --essai --forcer >/dev/null 2>&1
+grep -q 'intl.accept_languages", "de-DE' "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/user.js"
+test -f "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/extensions/capture@kitsune.local.xpi"
+mkdir -p "$T/Enquetes/essai-a/navigateur/Downloads/kitsune-auto"
+echo '{"url":"https://exemple.test/profil","titre":"Profil","date":"2026-01-01T10:00:00Z","html":"<p>contact jdoe@exemple.test</p>","image":""}' \
+  > "$T/Enquetes/essai-a/navigateur/Downloads/kitsune-auto/1_1.json"
+python3 -c "import json,time;json.dump({'slug':'essai-a','debut_epoch':time.time()},open('$XDG_STATE_HOME/kitsune/active.json','w'))" 2>/dev/null \
+  || { mkdir -p "$XDG_STATE_HOME/kitsune"; python3 -c "import json,time;json.dump({'slug':'essai-a','debut_epoch':time.time()},open('$XDG_STATE_HOME/kitsune/active.json','w'))"; }
+E fermer | attendu "versée(s) aux preuves"
+
+etape "Croisement et recherche"
+E nouvelle "Essai B" -t email -p "" --pays "" --vpn "" -d essai -s "x@exemple.test" --en-clair >/dev/null
+E ajouter -e essai-b pseudo "@JDoe" 2>&1 | attendu "aussi dans l'enquête essai-a"
+E chercher jdoe@exemple.test --toutes | attendu "captures/auto"
+
+etape "Cotation et exports"
+E coter -e essai-a S001 B2 | attendu "B2"
+for f in graphml maltego misp; do E exporter -e essai-a "$f" | attendu "Export $f"; done
+
+etape "Formation : exercice 1 de bout en bout"
+E formation commencer 1 >/dev/null
+E scan -e formation-01-hameconnage eml "$T/Enquetes/formation-01-hameconnage/materiel/message.eml" >/dev/null
+grep -q "203.0.113.45" "$T"/Enquetes/formation-01-hameconnage/exports/scans/*/analyse-eml.txt
+E formation repondre 1 q5 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2 | attendu "Bonne réponse"
+
+etape "Interface : démarrage, jeton, accès refusé sans jeton"
+python3 "$ICI/bin/kitsune-ui" --url >/dev/null
+read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")
+code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P/api/etat"); [[ "$code" == 403 ]]
+curl -s -H "Cookie: kt=$K" -H "X-Kitsune: $K" "http://127.0.0.1:$P/api/enquete/essai-a" | attendu '"croises"'
+curl -s -H "Cookie: kt=$K" -H "X-Kitsune: $K" "http://127.0.0.1:$P/api/formation" | attendu '"exercices"'
+python3 "$ICI/bin/kitsune-ui" --arreter >/dev/null
+
+printf '\n\033[32mTous les essais sont passés (%d étapes).\033[0m\n' "$n"

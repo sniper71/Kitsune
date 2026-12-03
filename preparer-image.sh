@@ -113,7 +113,8 @@ done < <(awk '{print $2}' /proc/mounts)
 n=$(find "$H/Enquetes" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)
 if ((n > 0)); then
   echo "  $n élément(s) dans ~/Enquetes (enquêtes et archives)."
-  if confirmer "Les supprimer définitivement ?"; then suppr "$H"/Enquetes/*; else alerte "enquêtes conservées dans l'image"; fi
+  # y compris les dossiers cachés : .coffres (enquêtes chiffrées, personas et clés API), verrous…
+  if confirmer "Les supprimer définitivement ?"; then suppr "$H"/Enquetes/* "$H"/Enquetes/.[!.]*; else alerte "enquêtes conservées dans l'image"; fi
 else
   fait "aucune enquête"
 fi

@@ -20,11 +20,16 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 
 **Cloisonnement**
 - Chaque enquête a son propre profil Firefox, enfermé par firejail : le navigateur ne voit que le dossier de l'enquête.
+- **Navigateur cohérent avec le pays de sortie** (mode d'empreinte « pays », par défaut) : fuseau horaire et langue suivent le pays du VPN, pour ne pas trahir une IP allemande par une horloge et une langue françaises. La protection anti-empreinte de Firefox reste active pour tout le reste. Modes « uniforme » (UTC, anglais, protection maximale) et « persona » toujours disponibles.
 - Une persona et une sortie VPN (pays, interface) par enquête, contrôlées à chaque ouverture.
 - Une seule enquête ouverte à la fois.
 - Kill-switch nftables : rien ne sort hors VPN.
 
 **Traçabilité**
+- **Capture automatique des pages visitées** : pendant une session, une petite extension propre à Kitsune enregistre chaque page consultée (le HTML tel qu'affiché + une capture de la zone visible). Kitsune les hache et les verse au registre des preuves. Badge **REC** dans la barre du navigateur (clic = pause), **Alt+Maj+K** pour capturer après avoir fait défiler une page. L'extension n'existe que dans le profil des enquêtes.
+- **Horodatage certifié RFC 3161** : une autorité d'horodatage indépendante (DigiCert, FreeTSA) atteste la date du registre des preuves et des rapports. Seule l'empreinte SHA-256 lui est envoyée.
+- **Rapports signés** (GnuPG) avec la clé publique jointe : le destinataire prouve que le rapport n'a pas été modifié.
+- **Cotation des sources** A1–F6 (fiabilité de la source × crédibilité de l'information, standard OTAN) sur chaque piste et chaque preuve, reprise dans le rapport.
 - **Historique de navigation de chaque session**, versé aux preuves à la fermeture (CSV horodaté).
 - **Archives WARC** (ISO 28500) à chaque capture de page, avec les ressources et les en-têtes bruts.
 - **Rapport PDF** direct (WeasyPrint).
@@ -43,6 +48,17 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - **Modèles d'enquête** : `--modele tracelabs|entreprise|hameconnage|image`.
 - **Note rapide** : Ctrl+Alt+N.
 
+**Méthode**
+- **Croisement entre enquêtes** : une piste déjà présente dans une autre enquête est signalée à l'ajout et marquée « aussi dans… » (les numéros de téléphone écrits différemment sont reconnus).
+- **Recherche plein texte** dans une enquête ou dans toutes (notes, journal, pistes, scans, captures, liens des pages).
+- **Veille sur cible** : une page, un pseudo, un domaine… contrôlé régulièrement ; Kitsune signale ce qui change (lignes ajoutées ou retirées, nouveaux comptes, nouveaux sous-domaines) et verse les différences aux preuves. Tâche horaire, seulement si le VPN est actif.
+- **Exports** vers Gephi et yEd (GraphML), Maltego (table CSV) et MISP (événement JSON avec marquage TLP).
+- **Traduction locale hors ligne** (Argos Translate) des scans, captures et e-mails : rien n'est envoyé en ligne.
+- **Coffre chiffré des clés API** (Shodan, Hunter, Censys, Numverify, IntelX…) : les clés sont transmises aux seuls outils lancés par Kitsune et n'apparaissent jamais dans les preuves.
+
+**Formation**
+- **Mode formation** : 3 exercices guidés (e-mail d'hameçonnage, photo à géolocaliser, pivot à partir d'un pseudo) sur des cibles entièrement fictives, hors ligne, avec indices et corrigé. Idéal pour débuter, ou pour une école.
+
 **Personas (sock puppets)**
 - Répertoire central chiffrable (`enquete persona`, bouton « Personas » de l'interface) : fiche d'identité fictive, comptes par plateforme (âge, statut, entrée KeePassXC, jamais de mot de passe), historique d'usage.
 - Alertes de cloisonnement : persona partagée entre enquêtes, e-mail, téléphone ou photo commun, pays différent de la sortie VPN, compte dormant à réchauffer, photo non vérifiée.
@@ -51,7 +67,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 
 **Sécurité des données**
 - **Enquêtes chiffrées** (gocryptfs, AES-256) : chaque enquête peut être rangée dans un coffre, verrouillé à chaque fermeture de session. Une clé de secours est affichée une seule fois à la création. `enquete deverrouiller`, `verrouiller`, `chiffrer` (conversion d'une enquête existante).
-- **Bouton panique** (Ctrl+Alt+P, icône PANIQUE, bouton de l'interface) : ferme tous les navigateurs d'enquête, arrête l'interface, verrouille toutes les enquêtes chiffrées, vide le presse-papiers et verrouille l'écran.
+- **Bouton panique** (Ctrl+Alt+P, icône PANIQUE, bouton de l'interface) : ferme tous les navigateurs d'enquête, arrête l'interface, verrouille toutes les enquêtes chiffrées (ainsi que les coffres des personas et des clés API), vide le presse-papiers et verrouille l'écran.
 - **Binaires vérifiés** : PhoneInfoga, subfinder, gau, amass et waybackurls sont téléchargés depuis leurs publications officielles sur GitHub, et rejetés si leur empreinte SHA-256 ne correspond pas à celle publiée par l'éditeur (`sudo kitsune-binaires`).
 - **Outils enfermés** : chaque outil de scan tourne dans un bac à sable firejail (aucun privilège, seccomp). De votre dossier personnel, il ne voit que ses propres fichiers et le dossier du scan.
 
@@ -123,7 +139,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 2. Dans les réglages de la VM, **désactivez** le presse-papiers partagé, le glisser-déposer et les dossiers partagés.
 3. Copiez ce dossier dans la VM, puis :
    ```bash
-   sudo ./install.sh                 # options : --avec-go  --sans-durcissement  --sans-outils
+   sudo bash install.sh              # options : --avec-go  --sans-durcissement  --sans-outils
    ```
 4. Redémarrez. **L'assistant de premier démarrage** s'ouvre et vous guide : nouveau mot de passe, import de votre VPN WireGuard, kill-switch, mise à jour, diagnostic, démo.
 
@@ -149,8 +165,8 @@ Le mot de passe du compte est remis à une valeur connue (`osint` par défaut, `
 Ensuite :
 1. **Éteignez** la VM, sans la redémarrer : un redémarrage recréerait des identifiants.
 2. Exportez-la (VirtualBox : *Fichier → Exporter un appareil virtuel*, OVF 2.0, sans conserver les adresses MAC).
-3. Publiez l'OVA avec son empreinte : `sha256sum poste-osint.ova > poste-osint.ova.sha256`.
-4. Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand les sites changent.
+3. Préparez la publication : `./publier.sh kitsune.ova` crée `dist/` avec les empreintes SHA-256, leur signature GnuPG (votre clé personnelle), les notes de version tirées de `CHANGELOG.md` et, si l'image dépasse la limite de GitHub (moins de 2 Gio par fichier), des morceaux de 1900 Mio à recoller avec `cat`. `./publier.sh kitsune.ova --envoyer` crée directement la version sur GitHub (outil `gh`).
+4. Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand les sites changent. Avant chaque publication, `bash tests/essai.sh` vérifie Kitsune de bout en bout (sans réseau) ; GitHub refait cet essai à chaque envoi (onglet Actions).
 
 À la première connexion, l'utilisateur de votre image tombe directement sur l'assistant.
 
@@ -165,9 +181,13 @@ enquete scan email j.dupont@exemple.fr  # holehe + h8mail + socialscan + blackbi
 enquete chrono 2021-04-02 "Création du compte GitHub" -s https://github.com/jdupont75
 enquete preuve ~/Enquetes/dupont-fraude/navigateur/Downloads/profil.html -s https://…
 enquete pistes                          # ce qui reste à explorer
+enquete croiser                         # pistes déjà vues dans d'autres enquêtes
+enquete chercher "Julie" --toutes       # recherche plein texte
+enquete coter S002 B2                   # source habituellement fiable, information probablement vraie
+enquete surveiller ajouter S003         # veille : alerte si le profil change
 enquete securiser ~/Enquetes/dupont-fraude/navigateur/Downloads/cv.pdf   # version sûre avant lecture
 enquete fermer                          # verse l'historique de navigation aux preuves
-enquete rapport --pdf --ouvrir          # rapport HTML + PDF
+enquete rapport --pdf --signer --horodater --ouvrir   # rapport PDF signé et horodaté
 enquete archiver dupont-fraude --chiffrer
 ```
 
@@ -176,7 +196,7 @@ enquete archiver dupont-fraude --chiffrer
 | Commande | Rôle |
 |---|---|
 | `nouvelle NOM` | créer une enquête (assistant interactif si options absentes ; `--modele tracelabs\|entreprise\|hameconnage\|image`) |
-| `ouvrir NOM` | contrôles puis navigateur isolé (`--essai`, `--forcer`, `--sans-vpn`, `-y`) |
+| `ouvrir NOM` | contrôles puis navigateur isolé (`--essai`, `--forcer`, `--sans-vpn`, `--sans-capture-auto`, `-y`) |
 | `fermer` | clore la session, verser l'historique de navigation aux preuves, signaler les téléchargements non versés |
 | `liste` · `statut` | vue d'ensemble · enquête active, VPN et IP |
 | `ajouter TYPE VALEUR [--lien ID]` | ajouter une piste (pseudo, email, domaine, ip, url…) |
@@ -188,8 +208,18 @@ enquete archiver dupont-fraude --chiffrer
 | `chiffrer NOM` | convertir une enquête en clair en enquête chiffrée |
 | `outils` | santé des outils OSINT |
 | `securiser FICHIER` | version sûre d'un document de la cible |
+| `croiser [--toutes]` | pistes communes avec d'autres enquêtes |
+| `chercher TEXTE [--toutes] [--regex]` | recherche plein texte |
+| `coter S001\|P3 B2` | cotation d'une piste ou d'une preuve (A–F × 1–6) |
+| `surveiller [ajouter S001 --frequence 24\|retirer\|lancer]` | veille sur une piste |
+| `exporter graphml\|maltego\|misp` | export vers Gephi/yEd, Maltego, MISP |
+| `traduire FICHIER [--de ru] [--vers fr]` | traduction locale hors ligne |
+| `horodater [FICHIER]` | horodatage certifié RFC 3161 (registre par défaut) |
+| `signature [init\|exporter]` | clé de signature des rapports |
+| `cles [init\|ajouter NOM\|deverrouiller\|verrouiller\|env]` | coffre des clés API |
+| `formation [commencer 1\|repondre 1 q1 "…"\|indice\|corrige]` | exercices guidés |
 | `jetable` | navigateur jetable hors enquête |
-| `rapport --pdf` | rapport HTML + PDF |
+| `rapport --pdf [--signer] [--horodater]` | rapport HTML + PDF, signé, horodaté |
 | `persona [liste\|ajouter\|voir\|modifier\|compte\|griller\|verifier]` | gérer les personas et leurs comptes |
 | `persona init [--chiffrer]` · `deverrouiller` · `verrouiller` · `chiffrer` | répertoire des personas |
 | `chrono [DATE "événement"]` | lister ou compléter la chronologie |
@@ -217,8 +247,11 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 ├── notes/notes.md      cadre, hypothèses, faits confirmés (+ checklist du modèle)
 ├── identite/persona.md fiche de l'identité fictive
 ├── preuves/            éléments versés, historiques de navigation + registre.csv (SHA-256 chaîné)
-├── captures/           captures de pages (HTML, en-têtes, archive.warc.gz)
-├── exports/            scans/, graphe, rapports (HTML, PDF), securises/ (versions sûres)
+│   └── horodatages/    copies figées du registre et jetons RFC 3161 (.tsr)
+├── cotations-preuves.csv  cotation A1–F6 des preuves
+├── surveillance.json   pistes sous veille
+├── captures/           captures de pages (HTML, en-têtes, archive.warc.gz) ; auto/ = navigation enregistrée
+├── exports/            scans/, graphe, rapports (HTML, PDF, .asc), securises/, surveillance/, echanges/, traductions/
 └── navigateur/         « $HOME » du navigateur isolé (profil + Downloads)
 ```
 
@@ -228,13 +261,17 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 |---|---|
 | `install.sh` | installation complète sur une Debian 13 fraîche |
 | `preparer-image.sh` | nettoyage avant export de l'OVA (`--simulation` pour voir sans rien effacer) |
+| `publier.sh` | empreintes, signature, découpage et notes de version d'une OVA |
+| `CHANGELOG.md` | journal des versions |
+| `tests/essai.sh` · `.github/workflows/` | essai de bout en bout, relancé par GitHub à chaque envoi |
+| `formation/` | exercices du mode formation (données fictives) |
 | `config.json` | réglages par défaut (VPN obligatoire, capture WARC, modèle de transcription…) |
 | `bin/enquete` | l'outil en ligne de commande (toutes les fonctions) |
 | `bin/kitsune-ui` · `ui/index.html` | l'interface graphique locale |
-| `systeme/` | scripts du poste : assistant, mises à jour, panique, capture, note rapide, fond d'écran, bureau, invite, complétion |
+| `systeme/` | scripts du poste : assistant, mises à jour, panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
 | `reseau/` | kill-switch nftables (service systemd + exemple de configuration) |
-| `firefox/` | durcissement du navigateur, lanceur de recherches, tableau de bord |
+| `firefox/` | durcissement du navigateur, lanceur de recherches, tableau de bord ; `capture/` : extension de capture automatique |
 | `guides/` | guide utilisateur (HTML), méthodologie, OPSEC, fiches par type de cible, boîte à outils |
 | `guides/modeles/` | checklists des modèles d'enquête (Trace Labs, entreprise, hameçonnage, image) |
 | `branding/` | fond d'écran, logo, avatar de connexion |
@@ -249,7 +286,10 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 - `~/.config/kitsune/config.json` : dossier des enquêtes, service de vérification d'IP, noms d'interfaces VPN, VPN obligatoire ou non, firejail.
 
 ## Limites à connaître
-- **Non inclus** : ArchiveBox (installation lourde : le WARC intégré couvre l'archivage normalisé), Sherloq (application graphique à compiler soi-même), les outils de **reconnaissance faciale** (données biométriques, RGPD) et les **bases de données piratées**.
+- **Capture automatique** : elle enregistre la page telle qu'elle est affichée au chargement ; pour un fil qui se charge en défilant, faites défiler puis Alt+Maj+K. L'extension est propre à Kitsune et non publiée sur le site de Mozilla : elle n'est installée que dans les profils d'enquête, où la vérification de signature des extensions est désactivée.
+- **Empreinte « pays »** : le fuseau et la langue suivent la sortie VPN, mais la langue de l'interface de Firefox reste celle du système. Pour les sites les plus exigeants, le mode « uniforme » reste le plus discret.
+- **Horodatage** et **veille** passent par Internet (via le VPN) ; la veille ne touche que les enquêtes déverrouillées. Les **traductions** automatiques sont à faire vérifier avant tout usage probant.
+- **Non inclus** : ArchiveBox (installation lourde : le WARC intégré et la capture automatique couvrent l'archivage), Sherloq (application graphique à compiler soi-même), les outils de **reconnaissance faciale** (données biométriques, RGPD) et les **bases de données piratées**.
 - **Dangerzone** s'installe depuis le dépôt officiel de Freedom of the Press. S'il n'est pas encore disponible pour votre version de Debian, le repli intégré ne traite que les PDF.
 - **Transcription** : le modèle Whisper (~500 Mo pour « small ») se télécharge au premier usage. Il est réglable avec `modele_transcription` dans la configuration.
 - **Enquêtes chiffrées** : un mot de passe oublié sans la clé de secours rend l'enquête irrécupérable. Pour que le bac à sable du navigateur accède à un coffre déverrouillé, `install.sh` active `user_allow_other` dans `/etc/fuse.conf`. gocryptfs applique alors les droits des fichiers : les autres comptes ne peuvent pas les lire, mais root le peut.

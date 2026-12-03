@@ -7,4 +7,6 @@
 - [ ] Infrastructure partagée : même IP, même certificat, même identifiant analytics
 - [ ] Captures du site AVANT sa disparition (`enquete capture URL --ecran --archiver`), archive WARC incluse
 - [ ] Adresses de paiement éventuelles (crypto) : `enquete scan crypto ADRESSE`
+- [ ] Veille sur le domaine et sur la page piège (`enquete surveiller ajouter S00X`) : savoir quand le site change ou tombe
+- [ ] Partage des indicateurs : `enquete exporter misp --tlp amber`
 - [ ] Signalement : hébergeur, registrar, PHAROS / signal-spam, la marque usurpée

@@ -1,9 +1,23 @@
 {
   "racine": "~/Enquetes",
   "url_verif_ip": "https://ipinfo.io/json",
-  "interfaces_vpn": ["wg", "tun", "tap", "proton", "mullvad", "nordlynx", "pvpn"],
+  "interfaces_vpn": [
+    "wg",
+    "tun",
+    "tap",
+    "proton",
+    "mullvad",
+    "nordlynx",
+    "pvpn"
+  ],
   "vpn_obligatoire": true,
   "firejail": "auto",
   "langue_par_defaut": "en-US",
-  "fuseau_par_defaut": "UTC"
+  "fuseau_par_defaut": "UTC",
+  "empreinte_defaut": "pays",
+  "capture_auto": true,
+  "tsa": [
+    "http://timestamp.digicert.com",
+    "https://freetsa.org/tsr"
+  ]
 }

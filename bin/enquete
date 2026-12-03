@@ -27,6 +27,7 @@ import html
 import json
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import tempfile
@@ -40,7 +41,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.2"
+VERSION = "1.3"
 
 # Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
 # depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
@@ -53,7 +54,13 @@ ACTIVE_FILE = STATE_DIR / "active.json"
 PROFILE_REL = Path(".mozilla/firefox/enquete")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
 REGISTRE_CHAMPS = ["horodatage_utc", "fichier", "sha256", "taille_octets", "source", "note", "chaine"]
-SEL_CHAMPS = ["id", "type", "valeur", "statut", "source", "lie_a", "note", "ajoute_le"]
+SEL_CHAMPS = ["id", "type", "valeur", "statut", "source", "lie_a", "note", "ajoute_le", "cotation"]
+# Cotation des sources (« code de l'Amirauté », standard OTAN) : fiabilité de la source + crédibilité de l'information
+FIABILITE = {"A": "source complètement fiable", "B": "source habituellement fiable", "C": "source assez fiable",
+             "D": "source pas toujours fiable", "E": "source peu fiable", "F": "fiabilité de la source inconnue"}
+CREDIBILITE = {"1": "information confirmée par d'autres sources", "2": "information probablement vraie",
+               "3": "information possiblement vraie", "4": "information douteuse", "5": "information improbable",
+               "6": "véracité de l'information inconnue"}
 SEL_TYPES = ["personne", "pseudo", "email", "telephone", "domaine", "ip", "url", "image",
              "organisation", "adresse", "coordonnees", "crypto", "autre"]
 STATUTS = {"a_explorer": "à explorer", "en_cours": "en cours", "explore": "exploré", "ecarte": "écarté"}
@@ -67,6 +74,8 @@ DEFAULT_CONFIG = {
     "firejail": "auto",
     "langue_par_defaut": "en-US",
     "fuseau_par_defaut": "UTC",
+    "empreinte_defaut": "pays",
+    "capture_auto": True,
 }
 
 TYPES = {
@@ -241,6 +250,7 @@ def ip_publique():
         with urllib.request.urlopen(req, timeout=8) as r:
             data = json.loads(r.read().decode("utf-8", "replace"))
         pays = data.get("country") or data.get("country_iso") or data.get("countryCode") or ""
+        ip_publique.fuseau = data.get("timezone") or data.get("time_zone") or None
         return data.get("ip") or data.get("query"), (pays.upper() or None), None
     except Exception as e:  # noqa: BLE001 — on veut juste un message lisible
         return None, None, str(e)
@@ -280,7 +290,7 @@ def verifier_reseau(meta, exiger_vpn, forcer):
         if not forcer:
             erreur("Contrôles réseau non satisfaits. Corrigez, ou relancez avec --forcer en connaissance de cause.")
         avert("Poursuite forcée : ce sera consigné dans le journal.")
-    return {"vpn": vpns, "ip": ip, "pays": pays, "problemes": problemes}
+    return {"vpn": vpns, "ip": ip, "pays": pays, "fuseau": getattr(ip_publique, "fuseau", None), "problemes": problemes}
 
 
 # --------------------------------------------------------------------------- preuves
@@ -521,7 +531,75 @@ D.pistes.forEach(s => {{
 """
 
 
-def preparer_profil(d, meta, sandbox):
+# Langue et fuseau « naturels » par pays de sortie (empreinte « pays ») : (fuseau, langues acceptées)
+PAYS_LOCALE = {
+    "FR": ("Europe/Paris", "fr-FR, fr"), "BE": ("Europe/Brussels", "fr-BE, fr, nl"), "CH": ("Europe/Zurich", "de-CH, de, fr"),
+    "LU": ("Europe/Luxembourg", "fr-LU, fr, de"), "MC": ("Europe/Monaco", "fr-MC, fr"), "DE": ("Europe/Berlin", "de-DE, de"),
+    "AT": ("Europe/Vienna", "de-AT, de"), "NL": ("Europe/Amsterdam", "nl-NL, nl"), "GB": ("Europe/London", "en-GB, en"),
+    "IE": ("Europe/Dublin", "en-IE, en"), "ES": ("Europe/Madrid", "es-ES, es"), "PT": ("Europe/Lisbon", "pt-PT, pt"),
+    "IT": ("Europe/Rome", "it-IT, it"), "DK": ("Europe/Copenhagen", "da-DK, da"), "SE": ("Europe/Stockholm", "sv-SE, sv"),
+    "NO": ("Europe/Oslo", "nb-NO, nb, no"), "FI": ("Europe/Helsinki", "fi-FI, fi"), "IS": ("Atlantic/Reykjavik", "is-IS, is"),
+    "PL": ("Europe/Warsaw", "pl-PL, pl"), "CZ": ("Europe/Prague", "cs-CZ, cs"), "SK": ("Europe/Bratislava", "sk-SK, sk"),
+    "HU": ("Europe/Budapest", "hu-HU, hu"), "RO": ("Europe/Bucharest", "ro-RO, ro"), "BG": ("Europe/Sofia", "bg-BG, bg"),
+    "GR": ("Europe/Athens", "el-GR, el"), "HR": ("Europe/Zagreb", "hr-HR, hr"), "SI": ("Europe/Ljubljana", "sl-SI, sl"),
+    "RS": ("Europe/Belgrade", "sr-RS, sr"), "EE": ("Europe/Tallinn", "et-EE, et"), "LV": ("Europe/Riga", "lv-LV, lv"),
+    "LT": ("Europe/Vilnius", "lt-LT, lt"), "UA": ("Europe/Kyiv", "uk-UA, uk"), "MD": ("Europe/Chisinau", "ro-MD, ro"),
+    "TR": ("Europe/Istanbul", "tr-TR, tr"), "CY": ("Asia/Nicosia", "el-CY, el"), "MT": ("Europe/Malta", "en-MT, mt, en"),
+    "IL": ("Asia/Jerusalem", "he-IL, he"), "AE": ("Asia/Dubai", "ar-AE, ar"), "SA": ("Asia/Riyadh", "ar-SA, ar"),
+    "EG": ("Africa/Cairo", "ar-EG, ar"), "MA": ("Africa/Casablanca", "fr-MA, fr, ar"), "TN": ("Africa/Tunis", "fr-TN, fr, ar"),
+    "DZ": ("Africa/Algiers", "fr-DZ, fr, ar"), "SN": ("Africa/Dakar", "fr-SN, fr"), "CI": ("Africa/Abidjan", "fr-CI, fr"),
+    "ZA": ("Africa/Johannesburg", "en-ZA, en"), "NG": ("Africa/Lagos", "en-NG, en"), "KE": ("Africa/Nairobi", "en-KE, en, sw"),
+    "US": ("America/New_York", "en-US, en"), "CA": ("America/Toronto", "en-CA, en, fr-CA"), "MX": ("America/Mexico_City", "es-MX, es"),
+    "BR": ("America/Sao_Paulo", "pt-BR, pt"), "AR": ("America/Argentina/Buenos_Aires", "es-AR, es"), "CL": ("America/Santiago", "es-CL, es"),
+    "CO": ("America/Bogota", "es-CO, es"), "PE": ("America/Lima", "es-PE, es"), "JP": ("Asia/Tokyo", "ja-JP, ja"),
+    "KR": ("Asia/Seoul", "ko-KR, ko"), "TW": ("Asia/Taipei", "zh-TW, zh"), "HK": ("Asia/Hong_Kong", "zh-HK, zh, en"),
+    "SG": ("Asia/Singapore", "en-SG, en"), "IN": ("Asia/Kolkata", "en-IN, en, hi"), "TH": ("Asia/Bangkok", "th-TH, th"),
+    "VN": ("Asia/Ho_Chi_Minh", "vi-VN, vi"), "ID": ("Asia/Jakarta", "id-ID, id"), "MY": ("Asia/Kuala_Lumpur", "ms-MY, ms, en"),
+    "PH": ("Asia/Manila", "en-PH, en"), "AU": ("Australia/Sydney", "en-AU, en"), "NZ": ("Pacific/Auckland", "en-NZ, en"),
+}
+
+
+def locale_navigateur(meta, reseau=None):
+    """(fuseau, langues acceptées, explication) selon le mode d'empreinte de l'enquête."""
+    mode = meta.get("empreinte") or "uniforme"
+    if mode == "persona":
+        return meta.get("fuseau") or "UTC", meta.get("langue") or "en-US", "langue et fuseau de la persona"
+    if mode == "pays":
+        pays = ((reseau or {}).get("pays") or meta.get("pays") or "").upper()
+        fuseau_pays, langues = PAYS_LOCALE.get(pays, (None, None))
+        fuseau = (reseau or {}).get("fuseau") or fuseau_pays
+        if fuseau and langues:
+            if not langues.endswith("en") and "en" not in [x.strip() for x in langues.split(",")]:
+                langues += ", en-US, en"
+            return fuseau, langues, f"aligné sur le pays de sortie {pays}"
+        if fuseau:  # pays absent du tableau : fuseau de l'IP, anglais par défaut
+            return fuseau, "en-US, en", f"fuseau de l'IP de sortie ({pays or '?'}), langue anglaise"
+        return "UTC", "en-US, en", "pays de sortie inconnu : UTC et anglais"
+    return "UTC", "en-US, en", "uniforme (protection anti-pistage maximale)"
+
+
+EXT_CAPTURE_ID = "capture@kitsune.local"
+DOSSIER_AUTO = "kitsune-auto"
+
+
+def installer_extension_capture(profil, active_):
+    """Extension de capture automatique, installée dans le seul profil de l'enquête (jamais ailleurs)."""
+    ext = profil / "extensions"
+    xpi = ext / f"{EXT_CAPTURE_ID}.xpi"
+    src = WS_HOME / "firefox" / "capture"
+    if not active_ or not (src / "manifest.json").is_file():
+        xpi.unlink(missing_ok=True)
+        return False
+    import zipfile
+    ext.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(xpi, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(src.iterdir()):
+            if f.is_file():
+                z.write(f, f.name)
+    return True
+
+
+def preparer_profil(d, meta, sandbox, reseau=None, capture=False):
     nav = d / "navigateur"
     profil = nav / PROFILE_REL
     (profil / "chrome").mkdir(parents=True, exist_ok=True)
@@ -542,12 +620,23 @@ def preparer_profil(d, meta, sandbox):
     pref("browser.download.dir", str(home_vu / "Downloads"))
     pref("browser.download.folderList", 2)
     pref("browser.download.useDownloadDir", True)
-    if meta.get("empreinte") == "persona":
+    fuseau, langues, _expl = locale_navigateur(meta, reseau)
+    if meta.get("empreinte") in ("persona", "pays"):
+        # Pas de « resistFingerprinting » (qui impose UTC et l'anglais), mais la protection anti-empreinte
+        # de Firefox reste active pour tout le reste : seuls le fuseau et la langue sont laissés « naturels ».
         pref("privacy.resistFingerprinting", False)
-        pref("intl.accept_languages", meta["langue"])
+        pref("privacy.fingerprintingProtection", True)
+        pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-JSDateTimeUTC,-JSLocale")
+        pref("intl.accept_languages", langues)
         pref("intl.regional_prefs.use_os_locales", False)
     else:
         pref("privacy.resistFingerprinting", True)
+    if installer_extension_capture(profil, capture):
+        pref("xpinstall.signatures.required", False)   # extension locale de Kitsune, non publiée
+        pref("extensions.autoDisableScopes", 0)
+        pref("extensions.enabledScopes", 5)   # profil + application uniquement
+        pref("browser.download.alwaysOpenPanel", False)
+        pref("browser.download.panel.shown", True)
     (profil / "user.js").write_text("\n".join(lignes) + "\n", encoding="utf-8")
 
     css = WS_HOME / "firefox" / "userChrome.css.modele"
@@ -643,7 +732,7 @@ def cmd_nouvelle(a):
     description = a.description if a.description is not None else demander("Objet de l'enquête (une ligne)", "")
     depart = a.selecteur if a.selecteur is not None else (
         "" if type_ == "image" else demander(f"Sélecteur de départ ({type_}, vide = aucun)", ""))
-    empreinte = a.empreinte or "uniforme"
+    empreinte = a.empreinte or CFG.get("empreinte_defaut", "pays")
     langue, fuseau = CFG["langue_par_defaut"], CFG["fuseau_par_defaut"]
     if empreinte == "persona":
         langue = a.langue or demander("Langue du navigateur (ex. fr-FR, en-US)", "fr-FR")
@@ -755,14 +844,16 @@ def cmd_ouvrir(a):
         avert("Enquête chiffrée : bac à sable du navigateur désactivé (ajoutez « user_allow_other » à /etc/fuse.conf, "
               "ce que fait install.sh, puis déverrouillez à nouveau l'enquête).")
         sandbox = False
-    profil_vu = preparer_profil(d, meta, sandbox)
+    capture = CFG.get("capture_auto", True) and not getattr(a, "sans_capture_auto", False)
+    profil_vu = preparer_profil(d, meta, sandbox, res, capture)
+    fuseau, langues, expl_locale = locale_navigateur(meta, res)
     cmd = [fx or "firefox-esr", "--no-remote", "--profile", str(profil_vu),
            "--class", f"kitsune-{meta['slug']}", "--name", f"kitsune-{meta['slug']}"]
     if sandbox:
         cmd = ["firejail", "--quiet", f"--private={d / 'navigateur'}", f"--name=kitsune-{meta['slug']}"] + cmd
     else:
         avert("firejail non utilisé : le navigateur pourra voir le reste de vos fichiers.")
-    env = dict(os.environ, TZ=meta["fuseau"] if meta.get("empreinte") == "persona" else "UTC")
+    env = dict(os.environ, TZ=fuseau)
 
     if a.essai:
         info("Mode essai, commande qui serait lancée :\n    " + " ".join(cmd))
@@ -773,9 +864,14 @@ def cmd_ouvrir(a):
                                        "surveillance_vpn": surveille}), encoding="utf-8")
     forcage = " — CONTRÔLES FORCÉS : " + " ; ".join(res["problemes"]) if res["problemes"] else ""
     journal(d, f"Session ouverte — IP {res['ip'] or '?'} ({res['pays'] or '?'}), VPN {', '.join(res['vpn']) or 'aucun'}, "
-               f"bac à sable {'oui' if sandbox else 'non'}{forcage}")
+               f"bac à sable {'oui' if sandbox else 'non'}, navigateur {fuseau} / {langues.split(',')[0]} ({expl_locale}), "
+               f"capture automatique {'oui' if capture else 'non'}{forcage}")
     subprocess.Popen(cmd, env=env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     ok(f"Navigateur de l'enquête lancé (bandeau {meta['couleur']}). Fermez avec : enquete fermer")
+    info(f"Fuseau {fuseau}, langue {langues.split(',')[0]} : {expl_locale}.")
+    if capture:
+        info("Capture automatique : chaque page visitée est enregistrée dans les preuves (badge REC ; "
+             "clic sur le badge = pause ; Alt+Maj+K = capturer maintenant, après un défilement par exemple).")
     if persona_rappel:
         data_p, p_ = persona_rappel
         noter_usage(data_p, p_, meta["slug"], "session")
@@ -797,7 +893,7 @@ def telechargements_non_enregistres(d):
         return []
     connus = {l["sha256"] for l in registre_lignes(d)}
     return [f for f in sorted(dl.rglob("*")) if f.is_file() and not f.name.endswith(".part")
-            and sha256_fichier(f) not in connus]
+            and DOSSIER_AUTO not in f.relative_to(dl).parts and sha256_fichier(f) not in connus]
 
 
 def cmd_fermer(a):
@@ -817,6 +913,9 @@ def cmd_fermer(a):
     if verrouiller:
         fermer_navigateur(meta["slug"])
         time.sleep(1)
+    n_auto = verser_captures_auto(d)
+    if n_auto:
+        ok(f"{n_auto} page(s) capturée(s) automatiquement versée(s) aux preuves.")
     if CFG.get("historique_session", True):
         try:
             n = exporter_historique(d, act.get("debut_epoch") or 0)
@@ -830,6 +929,53 @@ def cmd_fermer(a):
     if verrouiller:
         if demonter_coffre(meta["slug"]):
             ok("Enquête chiffrée verrouillée.")
+
+
+def verser_captures_auto(d):
+    """Verse aux preuves les pages enregistrées par l'extension de capture automatique (HTML + PNG)."""
+    src = d / "navigateur" / "Downloads" / DOSSIER_AUTO
+    if not src.is_dir():
+        return 0
+    import fcntl
+    n = 0
+    with open(d / ".verrou-captures", "w") as verrou:
+        fcntl.flock(verrou, fcntl.LOCK_EX)
+        dest = d / "captures" / "auto"
+        for f in sorted(src.glob("*.json")):
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+                url = str(data["url"])
+            except (OSError, ValueError, KeyError, TypeError):
+                if time.time() - f.stat().st_mtime > 600:   # fichier abîmé : mis de côté
+                    f.rename(f.with_suffix(".illisible"))
+                continue
+            try:
+                quand = dt.datetime.fromisoformat(str(data.get("date", "")).replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+            except ValueError:
+                quand = maintenant()
+            hote = (urllib.parse.urlsplit(url).hostname or "page").removeprefix("www.")
+            base = dest / f"{quand.strftime('%Y%m%dT%H%M%SZ')}_{slug(hote)[:40] or 'page'}"
+            i = 1
+            while base.with_suffix(".html").exists():
+                i += 1
+                base = base.with_name(base.name.split("~")[0] + f"~{i}")
+            dest.mkdir(parents=True, exist_ok=True)
+            titre = re.sub(r"\s+", " ", str(data.get("titre") or ""))[:100]
+            mode = "capture manuelle (Alt+Maj+K)" if data.get("declenchement") == "manuel" else "capture automatique"
+            entete = (f"<!-- Kitsune — {mode}\n     adresse : {url.replace('--', '- -')}\n"
+                      f"     date (UTC) : {quand.strftime('%Y-%m-%d %H:%M:%S')}\n     titre : {titre.replace('--', '- -')} -->\n")
+            base.with_suffix(".html").write_text(entete + str(data.get("html") or ""), encoding="utf-8")
+            enregistrer_preuve(d, base.with_suffix(".html"), source=url, note=f"{mode} (HTML) — {titre}")
+            image = str(data.get("image") or "")
+            if image.startswith("data:image/png;base64,"):
+                try:
+                    base.with_suffix(".png").write_bytes(base64.b64decode(image.split(",", 1)[1]))
+                    enregistrer_preuve(d, base.with_suffix(".png"), source=url, note=f"{mode} (écran) — {titre}")
+                except ValueError:
+                    pass
+            f.unlink()
+            n += 1
+    return n
 
 
 def exporter_historique(d, depuis_epoch):
@@ -1015,6 +1161,14 @@ def cmd_verifier(a):
     lignes, problemes = verifier_registre(d)
     for p in problemes:
         avert(p)
+    for h_ in liste_horodatages(d):
+        if h_["valide"]:
+            ok(f"Horodatage certifié de {h_['fichier']} : {h_['date']} ({h_['tsa']}) — vérifié.")
+        elif "NE CORRESPOND PLUS" in h_["detail"]:
+            problemes.append(f"Horodatage de {h_['fichier']} : {h_['detail']}")
+            avert(problemes[-1])
+        else:
+            avert(f"Horodatage de {h_['fichier']} : {h_['detail']}")
     journal(d, f"Vérification du registre : {len(lignes)} preuve(s), {len(problemes)} anomalie(s).")
     if problemes:
         erreur(f"{len(problemes)} anomalie(s) sur {len(lignes)} preuve(s).")
@@ -1160,7 +1314,136 @@ def ajouter_selecteur(d, type_, valeur, source="", lie_a="", note="", statut="a_
     lignes.append(nouveau)
     ecrire_csv(d / "selecteurs.csv", SEL_CHAMPS, lignes)
     journal(d, f"Sélecteur {nid} ajouté : {type_} « {valeur.strip()} »" + (f" (lié à {lie_a})" if lie_a else ""))
+    try:
+        autres = sorted(set(index_croise().get((type_, normaliser_valeur(type_, valeur)), {})) - {d.name})
+    except Exception:  # noqa: BLE001 — le croisement est une aide, jamais un blocage
+        autres = []
+    if autres:
+        avert(f"Croisement : {type_} « {valeur.strip()} » apparaît aussi dans l'enquête {', '.join(autres)}.")
+        journal(d, f"Croisement : {nid} apparaît aussi dans l'enquête {', '.join(autres)}.")
     return nouveau, True
+
+
+# --------------------------------------------------------------------------- croisement entre enquêtes
+def normaliser_valeur(type_, v):
+    v = unicodedata.normalize("NFKC", (v or "").strip()).lower()
+    if type_ == "telephone":
+        chiffres = re.sub(r"\D", "", v)
+        return chiffres[-9:] if len(chiffres) >= 9 else chiffres   # +33 6 12… et 06 12… se rejoignent
+    if type_ in ("url", "domaine"):
+        v = re.sub(r"^[a-z]+://", "", v).removeprefix("www.").rstrip("/")
+    if type_ == "pseudo":
+        v = v.lstrip("@")
+    return v
+
+
+def index_croise():
+    """{(type, valeur normalisée): {slug: id}} pour toutes les enquêtes lisibles (les coffres verrouillés sont illisibles)."""
+    idx = {}
+    for f in racine().glob("*/selecteurs.csv"):
+        if f.parent.name.startswith("formation-"):
+            continue
+        for l in lire_csv(f):
+            if l.get("statut") == "ecarte":
+                continue
+            idx.setdefault((l["type"], normaliser_valeur(l["type"], l["valeur"])), {})[f.parent.name] = l["id"]
+    return idx
+
+
+def coffres_verrouilles():
+    return [c["slug"] for c in index_coffres() if coffre_verrouille(c["slug"])]
+
+
+def croisements(d, idx=None):
+    """{id de piste: [enquêtes où la même valeur apparaît]} pour l'enquête d."""
+    idx = idx if idx is not None else index_croise()
+    res = {}
+    for l in selecteurs(d):
+        autres = sorted(set(idx.get((l["type"], normaliser_valeur(l["type"], l["valeur"])), {})) - {d.name})
+        if autres:
+            res[l["id"]] = autres
+    return res
+
+
+def cmd_croiser(a):
+    idx = index_croise()
+    fermes = coffres_verrouilles()
+    if a.toutes:
+        communs = sorted(((k, v) for k, v in idx.items() if len(v) > 1), key=lambda kv: (-len(kv[1]), kv[0]))
+        if not communs:
+            ok("Aucune piste commune entre vos enquêtes.")
+        for (t, val), enq in communs:
+            print(f"  {coul(t, '1'):<20} {val:<40} → " + ", ".join(f"{s} ({i})" for s, i in sorted(enq.items())))
+    else:
+        d, meta = resoudre(a.enquete)
+        res = croisements(d, idx)
+        if not res:
+            ok(f"Aucune piste de « {meta['nom']} » n'apparaît dans une autre enquête.")
+        sels = {l["id"]: l for l in selecteurs(d)}
+        for i, autres in res.items():
+            print(f"  {coul(i, '1')} {sels[i]['type']} « {sels[i]['valeur']} » → aussi dans : {', '.join(autres)}")
+    if fermes:
+        info(f"{len(fermes)} enquête(s) chiffrée(s) verrouillée(s) non consultée(s) : {', '.join(fermes)} "
+             "(déverrouillez-les pour les inclure).")
+
+
+TEXTE_EXT = {".txt", ".md", ".csv", ".json", ".html", ".htm", ".xml", ".log", ".eml", ".tsv", ".yaml", ".yml", ".ndjson"}
+
+
+def _texte_de(f):
+    try:
+        if f.stat().st_size > 30 * 1024 * 1024:
+            return ""
+        t = f.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    if f.suffix.lower() in (".html", ".htm"):
+        liens = sorted(set(html.unescape(x) for x in re.findall(r"""(?i)\bhref\s*=\s*["']([^"'#][^"']*)""", t)))
+        t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", t)
+        t = re.sub(r"(?s)<br\s*/?>|</(p|div|li|tr|h\d)>", "\n", t)
+        t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", t)) + "".join(f"\nlien : {u}" for u in liens)
+    return t
+
+
+def rechercher(dossiers, motif, regex=False, limite=300):
+    """Recherche plein texte dans les enquêtes (notes, journal, pistes, scans, captures, preuves textuelles)."""
+    rx = re.compile(motif if regex else re.escape(motif), re.I)
+    res = []
+    for d in dossiers:
+        for f in sorted(d.rglob("*")):
+            rel = f.relative_to(d)
+            if not f.is_file() or rel.parts[0] in ("navigateur",) or f.suffix.lower() not in TEXTE_EXT:
+                continue
+            for n, ligne in enumerate(_texte_de(f).splitlines(), 1):
+                m = rx.search(ligne)
+                if not m:
+                    continue
+                ligne = re.sub(r"\s+", " ", ligne)
+                m = rx.search(ligne)
+                debut = max(0, m.start() - 70)
+                res.append({"enquete": d.name, "fichier": rel.as_posix(), "ligne": n,
+                            "extrait": ("…" if debut else "") + ligne[debut:m.end() + 90].strip(),
+                            "trouve": m.group(0)})
+                if len(res) >= limite:
+                    return res
+    return res
+
+
+def cmd_chercher(a):
+    if a.toutes:
+        dossiers = sorted(f.parent for f in racine().glob("*/enquete.json"))
+    else:
+        dossiers = [resoudre(a.enquete)[0]]
+    try:
+        res = rechercher(dossiers, a.texte, a.regex)
+    except re.error as e:
+        erreur(f"Expression régulière invalide : {e}")
+    for r in res:
+        ext = r["extrait"].replace(r["trouve"], coul(r["trouve"], "1;31"))
+        print(f"  {coul(r['enquete'] + '/' + r['fichier'], '36')}:{r['ligne']}  {ext}")
+    print(f"\n  {len(res)} résultat(s)" + (" (limite atteinte)" if len(res) >= 300 else "") + ".")
+    if a.toutes and coffres_verrouilles():
+        info("Enquêtes chiffrées verrouillées non incluses : " + ", ".join(coffres_verrouilles()))
 
 
 def marquer_selecteur(d, ident, statut):
@@ -1333,7 +1616,9 @@ def interne_crypto(q, _dossier):
     chaine = "ethereum" if q.lower().startswith("0x") else "bitcoin"
     if chaine == "bitcoin" and not (_bech32(q) or _base58check(q)):
         return "Adresse Bitcoin invalide (somme de contrôle incorrecte)."
-    data = _http_json(f"https://api.blockchair.com/{chaine}/dashboards/address/{urllib.parse.quote(q)}", timeout=60)
+    cle = (lire_cles() or {}).get("blockchair") if (racine() / CLES).exists() or est_chiffree(CLES) else None
+    data = _http_json(f"https://api.blockchair.com/{chaine}/dashboards/address/{urllib.parse.quote(q)}"
+                      + (f"?key={urllib.parse.quote(cle)}" if cle else ""), timeout=60)
     info_ = ((data.get("data") or {}).get(q) or next(iter((data.get("data") or {}).values()), {})).get("address", {})
     if not info_:
         return "Aucune donnée retournée par Blockchair."
@@ -1359,6 +1644,13 @@ def _ip_publique(ip):
         return False
 
 
+def _ip_documentation(ip):
+    try:
+        return any(ipaddress.ip_address(ip) in ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"))
+    except ValueError:
+        return False
+
+
 def interne_eml(q, dossier):
     msg = email.message_from_bytes(Path(q).read_bytes(), policy=email.policy.default)
     out = ["== En-têtes principaux =="]
@@ -1374,7 +1666,9 @@ def interne_eml(q, dossier):
     for i, r in enumerate(recus, 1):
         r1 = " ".join(str(r).split())
         ips = [ip for ip in RE_IP.findall(r1) if _ip_publique(ip)]
-        out.append(f"{i:>2}. {r1}" + (f"\n    IP publiques : {', '.join(ips)}" if ips else ""))
+        docs = [ip for ip in RE_IP.findall(r1) if _ip_documentation(ip)]
+        out.append(f"{i:>2}. {r1}" + (f"\n    IP publiques : {', '.join(ips)}" if ips else "")
+                   + (f"\n    IP (plage réservée aux exemples et exercices) : {', '.join(docs)}" if docs else ""))
     out.append("\n== Texte du message (extrait) ==")
     corps = msg.get_body(preferencelist=("plain", "html"))
     try:
@@ -1468,6 +1762,14 @@ def cmd_scan(a):
 
     print(coul(f"Scan {type_} : {valeur}", "1"))
     bilan = []
+    cles_scan = env_cles()
+    cfg_cles = configs_cles(dossier) if cles_scan else {}
+    if cfg_cles:
+        import atexit
+        atexit.register(shutil.rmtree, dossier / ".cles-temporaires", True)   # même en cas d'interruption
+    env_scan = {**os.environ, **cles_scan}
+    if cles_scan:
+        info(f"Coffre des clés déverrouillé : {len(cles_scan)} clé(s) API transmise(s) aux outils.")
     for nom, outil in SCANS[type_]:
         sortie = dossier / f"{nom}.txt"
         debut = horodatage()
@@ -1482,16 +1784,16 @@ def cmd_scan(a):
                 print(f"  {coul('absent', '33')}  {nom}  (non installé)")
                 bilan.append(f"{nom}: absent")
                 continue
-            cmd = [x.replace("{q}", cible) for x in outil]
+            cmd = [x.replace("{q}", cible) for x in outil] + cfg_cles.get(nom, [])
             prefixe = bac_a_sable(dossier, cible if type_ in SCAN_FICHIER else None)
             print(f"  …       {nom}", end="\r", flush=True)
             try:
-                r = subprocess.run(prefixe + cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai)
+                r = subprocess.run(prefixe + cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai, env=env_scan)
                 if prefixe and r.returncode != 0 and not r.stdout.strip() and r.stderr.lstrip().startswith("Error"):
                     # firejail a refusé de démarrer (environnement inhabituel) : on le signale et on relance sans
                     avert(f"{nom} : bac à sable indisponible ({r.stderr.strip().splitlines()[0][:120]}), exécution directe.")
                     prefixe = []
-                    r = subprocess.run(cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai)
+                    r = subprocess.run(cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai, env=env_scan)
                 texte, code = r.stdout + ("\n--- stderr ---\n" + r.stderr if r.stderr.strip() else ""), r.returncode
             except subprocess.TimeoutExpired:
                 texte, code = f"Délai dépassé ({a.delai} s).", 124
@@ -1501,6 +1803,7 @@ def cmd_scan(a):
         etat = coul("ok", "32") if code == 0 else coul(f"code {code}", "33")
         print(f"  {etat:<7} {nom:<22} {len(texte.splitlines())} ligne(s)")
         bilan.append(f"{nom}: {code}")
+    shutil.rmtree(dossier / ".cles-temporaires", ignore_errors=True)   # jamais de clé dans les preuves
     for f in sorted(dossier.rglob("*")):
         if f.is_file():
             enregistrer_preuve(d, f, source=f"scan {type_} {valeur}", note="sortie d'outil")
@@ -2072,6 +2375,8 @@ SANTE = [
     ("Preuves", "weasyprint (PDF)", ["weasyprint", "--version"]),
     ("Sécurité", "dangerzone", ["dangerzone-cli", "--help"]), ("Sécurité", "img2pdf", ["img2pdf", "--version"]),
     ("Confort", "zenity", ["zenity", "--version"]),
+    ("Traduction", "argos-translate", ["argos-translate", "--help"]),
+    ("Preuves", "openssl (horodatage)", ["openssl", "version"]), ("Preuves", "gpg (signature)", ["gpg", "--version"]),
     ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
     ("Sécurité", "keepassxc", ["keepassxc-cli", "--version"]),
 ]
@@ -2425,8 +2730,8 @@ def extraire_entites(dossier, contexte=None, cible=None):
 def contexte_dossier(d, dossier):
     """Type et valeur d'un dossier de scan (exports/scans/AAAAMMJJTHHMMSSZ_type_valeur) ou de capture."""
     dossier = Path(dossier)
-    if dossier.parent.name == "captures":
-        return "capture", None, None
+    if dossier.parent.name == "captures" or dossier.name in ("captures", "materiel", "preuves"):
+        return "capture", None, None   # pages et documents enregistrés : tous les liens et domaines comptent
     m = re.match(r"^\d{8}T\d{6}Z_([a-z]+)_(.+)$", dossier.name)
     if not m:
         return None, None, None
@@ -2530,6 +2835,7 @@ def cmd_veille(_a):
         pass
     pidf.write_text(str(os.getpid()))
     alerte = False
+    dernier_versement = 0.0
     try:
         while True:
             act = active()
@@ -2539,6 +2845,12 @@ def cmd_veille(_a):
             if not f.is_file():
                 break
             meta = json.loads(f.read_text(encoding="utf-8"))
+            if time.time() - dernier_versement > 30:
+                dernier_versement = time.time()
+                try:
+                    verser_captures_auto(f.parent)
+                except Exception:  # noqa: BLE001 — la surveillance du VPN ne doit jamais s'arrêter
+                    pass
             vpns = interfaces_vpn()
             vpn_ok = (meta["vpn"] in vpns) if meta.get("vpn") else bool(vpns)
             if not vpn_ok and not alerte:
@@ -2616,9 +2928,741 @@ def section_fiches(d, e):
         out.append(f"<tr><th>Chronologie liée</th><td>{len(f['chronologie'])} événement(s)</td></tr>"
                    f"<tr><th>Preuves liées</th><td>{len(f['preuves'])} élément(s)</td></tr></table>")
     return "\n".join(out)
+# --------------------------------------------------------------------------- horodatage certifié (RFC 3161)
+TSA_DEFAUT = ["http://timestamp.digicert.com", "https://freetsa.org/tsr"]
+
+
+def _openssl(args, entree=None):
+    if not shutil.which("openssl"):
+        raise RuntimeError("openssl absent")
+    return subprocess.run(["openssl"] + args, input=entree, capture_output=True, timeout=90)
+
+
+def lire_jeton(tsr):
+    r = _openssl(["ts", "-reply", "-in", str(tsr), "-text"])
+    t = r.stdout.decode("utf-8", "replace")
+    date = re.search(r"Time stamp:\s*(.+)", t)
+    tsa = re.search(r"TSA:\s*(.+)", t)
+    statut = re.search(r"Status:\s*(.+)", t)
+    return {"date": date.group(1).strip() if date else "?", "tsa": tsa.group(1).strip() if tsa else "?",
+            "statut": statut.group(1).strip() if statut else "?"}
+
+
+def verifier_jeton(donnees, tsr):
+    args = ["ts", "-verify", "-data", str(donnees), "-in", str(tsr), "-CApath", "/etc/ssl/certs"]
+    if CFG.get("tsa_ca"):
+        args += ["-CAfile", os.path.expanduser(CFG["tsa_ca"])]
+    r = _openssl(args)
+    sortie = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
+    if r.returncode == 0:
+        return True, "vérifié"
+    if "message imprint mismatch" in sortie.lower():
+        return False, "LE FICHIER NE CORRESPOND PLUS au jeton (modifié depuis l'horodatage)"
+    return False, "jeton présent, mais chaîne de certificats non vérifiable ici : " + (sortie.splitlines() or ["?"])[-1][:150]
+
+
+def demander_jeton(donnees, tsr):
+    """Demande un jeton d'horodatage RFC 3161 : seule l'empreinte SHA-256 du fichier est envoyée à l'autorité."""
+    tsq = _openssl(["ts", "-query", "-data", str(donnees), "-sha256", "-cert"]).stdout
+    if not tsq:
+        raise RuntimeError("requête d'horodatage impossible à construire")
+    erreurs = []
+    for url in CFG.get("tsa") or TSA_DEFAUT:
+        try:
+            req = urllib.request.Request(url, data=tsq, headers={"Content-Type": "application/timestamp-query", "User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                tsr.write_bytes(r.read())
+            if "Granted" not in lire_jeton(tsr)["statut"]:
+                raise RuntimeError("demande refusée par l'autorité")
+            return url
+        except Exception as e:  # noqa: BLE001
+            tsr.unlink(missing_ok=True)
+            erreurs.append(f"{url} : {e}")
+    raise RuntimeError(" ; ".join(erreurs))
+
+
+def liste_horodatages(d):
+    sources = {l["fichier"]: l["source"] for l in registre_lignes(d)}
+    res = []
+    for tsr in sorted((d / "preuves" / "horodatages").glob("*.tsr")):
+        donnees = tsr.with_suffix("")
+        try:
+            j = lire_jeton(tsr)
+            valide, detail = verifier_jeton(donnees, tsr) if donnees.is_file() else (False, "fichier horodaté introuvable")
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            j, valide, detail = {"date": "?", "tsa": "?"}, False, str(e)
+        tsa = j["tsa"] if j["tsa"] not in ("?", "unspecified") else sources.get(tsr.relative_to(d).as_posix(), "?")
+        res.append({"fichier": donnees.relative_to(d).as_posix(), "jeton": tsr.relative_to(d).as_posix(),
+                    "date": j["date"], "tsa": tsa, "valide": valide, "detail": detail})
+    return res
+
+
+def horodater(d, fichier=None):
+    """Horodate une copie figée du registre des preuves (par défaut) ou un fichier ; renvoie (copie, jeton, autorité)."""
+    if CFG["vpn_obligatoire"] and not interfaces_vpn():
+        raise RuntimeError("VPN requis pour contacter l'autorité d'horodatage (vpn_obligatoire).")
+    dest = d / "preuves" / "horodatages"
+    dest.mkdir(parents=True, exist_ok=True)
+    src = Path(fichier) if fichier else d / "preuves" / "registre.csv"
+    if not src.is_file():
+        raise RuntimeError(f"fichier introuvable : {src}")
+    copie = dest / f"{horodatage_fichier()}_{src.name}"
+    shutil.copy2(src, copie)
+    tsr = copie.with_name(copie.name + ".tsr")
+    try:
+        url = demander_jeton(copie, tsr)
+    except RuntimeError:
+        copie.unlink(missing_ok=True)
+        raise
+    j = lire_jeton(tsr)
+    enregistrer_preuve(d, tsr, source=url, note=f"horodatage certifié RFC 3161 de {copie.name} ({j['date']})")
+    journal(d, f"Horodatage certifié de `{copie.relative_to(d)}` par {url} : {j['date']}")
+    return copie, tsr, url
+
+
+def cmd_horodater(a):
+    d, meta = resoudre(a.enquete)
+    try:
+        copie, tsr, url = horodater(d, a.fichier)
+    except RuntimeError as e:
+        erreur(f"Horodatage impossible : {e}")
+    j = lire_jeton(tsr)
+    ok(f"Horodatage certifié : {j['date']} par {url}")
+    print(f"    copie figée : {copie.relative_to(d)}\n    jeton       : {tsr.relative_to(d)}")
+    valide, detail = verifier_jeton(copie, tsr)
+    (ok if valide else avert)(f"Vérification du jeton : {detail}")
+
+
+# --------------------------------------------------------------------------- signature des rapports (GnuPG)
+def gnupg_kitsune():
+    h_ = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "kitsune" / "gnupg"
+    h_.mkdir(parents=True, exist_ok=True)
+    os.chmod(h_, 0o700)
+    return h_
+
+
+def _gpg(args, entree=None):
+    if not shutil.which("gpg"):
+        raise RuntimeError("gpg absent")
+    return subprocess.run(["gpg", "--homedir", str(gnupg_kitsune()), "--batch", "--yes", "--pinentry-mode", "loopback",
+                           "--passphrase", ""] + args, input=entree, capture_output=True, text=True, errors="replace", timeout=120)
+
+
+def cle_signature():
+    try:
+        r = _gpg(["--list-secret-keys", "--with-colons"])
+    except RuntimeError:
+        return None
+    fpr = re.search(r"^fpr:+([0-9A-F]{40}):", r.stdout, re.M)
+    uid = re.search(r"^uid:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:]*):", r.stdout, re.M)
+    return {"empreinte": fpr.group(1), "identite": uid.group(1) if uid else "?"} if fpr else None
+
+
+def creer_cle_signature(nom):
+    r = _gpg(["--quick-generate-key", f"{nom} (Kitsune)", "ed25519", "sign", "3y"])
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[-300:])
+    return cle_signature()
+
+
+def exporter_cle_publique(dest_dossier):
+    cle = cle_signature()
+    f = Path(dest_dossier) / f"cle-publique-{cle['empreinte'][-8:]}.asc"
+    f.write_text(_gpg(["--armor", "--export", cle["empreinte"]]).stdout, encoding="utf-8")
+    return f
+
+
+def signer_fichier(f):
+    r = _gpg(["--armor", "--detach-sign", "--output", str(f) + ".asc", str(f)])
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[-300:])
+    return Path(str(f) + ".asc")
+
+
+def cmd_signature(a):
+    cle = cle_signature()
+    if a.action == "init":
+        if cle and not a.forcer:
+            ok(f"Clé de signature déjà présente : {cle['identite']} — {cle['empreinte']}")
+            return
+        nom = a.nom or demander("Nom qui apparaîtra sur la signature (ex. « Analyste OSINT », ou votre nom)", "Analyste OSINT")
+        cle = creer_cle_signature(nom)
+        ok(f"Clé de signature créée : {cle['identite']}")
+    if not cle:
+        erreur("Aucune clé de signature : enquete signature init")
+    print(f"  Identité  : {cle['identite']}\n  Empreinte : {cle['empreinte']}")
+    if a.action == "exporter":
+        f = exporter_cle_publique(Path.cwd())
+        ok(f"Clé publique exportée : {f}  (à transmettre avec vos rapports)")
+    else:
+        info("Communiquez cette empreinte à vos destinataires par un autre canal : elle prouve que la clé est bien la vôtre.")
+
+
+# --------------------------------------------------------------------------- cotation des sources
+def coter_valide(code):
+    code = (code or "").strip().upper()
+    if code and not re.fullmatch(r"[A-F][1-6]", code):
+        erreur("Cotation invalide : une lettre A–F (fiabilité de la source) suivie d'un chiffre 1–6 (crédibilité), ex. B2.")
+    return code
+
+
+def cotations_preuves(d):
+    return {l["numero"]: l for l in lire_csv(d / "cotations-preuves.csv")}
+
+
+def libelle_cotation(code):
+    return f"{FIABILITE[code[0]]} ; {CREDIBILITE[code[1]]}" if re.fullmatch(r"[A-F][1-6]", code or "") else ""
+
+
+def coter(d, cible, code, commentaire=""):
+    code = coter_valide(code)
+    cible = cible.strip().upper().removeprefix("PREUVE:").removeprefix("#")
+    if re.fullmatch(r"S\d{3,}", cible):
+        lignes = selecteurs(d)
+        x = next((l for l in lignes if l["id"] == cible), None)
+        if not x:
+            erreur(f"Piste {cible} inconnue.")
+        x["cotation"] = code
+        if commentaire:
+            x["note"] = (x.get("note") + " · " if x.get("note") else "") + f"cotation : {commentaire}"
+        ecrire_csv(d / "selecteurs.csv", SEL_CHAMPS, lignes)
+        quoi = f"piste {cible} « {x['valeur']} »"
+    else:
+        num = cible.removeprefix("P")
+        if not num.isdigit() or not 1 <= int(num) <= len(registre_lignes(d)):
+            erreur("Cible inconnue : une piste (S001) ou un numéro de preuve (P3, ou 3).")
+        cot = cotations_preuves(d)
+        cot[num] = {"numero": num, "cotation": code, "commentaire": commentaire, "date": horodatage()}
+        ecrire_csv(d / "cotations-preuves.csv", ["numero", "cotation", "commentaire", "date"],
+                   sorted(cot.values(), key=lambda l: int(l["numero"])))
+        quoi = f"preuve n° {num}"
+    journal(d, f"Cotation de la {quoi} : {code or '(retirée)'}" + (f" — {libelle_cotation(code)}" if code else "")
+            + (f" — {commentaire}" if commentaire else ""))
+    return quoi
+
+
+def cmd_coter(a):
+    d, _ = resoudre(a.enquete)
+    quoi = coter(d, a.cible, a.code, a.commentaire or "")
+    ok(f"{quoi[0].upper() + quoi[1:]} cotée {a.code.upper()}" + (f" : {libelle_cotation(a.code.upper())}" if a.code else " (cotation retirée)"))
+
+
+
+# --------------------------------------------------------------------------- veille sur cible (surveillance)
+TYPES_SURVEILLABLES = ("url", "pseudo", "email", "telephone", "domaine", "organisation", "crypto")
+
+
+def charger_surveillance(d):
+    return charger_json(d / "surveillance.json", {})
+
+
+def sauver_surveillance(d, data):
+    (d / "surveillance.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def texte_visible(contenu_html):
+    t = re.sub(r"(?is)<(script|style|noscript|svg)\b.*?</\1>", " ", contenu_html)
+    t = re.sub(r"(?s)<br\s*/?>|</(p|div|li|tr|h\d|section|article)>", "\n", t)
+    t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", t))
+    return "\n".join(l for l in (re.sub(r"[ \t ]+", " ", x).strip() for x in t.splitlines()) if l)
+
+
+def _verifier_url(d, sid, url, dossier, precedent):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.8"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            brut, code = r.read(8 * 1024 * 1024), r.status
+    except urllib.error.HTTPError as e:
+        brut, code = b"", e.code
+    texte = texte_visible(brut.decode("utf-8", "replace")) if brut else f"(page indisponible : HTTP {code})"
+    empreinte = hashlib.sha256(texte.encode("utf-8")).hexdigest()
+    if precedent and precedent.get("empreinte") == empreinte:
+        return None, precedent
+    dossier.mkdir(parents=True, exist_ok=True)
+    instant, n_ = horodatage_fichier(), 1
+    while (dossier / f"{instant}_page.txt").exists():
+        n_ += 1
+        instant = f"{horodatage_fichier()}-{n_}"
+    etat = {"empreinte": empreinte, "elements": [], "fichier": f"{instant}_page.txt"}
+    (dossier / f"{instant}_page.txt").write_text(f"# {url}\n# relevé {horodatage()} — HTTP {code}\n\n{texte}\n", encoding="utf-8")
+    enregistrer_preuve(d, dossier / f"{instant}_page.txt", source=url, note=f"veille {sid} : texte de la page")
+    if brut:
+        (dossier / f"{instant}_page.html").write_bytes(brut)
+        enregistrer_preuve(d, dossier / f"{instant}_page.html", source=url, note=f"veille {sid} : page brute")
+    if not precedent:
+        return "état initial enregistré", etat
+    ancien = dossier / precedent["fichier"] if precedent.get("fichier") and (dossier / precedent["fichier"]).is_file() else None
+    import difflib
+    diff = list(difflib.unified_diff(ancien.read_text(encoding="utf-8").splitlines()[3:] if ancien else [],
+                                     texte.splitlines(), "avant", "après", lineterm="", n=1))
+    ajouts = sum(1 for l in diff if l.startswith("+") and not l.startswith("+++"))
+    retraits = sum(1 for l in diff if l.startswith("-") and not l.startswith("---"))
+    (dossier / f"{instant}_changements.diff").write_text("\n".join(diff) + "\n", encoding="utf-8")
+    enregistrer_preuve(d, dossier / f"{instant}_changements.diff", source=url, note=f"veille {sid} : changements")
+    return f"la page a changé (+{ajouts} / -{retraits} lignes)", etat
+
+
+def _verifier_scan(d, sid, type_, valeur, dossier, precedent):
+    avant = set(p.name for p in (d / "exports" / "scans").glob("*")) if (d / "exports" / "scans").is_dir() else set()
+    subprocess.run([sys.executable, str(Path(__file__).resolve()), "scan", "-e", d.name, type_, valeur, "--forcer"],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3600)
+    nouveaux = sorted(p for p in (d / "exports" / "scans").glob("*") if p.name not in avant and p.is_dir())
+    if not nouveaux:
+        raise RuntimeError("le scan n'a rien produit")
+    elements = sorted({f"{x['type']}: {x['valeur']}" for x in extraire_entites(nouveaux[-1])} - {f"{type_}: {valeur}"})
+    if not precedent:
+        return f"état initial : {len(elements)} élément(s) relevé(s)", {"elements": elements, "scan": nouveaux[-1].name}
+    anciens = set(precedent.get("elements") or [])
+    plus, moins = sorted(set(elements) - anciens), sorted(anciens - set(elements))
+    if not plus and not moins:
+        return None, {"elements": elements, "scan": nouveaux[-1].name}
+    dossier.mkdir(parents=True, exist_ok=True)
+    f = dossier / f"{horodatage_fichier()}_changements.txt"
+    f.write_text(f"# Veille {sid} : {type_} « {valeur} » — {horodatage()}\n# scan : exports/scans/{nouveaux[-1].name}\n\n"
+                 + "".join(f"+ {x}\n" for x in plus) + "".join(f"- {x}\n" for x in moins), encoding="utf-8")
+    enregistrer_preuve(d, f, source=f"veille {type_} {valeur}", note=f"veille {sid} : changements")
+    return f"{len(plus)} nouvel(s) élément(s), {len(moins)} disparu(s)", {"elements": elements, "scan": nouveaux[-1].name}
+
+
+def verifier_surveillance(d, sid, forcer=False):
+    """Contrôle une piste surveillée ; renvoie le message de changement, ou None s'il n'y a rien de neuf."""
+    data = charger_surveillance(d)
+    s_ = data.get(sid)
+    sel = next((l for l in selecteurs(d) if l["id"] == sid), None)
+    if not s_ or not sel:
+        return None
+    if not forcer and s_.get("dernier"):
+        ecoule = (maintenant() - dt.datetime.fromisoformat(s_["dernier"])).total_seconds() / 3600
+        if ecoule < float(s_.get("frequence_h") or 24):
+            return None
+    dossier = d / "exports" / "surveillance" / sid
+    precedent = s_.get("etat")
+    try:
+        if sel["type"] == "url":
+            msg, etat = _verifier_url(d, sid, sel["valeur"], dossier, precedent)
+        else:
+            msg, etat = _verifier_scan(d, sid, sel["type"], sel["valeur"], dossier, precedent)
+    except Exception as e:  # noqa: BLE001
+        s_["erreur"] = str(e)[:200]
+        s_["dernier"] = maintenant().isoformat()
+        sauver_surveillance(d, data)
+        journal(d, f"Veille {sid} : contrôle impossible ({e})")
+        return None
+    s_.update({"dernier": maintenant().isoformat(), "etat": etat, "erreur": ""})
+    if msg and precedent:
+        s_["dernier_changement"] = maintenant().isoformat()
+        s_["changements"] = int(s_.get("changements") or 0) + 1
+        s_["a_lire"] = True
+    sauver_surveillance(d, data)
+    if msg:
+        journal(d, f"Veille {sid} ({sel['type']} « {sel['valeur']} ») : {msg}")
+    return msg if precedent else None
+
+
+def cmd_surveiller(a):
+    if a.action == "lancer" and a.toutes:
+        return surveiller_tout(a)
+    d, meta = resoudre(a.enquete)
+    data = charger_surveillance(d)
+    sels = {l["id"]: l for l in selecteurs(d)}
+    if a.action in ("ajouter", "retirer", "vu"):
+        sid = (a.piste or "").upper()
+        if sid not in sels:
+            erreur(f"Piste « {a.piste} » inconnue (voir : enquete pistes --tout).")
+        if a.action == "ajouter":
+            if sels[sid]["type"] not in TYPES_SURVEILLABLES:
+                erreur(f"Type « {sels[sid]['type']} » non surveillable (possibles : {', '.join(TYPES_SURVEILLABLES)}).")
+            data[sid] = {**data.get(sid, {}), "depuis": data.get(sid, {}).get("depuis") or maintenant().isoformat(),
+                         "frequence_h": a.frequence}
+            journal(d, f"Veille activée sur {sid} ({sels[sid]['type']} « {sels[sid]['valeur']} »), toutes les {a.frequence} h.")
+            ok(f"{sid} surveillée toutes les {a.frequence} h. Premier relevé : enquete surveiller lancer")
+        elif a.action == "vu":
+            if sid in data:
+                data[sid]["a_lire"] = False
+        else:
+            data.pop(sid, None)
+            journal(d, f"Veille retirée de {sid}.")
+            ok(f"{sid} n'est plus surveillée.")
+        sauver_surveillance(d, data)
+        return
+    if a.action == "lancer":
+        if CFG["vpn_obligatoire"] and not interfaces_vpn():
+            erreur("VPN requis pour la veille.")
+        for sid in list(data):
+            info(f"Contrôle de {sid}…")
+            msg = verifier_surveillance(d, sid, forcer=True)
+            (avert if msg else ok)(f"{sid} : {msg or 'rien de nouveau'}")
+        return
+    if not data:
+        info("Aucune piste surveillée. Ajouter : enquete surveiller ajouter S001 [--frequence 24]")
+    for sid, s_ in data.items():
+        x = sels.get(sid, {})
+        print(f"  {coul(sid, '1')} {x.get('type', '?')} « {x.get('valeur', '?')} » — toutes les {s_.get('frequence_h')} h — "
+              f"dernier contrôle : {(s_.get('dernier') or 'jamais')[:16]} — changements : {s_.get('changements', 0)}"
+              + (coul("  NOUVEAU", "1;31") if s_.get("a_lire") else "") + (f"  (erreur : {s_['erreur']})" if s_.get("erreur") else ""))
+
+
+def surveiller_tout(a):
+    """Tâche planifiée : contrôle les pistes surveillées des enquêtes déverrouillées, si le VPN est actif."""
+    vpns = interfaces_vpn()
+    if CFG["vpn_obligatoire"] and not vpns:
+        return info("Veille reportée : VPN inactif.")
+    ip, pays, _ = ip_publique()
+    total = []
+    for f in sorted(racine().glob("*/surveillance.json")):
+        d = f.parent
+        try:
+            meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if meta.get("statut") == "archivee":
+            continue
+        if meta.get("vpn") and meta["vpn"] not in vpns:
+            journal(d, f"Veille reportée : interface VPN {meta['vpn']} inactive.")
+            continue
+        if meta.get("pays") and pays and pays != meta["pays"].upper():
+            journal(d, f"Veille reportée : sortie {pays} ≠ pays prévu {meta['pays']}.")
+            continue
+        for sid in list(charger_surveillance(d)):
+            msg = verifier_surveillance(d, sid, forcer=getattr(a, "forcer", False))
+            if msg:
+                total.append(f"{meta['nom']} — {sid} : {msg}")
+    for t in total:
+        print(t)
+    if total:
+        notifier("Kitsune : changements détectés", "\n".join(total[:6]) + ("\n…" if len(total) > 6 else ""))
+
+
+# --------------------------------------------------------------------------- échanges : Gephi / yEd / Maltego / MISP
+MISP_TYPES = {"domaine": ("domain", "Network activity"), "url": ("url", "Network activity"), "ip": ("ip-dst", "Network activity"),
+              "email": ("email-src", "Payload delivery"), "telephone": ("phone-number", "Other"),
+              "personne": ("full-name", "Person"), "pseudo": ("text", "Other"), "organisation": ("text", "Other"),
+              "adresse": ("text", "Other"), "coordonnees": ("text", "Other")}
+
+
+def cmd_exporter(a):
+    d, meta = resoudre(a.enquete)
+    sels = [s for s in selecteurs(d) if s["statut"] != "ecarte" or a.avec_ecartees]
+    dest = d / "exports" / "echanges"
+    dest.mkdir(parents=True, exist_ok=True)
+    base = dest / f"{horodatage_fichier()}_{meta['slug']}"
+    e = html.escape
+    if a.format == "graphml":
+        f = base.with_suffix(".graphml")
+        cles = ["type", "valeur", "statut", "cotation", "source"]
+        noeuds = "".join(f'  <node id="{e(s["id"])}">' + "".join(f'<data key="{k}">{e(s.get(k) or "")}</data>' for k in cles)
+                         + f'<data key="label">{e(s["valeur"])}</data></node>\n' for s in sels)
+        ids = {s["id"] for s in sels}
+        aretes = "".join(f'  <edge source="{e(s["lie_a"])}" target="{e(s["id"])}"/>\n' for s in sels if s["lie_a"] in ids)
+        f.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<graphml xmlns="http://graphml.graphdrawing.org/xmlns">\n'
+                     + "".join(f'  <key id="{k}" for="node" attr.name="{k}" attr.type="string"/>\n' for k in cles + ["label"])
+                     + f'  <graph id="{e(meta["slug"])}" edgedefault="directed">\n{noeuds}{aretes}  </graph>\n</graphml>\n',
+                     encoding="utf-8")
+    elif a.format == "maltego":
+        f = base.with_suffix(".csv")
+        par_id = {s["id"]: s for s in sels}
+        with open(f, "w", newline="", encoding="utf-8") as h_:
+            w = csv.writer(h_)
+            w.writerow(["type_source", "valeur_source", "type_cible", "valeur_cible", "source_information"])
+            for s in sels:
+                p = par_id.get(s["lie_a"])
+                w.writerow([p["type"], p["valeur"], s["type"], s["valeur"], s["source"]] if p
+                           else [s["type"], s["valeur"], "", "", s["source"]])
+    else:  # MISP
+        import uuid
+        f = base.with_suffix(".misp.json")
+        attributs = []
+        for s in sels:
+            t = s["type"]
+            if t == "crypto":
+                typ, cat = ("btc", "Financial fraud") if not s["valeur"].lower().startswith("0x") else ("text", "Financial fraud")
+            elif t in MISP_TYPES:
+                typ, cat = MISP_TYPES[t]
+            else:
+                continue
+            attributs.append({"uuid": str(uuid.uuid4()), "type": typ, "category": cat, "value": s["valeur"], "to_ids": False,
+                              "comment": f"Kitsune {s['id']} ({t})" + (f" — cotation {s['cotation']}" if s.get("cotation") else "")
+                              + (f" — source : {s['source']}" if s.get("source") else "")})
+        evt = {"Event": {"uuid": str(uuid.uuid4()), "info": f"{meta['nom']} — {meta.get('description') or 'enquête OSINT'}",
+                         "date": maintenant().strftime("%Y-%m-%d"), "threat_level_id": "4", "analysis": "1",
+                         "distribution": "0", "Tag": [{"name": f"tlp:{a.tlp}"}], "Attribute": attributs}}
+        f.write_text(json.dumps(evt, ensure_ascii=False, indent=1), encoding="utf-8")
+    journal(d, f"Export {a.format} : `{f.relative_to(d)}` ({len(sels)} piste(s))")
+    ok(f"Export {a.format} : {f}")
+    conseils = {"graphml": "Gephi : Fichier → Ouvrir ; yEd : File → Open.",
+                "maltego": "Maltego : Import → Import a 3rd Party Table, puis associez les colonnes aux entités.",
+                "misp": f"MISP : Events → Add Event → Populate from → MISP JSON (TLP:{a.tlp.upper()})."}
+    info(conseils[a.format])
+
+
+# --------------------------------------------------------------------------- coffre des clés API
+CLES = "_cles"
+CLES_CONNUES = {
+    "shodan": ("SHODAN_API_KEY", "Shodan"), "censys_id": ("CENSYS_API_ID", "Censys (identifiant)"),
+    "censys_secret": ("CENSYS_API_SECRET", "Censys (secret)"), "hunter": ("HUNTER_API_KEY", "Hunter.io"),
+    "numverify": ("NUMVERIFY_API_KEY", "Numverify (PhoneInfoga)"), "intelx": ("INTELX_API_KEY", "Intelligence X"),
+    "virustotal": ("VT_API_KEY", "VirusTotal"), "securitytrails": ("SECURITYTRAILS_API_KEY", "SecurityTrails"),
+    "github": ("GITHUB_TOKEN", "GitHub (jeton)"), "blockchair": ("BLOCKCHAIR_API_KEY", "Blockchair"),
+    "ipinfo": ("IPINFO_TOKEN", "ipinfo.io"), "hibp": ("HIBP_API_KEY", "Have I Been Pwned"),
+}
+
+
+def fichier_cles():
+    return racine() / CLES / "cles.json"
+
+
+def cles_verrouille():
+    return coffre_verrouille(CLES)
+
+
+def lire_cles():
+    if cles_verrouille():
+        return None
+    return charger_json(fichier_cles(), {})
+
+
+def ecrire_cles(data):
+    d = racine() / CLES
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+    tmp = d / "cles.json.tmp"
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(fichier_cles())
+
+
+def env_cles():
+    """Variables d'environnement des clés (coffre déverrouillé), transmises aux outils lancés par Kitsune."""
+    data = lire_cles() or {}
+    return {CLES_CONNUES[k][0] if k in CLES_CONNUES else "KITSUNE_" + re.sub(r"\W", "_", k).upper(): v
+            for k, v in data.items() if v}
+
+
+def configs_cles(dossier):
+    """Fichiers de configuration temporaires pour subfinder (-pc) et h8mail (-c) ; supprimés après le scan."""
+    data = lire_cles() or {}
+    if not data:
+        return {}
+    tmp = dossier / ".cles-temporaires"
+    tmp.mkdir(mode=0o700, exist_ok=True)
+    res = {}
+    fournisseurs = {"shodan": data.get("shodan"), "virustotal": data.get("virustotal"),
+                    "securitytrails": data.get("securitytrails"), "github": data.get("github"),
+                    "censys": f"{data['censys_id']}:{data['censys_secret']}" if data.get("censys_id") and data.get("censys_secret") else None,
+                    "intelx": f"2.intelx.io:{data['intelx']}" if data.get("intelx") else None}
+    fournisseurs = {k: v for k, v in fournisseurs.items() if v}
+    if fournisseurs:
+        f = tmp / "subfinder.yaml"
+        f.write_text("".join(f"{k}:\n  - {json.dumps(v)}\n" for k, v in fournisseurs.items()), encoding="utf-8")
+        res["subfinder"] = ["-pc", str(f)]
+    h8 = {"hunterio": data.get("hunter"), "intelx_key": data.get("intelx"), "hibp": data.get("hibp")}
+    h8 = {k: v for k, v in h8.items() if v}
+    if h8:
+        f = tmp / "h8mail.ini"
+        f.write_text("[h8mail]\n" + "".join(f"{k} = {v}\n" for k, v in h8.items()), encoding="utf-8")
+        res["h8mail"] = ["-c", str(f)]
+    for f in tmp.iterdir():
+        os.chmod(f, 0o600)
+    return res
+
+
+def cmd_cles(a):
+    action = a.action or "liste"
+    if action == "init":
+        if (racine() / CLES).exists() or est_chiffree(CLES):
+            erreur("Le coffre des clés existe déjà.")
+        if shutil.which("gocryptfs"):
+            creer_coffre(CLES, "Coffre des clés API", lire_mdp(a, confirmer=True))
+        else:
+            avert("gocryptfs absent : clés stockées en clair (fichier lisible par vous seul).")
+        ecrire_cles({})
+        return ok("Coffre des clés API créé. Ajouter une clé : enquete cles ajouter shodan")
+    if action == "deverrouiller":
+        monter_coffre(CLES, lire_mdp(a))
+        return ok("Coffre des clés déverrouillé : les outils lancés par Kitsune utilisent vos clés.")
+    if action == "verrouiller":
+        if demonter_coffre(CLES):
+            ok("Coffre des clés verrouillé.")
+        return
+    if not (racine() / CLES).exists() and not est_chiffree(CLES):
+        erreur("Aucun coffre de clés : enquete cles init")
+    data = lire_cles()
+    if data is None:
+        erreur("Coffre des clés verrouillé : enquete cles deverrouiller")
+    if action == "ajouter":
+        nom = (a.nom or "").strip().lower()
+        if not re.fullmatch(r"[a-z0-9_.-]{2,40}", nom):
+            erreur("Nom de clé invalide (ex. shodan, hunter, censys_id).")
+        valeur = a.valeur
+        if valeur is None:
+            valeur = sys.stdin.readline().strip() if not sys.stdin.isatty() else getpass.getpass(f"Valeur de la clé « {nom} » : ").strip()
+        if not valeur:
+            erreur("Valeur vide.")
+        data[nom] = valeur
+        ecrire_cles(data)
+        return ok(f"Clé « {nom} » enregistrée" + (f" ({CLES_CONNUES[nom][1]})." if nom in CLES_CONNUES else "."))
+    if action == "retirer":
+        if data.pop((a.nom or "").lower(), None) is None:
+            erreur("Clé inconnue.")
+        ecrire_cles(data)
+        return ok("Clé retirée.")
+    if action == "env":
+        for k, v in env_cles().items():
+            print(f"export {k}={shlex.quote(v)}")
+        return
+    if not data:
+        info("Aucune clé. Ajouter : enquete cles ajouter NOM   (noms reconnus : " + ", ".join(CLES_CONNUES) + ")")
+    for k, v in sorted(data.items()):
+        lib = CLES_CONNUES.get(k, ("", "clé personnalisée"))[1]
+        print(f"  {coul(k, '1'):<24} {lib:<28} {v[:4]}…{v[-3:] if len(v) > 8 else ''}")
+    info("Dans un terminal : eval \"$(enquete cles env)\" rend les clés disponibles aux outils lancés à la main.")
+
+
+# --------------------------------------------------------------------------- traduction locale (Argos Translate)
+LANGUES = {"fr": "français", "en": "anglais", "de": "allemand", "es": "espagnol", "it": "italien", "pt": "portugais",
+           "nl": "néerlandais", "pl": "polonais", "ru": "russe", "uk": "ukrainien", "ar": "arabe", "zh": "chinois",
+           "ja": "japonais", "ko": "coréen", "tr": "turc", "fa": "persan", "he": "hébreu", "hi": "hindi", "el": "grec",
+           "cs": "tchèque", "sv": "suédois", "da": "danois", "fi": "finnois", "hu": "hongrois", "ro": "roumain",
+           "bg": "bulgare", "id": "indonésien", "vi": "vietnamien", "th": "thaï", "az": "azerbaïdjanais", "ca": "catalan"}
+MOTS_OUTILS = {
+    "en": {"the", "and", "of", "to", "is", "in", "that", "for", "with", "you", "this", "are"},
+    "fr": {"le", "la", "les", "et", "des", "est", "une", "pour", "dans", "que", "pas", "vous"},
+    "es": {"el", "los", "las", "que", "por", "una", "para", "con", "del", "está", "pero", "como"},
+    "de": {"der", "die", "und", "das", "ist", "nicht", "mit", "ein", "eine", "auf", "für", "sie"},
+    "it": {"il", "che", "della", "per", "una", "sono", "con", "non", "gli", "nel", "anche", "questo"},
+    "pt": {"que", "não", "uma", "para", "com", "os", "das", "dos", "está", "mais", "como", "você"},
+    "nl": {"de", "het", "een", "van", "en", "niet", "dat", "zijn", "voor", "met", "ook", "maar"},
+    "pl": {"nie", "się", "jest", "że", "na", "do", "to", "jak", "ale", "dla", "czy", "jestem"},
+    "tr": {"ve", "bir", "bu", "için", "ile", "çok", "ama", "değil", "olarak", "daha", "gibi", "ben"},
+}
+
+
+def detecter_langue(texte):
+    echant = texte[:20000]
+    comptes = {}
+    for ch in echant:
+        o = ord(ch)
+        for nom, (a_, b_) in {"cyr": (0x400, 0x4FF), "ar": (0x600, 0x6FF), "he": (0x590, 0x5FF), "el": (0x370, 0x3FF),
+                              "kana": (0x3040, 0x30FF), "ko": (0xAC00, 0xD7AF), "han": (0x4E00, 0x9FFF),
+                              "th": (0xE00, 0xE7F), "hi": (0x900, 0x97F)}.items():
+            if a_ <= o <= b_:
+                comptes[nom] = comptes.get(nom, 0) + 1
+    lettres = sum(1 for c in echant if c.isalpha()) or 1
+    if comptes:
+        nom, n = max(comptes.items(), key=lambda kv: kv[1])
+        if n / lettres > 0.2:
+            if nom == "cyr":
+                return "uk" if re.search(r"[іїєґ]", echant.lower()) else "ru"
+            if nom == "ar":
+                return "fa" if re.search(r"[پچژگ]", echant) else "ar"
+            if nom in ("kana",) or (nom == "han" and comptes.get("kana")):
+                return "ja"
+            return {"han": "zh"}.get(nom, nom)
+    mots = re.findall(r"[a-zà-ÿ]+", echant.lower())
+    scores = {l: sum(1 for m in mots if m in s) for l, s in MOTS_OUTILS.items()}
+    meilleur = max(scores.items(), key=lambda kv: kv[1])
+    return meilleur[0] if meilleur[1] >= 3 else None
+
+
+def assurer_modele_traduction(de, vers):
+    """Installe (au premier usage, via le VPN) les modèles nécessaires : direct, ou en passant par l'anglais."""
+    installes = subprocess.run(["argospm", "list"], capture_output=True, text=True, errors="replace").stdout
+    paires = [(de, vers)] if f"translate-{de}_{vers}" in installes else None
+    if paires:
+        return
+    subprocess.run(["argospm", "update"], capture_output=True, timeout=300)
+    dispo = subprocess.run(["argospm", "search"], capture_output=True, text=True, errors="replace").stdout
+    if f"translate-{de}_{vers}" in dispo:
+        voulus = [f"translate-{de}_{vers}"]
+    else:
+        voulus = [f"translate-{de}_en", f"translate-en_{vers}"] if "en" not in (de, vers) else []
+        if not voulus or any(p not in dispo for p in voulus):
+            raise RuntimeError(f"aucun modèle {de} → {vers} disponible (argospm search pour la liste)")
+    for p in voulus:
+        if p not in installes:
+            info(f"Téléchargement du modèle de traduction {p} (première utilisation)…")
+            r = subprocess.run(["argospm", "install", p], capture_output=True, text=True, errors="replace", timeout=1800)
+            if r.returncode != 0:
+                raise RuntimeError(r.stderr.strip()[-200:] or f"installation de {p} impossible")
+
+
+def traduire_texte(texte, de, vers):
+    morceaux, courant = [], ""
+    for para in re.split(r"\n\s*\n", texte):
+        if len(courant) + len(para) > 3000 and courant:
+            morceaux.append(courant)
+            courant = ""
+        courant += para + "\n\n"
+    if courant.strip():
+        morceaux.append(courant)
+    sortie = []
+    for m in morceaux:
+        r = subprocess.run(["argos-translate", "--from-lang", de, "--to-lang", vers], input=m, capture_output=True,
+                           text=True, errors="replace", timeout=900)
+        if r.returncode != 0:
+            raise RuntimeError(r.stderr.strip()[-300:] or "échec de la traduction")
+        sortie.append(r.stdout.strip())
+    return "\n\n".join(sortie)
+
+
+def cmd_traduire(a):
+    d, meta = resoudre(a.enquete)
+    if not shutil.which("argos-translate"):
+        erreur("Argos Translate n'est pas installé (relancez install.sh).")
+    if a.texte:
+        texte, nom = a.source, "texte"
+    else:
+        f = Path(a.source).expanduser()
+        if not f.is_absolute():
+            f = (d / f) if (d / f).is_file() else f
+        if not f.is_file():
+            erreur(f"Fichier introuvable : {a.source}")
+        texte, nom = _texte_de(f), f.stem
+        if f.suffix.lower() == ".eml":
+            texte = re.split(r"\n\s*\n", texte, 1)[-1]
+    texte = texte.strip()
+    if not texte:
+        erreur("Rien à traduire (texte vide).")
+    de = a.de or detecter_langue(texte)
+    if not de:
+        erreur("Langue d'origine non reconnue : précisez --de (ex. --de ru).")
+    if de == a.vers:
+        erreur(f"Le texte est déjà en {LANGUES.get(de, de)}.")
+    info(f"Traduction {LANGUES.get(de, de)} → {LANGUES.get(a.vers, a.vers)} (locale, rien n'est envoyé en ligne)…")
+    try:
+        assurer_modele_traduction(de, a.vers)
+        resultat = traduire_texte(texte, de, a.vers)
+    except RuntimeError as e:
+        erreur(f"Traduction impossible : {e}")
+    dest = d / "exports" / "traductions"
+    dest.mkdir(parents=True, exist_ok=True)
+    sortie = dest / f"{horodatage_fichier()}_{slug(nom)[:40] or 'texte'}.{de}-{a.vers}.txt"
+    sortie.write_text(f"# Traduction automatique {de} → {a.vers} (Argos Translate, hors ligne) — {horodatage()}\n"
+                      f"# Source : {a.source if not a.texte else 'texte saisi'}\n"
+                      f"# À VÉRIFIER par un traducteur avant tout usage probant.\n\n{resultat}\n", encoding="utf-8")
+    enregistrer_preuve(d, sortie, source=a.source if not a.texte else "texte saisi",
+                       note=f"traduction automatique {de}→{a.vers} (à vérifier)")
+    journal(d, f"Traduction {de}→{a.vers} : `{sortie.relative_to(d)}`")
+    print("\n" + resultat[:3000] + ("\n…" if len(resultat) > 3000 else ""))
+    ok(f"Traduction : {sortie}")
+
+
 def cmd_rapport(a):
     d, meta = resoudre(a.enquete)
     e = html.escape
+    signer = getattr(a, "signer", False)
+    if signer and not cle_signature():
+        if sys.stdin.isatty():
+            info("Première signature : création de votre clé de signature.")
+            creer_cle_signature(demander("Nom qui apparaîtra sur la signature", "Analyste OSINT"))
+        else:
+            creer_cle_signature("Analyste OSINT")
+    if getattr(a, "horodater", False):
+        try:
+            _c, tsr, url = horodater(d)
+            ok(f"Registre horodaté : {lire_jeton(tsr)['date']} ({url})")
+        except RuntimeError as err:
+            avert(f"Horodatage certifié impossible : {err}")
     c = meta["couleur_hex"]
     notes = (d / "notes" / "notes.md")
     notes_html = md_vers_html(notes.read_text(encoding="utf-8")) if notes.is_file() else ""
@@ -2635,14 +3679,32 @@ def cmd_rapport(a):
         b = "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in rangs)
         return f"<table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>"
 
-    t_sel = tableau(["ID", "Type", "Valeur", "Statut", "Lié à", "Source"],
+    cot_p = cotations_preuves(d)
+    cot = lambda c: f"<b title='{e(libelle_cotation(c))}'>{e(c)}</b>" if c else "—"  # noqa: E731
+    t_sel = tableau(["ID", "Type", "Valeur", "Statut", "Cotation", "Lié à", "Source"],
                     [[e(s["id"]), e(s["type"]), f"<b>{e(s['valeur'])}</b>", e(STATUTS.get(s["statut"], s["statut"])),
-                      e(s["lie_a"] or "—"), e(s["source"])] for s in sels])
+                      cot(s.get("cotation")), e(s["lie_a"] or "—"), e(s["source"])] for s in sels])
     t_chr = tableau(["Date", "Événement", "Source"],
                     [[e(x["date"]), e(x["evenement"]), e(x["source"])] for x in chrono])
-    t_pre = tableau(["#", "Horodatage (UTC)", "Fichier", "SHA-256", "Source", "Note"],
+    t_pre = tableau(["#", "Horodatage (UTC)", "Fichier", "SHA-256", "Source", "Cotation", "Note"],
                     [[str(i), e(p["horodatage_utc"]), e(p["fichier"]), f"<code>{e(p['sha256'])}</code>",
-                      e(p["source"]), e(p["note"])] for i, p in enumerate(preuves, 1)])
+                      e(p["source"]), cot(cot_p.get(str(i), {}).get("cotation")), e(p["note"])] for i, p in enumerate(preuves, 1)])
+    codes = sorted({s.get("cotation") for s in sels if s.get("cotation")} | {c["cotation"] for c in cot_p.values() if c["cotation"]})
+    legende = ("<p class='meta'><b>Cotation des sources</b> (lettre = fiabilité de la source, chiffre = crédibilité de l'information) : "
+               + " · ".join(f"<b>{e(c)}</b> {e(libelle_cotation(c))}" for c in codes) + "</p>") if codes else ""
+    horos = liste_horodatages(d)
+    t_horo = ("<h3>Horodatages certifiés (RFC 3161)</h3><p class='meta'>Une autorité d'horodatage indépendante atteste "
+              "que ces copies du registre existaient à la date indiquée. Vérification : <code>openssl ts -verify -data FICHIER "
+              "-in FICHIER.tsr -CApath /etc/ssl/certs</code></p>" + tableau(
+                  ["Copie horodatée", "Date certifiée", "Autorité", "Vérification"],
+                  [[e(h_["fichier"]), e(h_["date"]), e(h_["tsa"]),
+                    "<span class='ok'>valide</span>" if h_["valide"] else f"<span class='ko'>{e(h_['detail'])}</span>"]
+                   for h_ in horos])) if horos else ""
+    cle = cle_signature() if signer else None
+    mention_sig = (f"<p class='meta'>Ce rapport est signé numériquement (fichier <code>.asc</code> joint) par la clé "
+                   f"« {e(cle['identite'])} », empreinte <code>{e(cle['empreinte'])}</code>. Vérification : "
+                   f"<code>gpg --import cle-publique-{e(cle['empreinte'][-8:])}.asc</code> puis "
+                   f"<code>gpg --verify RAPPORT.asc RAPPORT</code>.</p>") if cle else ""
     integrite = (f"<p class='ok'>Registre intègre : {len(preuves)} preuve(s), empreintes et chaînage vérifiés "
                  f"le {horodatage()}.</p>" if not problemes else
                  "<p class='ko'>ANOMALIES DÉTECTÉES :</p><ul>" + "".join(f"<li>{e(p)}</li>" for p in problemes) + "</ul>")
@@ -2671,12 +3733,14 @@ ul li input{{display:none}}
 · rapport généré le {horodatage()}</p></div><div class="marque">{logo_html(40)}KITSUNE</div></header>
 <h2>Synthèse et notes</h2>{notes_html}
 {section_fiches(d, e)}
-<h2>Sélecteurs et liens</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}
+<h2>Sélecteurs et liens</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}{legende}
 <h2>Chronologie</h2>{t_chr}
 <h2>Registre des preuves</h2>{integrite}{t_pre}
 <p class="meta">Empreinte de tête du registre (chaînage SHA-256) : <code>{e(tete)}</code><br>
 Toute modification d'une preuve ou d'une ligne du registre change cette valeur.</p>
+{t_horo}
 {opsec}
+{mention_sig}
 <p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}).</p>
 </body></html>"""
     sortie = d / "exports" / f"rapport_{horodatage_fichier()}.html"
@@ -2698,6 +3762,22 @@ Toute modification d'une preuve ou d'une ligne du registre change cette valeur.<
                 avert(f"PDF non produit : {r.stderr.strip()[:200]}")
         else:
             avert("weasyprint absent : PDF non produit (sudo apt install weasyprint).")
+    if cle:
+        try:
+            for f in {sortie, sortie.with_suffix(".html")}:
+                if f.is_file():
+                    signer_fichier(f)
+            pub = exporter_cle_publique(sortie.parent)
+            ok(f"Rapport signé ({sortie.name}.asc) — clé publique à transmettre : {pub.name}")
+            journal(d, f"Rapport signé par la clé {cle['empreinte']}")
+        except RuntimeError as err:
+            avert(f"Signature impossible : {err}")
+    if getattr(a, "horodater", False):
+        try:
+            _c, tsr, _u = horodater(d, sortie)
+            ok(f"Rapport horodaté : {lire_jeton(tsr)['date']}")
+        except RuntimeError as err:
+            avert(f"Horodatage du rapport impossible : {err}")
     if a.ouvrir and shutil.which("xdg-open"):
         subprocess.Popen(["xdg-open", str(sortie)], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2769,6 +3849,154 @@ def cmd_diagnostic(_a):
 
 
 # --------------------------------------------------------------------------- démonstration
+# --------------------------------------------------------------------------- mode formation (exercices hors ligne)
+FICHIER_PROGRESSION = STATE_DIR / "formation.json"
+
+
+def exercices():
+    res = {}
+    for f in sorted((WS_HOME / "formation").glob("*/exercice.json")):
+        try:
+            e = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        e["id"], e["numero"], e["dossier"] = f.parent.name, int(f.parent.name.split("-")[0]), f.parent
+        res[e["id"]] = e
+    return res
+
+
+def trouver_exercice(ref):
+    ref = str(ref or "").strip().lower()
+    for e in exercices().values():
+        if ref in (e["id"], str(e["numero"]), f"{e['numero']:02d}") or e["id"].split("-", 1)[-1] == ref:
+            return e
+    erreur(f"Exercice « {ref} » inconnu : enquete formation liste")
+
+
+def normaliser_reponse(t):
+    t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9@.]", "", t).strip(".")
+
+
+def progression():
+    return charger_json(FICHIER_PROGRESSION, {})
+
+
+def sauver_progression(p):
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    FICHIER_PROGRESSION.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def slug_formation(e):
+    return f"formation-{e['id']}"
+
+
+def commencer_exercice(e):
+    s_ = slug_formation(e)
+    d = racine() / s_
+    if (d / "enquete.json").is_file():
+        return d, False
+    cmd_nouvelle(argparse.Namespace(nom=s_, type=e.get("type") or "personne", persona="", pays="", vpn="",
+                                    description=f"Formation — {e['titre']}", selecteur="", empreinte="uniforme",
+                                    langue=None, fuseau=None, couleur="gris", chiffrer=False, modele=None))
+    meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
+    meta["formation"] = e["id"]
+    meta["nom"] = f"Formation {e['numero']} — {e['titre']}"
+    sauver_meta(d, meta)
+    mat = d / "materiel"
+    mat.mkdir(exist_ok=True)
+    for nom in e.get("fichiers", []):
+        shutil.copy2(e["dossier"] / nom, mat / nom)
+        enregistrer_preuve(d, mat / nom, source="exercice de formation (données fictives)", note="matériel de l'exercice")
+    notes = d / "notes" / "notes.md"
+    notes.write_text(f"# Exercice : {e['titre']}\n\n{e['contexte']}\n\n## Méthode suggérée\n"
+                     + "".join(f"- {m}\n" for m in e.get("methode", []))
+                     + "\n## Questions\n" + "".join(f"- **{q['id']}** — {q['question']}\n" for q in e["questions"])
+                     + "\n## Mes notes\n\n", encoding="utf-8")
+    journal(d, f"Exercice de formation commencé : {e['titre']} (données entièrement fictives).")
+    return d, True
+
+
+def repondre_exercice(e, qid, reponse):
+    q = next((x for x in e["questions"] if x["id"] == qid), None)
+    if not q:
+        erreur(f"Question « {qid} » inconnue.")
+    bon = normaliser_reponse(reponse) in {normaliser_reponse(x) for x in q["accepte"]}
+    p = progression()
+    etat = p.setdefault(e["id"], {}).setdefault(qid, {"reussi": False, "essais": 0})
+    etat["essais"] += 1
+    etat["reussi"] = etat["reussi"] or bon
+    sauver_progression(p)
+    d = racine() / slug_formation(e)
+    if (d / "journal.md").is_file():
+        journal(d, f"Exercice, question {qid} : {'bonne réponse' if bon else 'réponse incorrecte'} (« {reponse} »).")
+    return bon, q
+
+
+def exercice_public(e, avec_corrige=False):
+    """Vue de l'exercice sans les réponses, sauf pour les questions réussies (ou si le corrigé est demandé)."""
+    p = progression().get(e["id"], {})
+    corrige = avec_corrige or p.get("_corrige", False)
+    qs = []
+    for q in e["questions"]:
+        st = p.get(q["id"], {})
+        x = {"id": q["id"], "question": q["question"], "reussi": st.get("reussi", False), "essais": st.get("essais", 0)}
+        if x["reussi"] or corrige:
+            x["explication"], x["reponse"] = q["explication"], q["accepte"][0]
+        qs.append(x)
+    return {"id": e["id"], "numero": e["numero"], "titre": e["titre"], "niveau": e.get("niveau"), "duree": e.get("duree"),
+            "contexte": e["contexte"], "methode": e.get("methode", []), "questions": qs, "corrige": corrige,
+            "reussies": sum(1 for q in qs if q["reussi"]), "bilan": e.get("bilan") if all(q["reussi"] for q in qs) or corrige else None,
+            "enquete": slug_formation(e) if (racine() / slug_formation(e) / "enquete.json").is_file() else None}
+
+
+def cmd_formation(a):
+    action = a.action or "liste"
+    if action == "liste":
+        ex = exercices()
+        if not ex:
+            erreur("Aucun exercice installé (dossier formation/).")
+        print(coul("Exercices de formation (données entièrement fictives, hors ligne)", "1"))
+        for e in ex.values():
+            v = exercice_public(e)
+            print(f"  {e['numero']:>2}. {e['titre']:<34} {e.get('niveau', ''):<14} {e.get('duree', ''):<8} "
+                  f"{v['reussies']}/{len(v['questions'])} {'✓' if v['reussies'] == len(v['questions']) else ''}")
+        info("Commencer : enquete formation commencer 1")
+        return
+    e = trouver_exercice(a.exercice)
+    if action == "commencer":
+        d, nouveau = commencer_exercice(e)
+        ok(f"Exercice prêt dans l'enquête « {d.name} »" + ("" if nouveau else " (déjà commencé)") + ".")
+        print(f"\n  {e['contexte']}\n")
+        for m in e.get("methode", []):
+            print(f"  → {m}")
+        print()
+        for q in e["questions"]:
+            print(f"  {coul(q['id'], '1')}  {q['question']}")
+        info(f"Répondre : enquete formation repondre {e['numero']} q1 \"votre réponse\"   (depuis le dossier : cd {d})")
+    elif action == "repondre":
+        if not a.question or a.reponse is None:
+            erreur("Usage : enquete formation repondre EXERCICE QUESTION \"réponse\"")
+        bon, q = repondre_exercice(e, a.question, a.reponse)
+        if bon:
+            ok("Bonne réponse ! " + q["explication"])
+            v = exercice_public(e)
+            if v["bilan"]:
+                ok(f"Exercice terminé ({v['reussies']}/{len(v['questions'])}). {v['bilan']}")
+        else:
+            avert("Ce n'est pas ça. Indice : enquete formation indice " + f"{e['numero']} {q['id']}")
+    elif action == "indice":
+        q = next((x for x in e["questions"] if x["id"] == a.question), None) or erreur("Question inconnue.")
+        info(q["indice"])
+    elif action == "corrige":
+        p = progression()
+        p.setdefault(e["id"], {})["_corrige"] = True
+        sauver_progression(p)
+        for q in e["questions"]:
+            print(f"  {coul(q['id'], '1')} {q['question']}\n     → {coul(q['accepte'][0], '32')} — {q['explication']}")
+        print(f"\n  {e.get('bilan', '')}")
+
+
 def cmd_demo(_a):
     if (racine() / "demo").exists():
         erreur("L'enquête « demo » existe déjà (enquete archiver demo --supprimer pour la retirer).")
@@ -2826,8 +4054,9 @@ def main():
     s.add_argument("--pays", help="code ISO du pays de sortie VPN attendu (ex. FR)")
     s.add_argument("--vpn", help="interface VPN dédiée exigée (ex. wg-fr)")
     s.add_argument("-d", "--description", help="objet de l'enquête")
-    s.add_argument("--empreinte", choices=["uniforme", "persona"],
-                   help="uniforme = anti-pistage Firefox (UTC, en-US) ; persona = langue/fuseau de la persona")
+    s.add_argument("--empreinte", choices=["pays", "uniforme", "persona"],
+                   help="pays = fuseau et langue du pays de sortie VPN (défaut) ; uniforme = anti-pistage maximal "
+                        "(UTC, anglais) ; persona = langue/fuseau de la persona")
     s.add_argument("--langue")
     s.add_argument("--fuseau")
     s.add_argument("--couleur", choices=list(COULEURS))
@@ -2844,7 +4073,17 @@ def main():
     s.add_argument("--sans-firejail", action="store_true", help="ne pas isoler le navigateur")
     s.add_argument("--forcer", action="store_true", help="passer outre un contrôle bloquant (consigné)")
     s.add_argument("--essai", action="store_true", help="tout préparer sans lancer le navigateur")
+    s.add_argument("--sans-capture-auto", action="store_true", help="ne pas enregistrer automatiquement les pages visitées")
     s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
+
+    s = sub("croiser", cmd_croiser, "pistes de l'enquête présentes dans d'autres enquêtes")
+    s.add_argument("--toutes", action="store_true", help="toutes les pistes communes entre toutes les enquêtes")
+    opt_e(s)
+    s = sub("chercher", cmd_chercher, "recherche plein texte (notes, journal, scans, captures, preuves)", ("grep",))
+    s.add_argument("texte")
+    s.add_argument("--toutes", action="store_true", help="chercher dans toutes les enquêtes déverrouillées")
+    s.add_argument("--regex", action="store_true", help="le texte est une expression régulière")
+    opt_e(s)
 
     s = sub("fermer", cmd_fermer, "clore la session de l'enquête active (et la verrouiller si elle est chiffrée)", ("close",))
     s.add_argument("--garder-ouverte", action="store_true", help="ne pas verrouiller l'enquête chiffrée")
@@ -2935,6 +4174,49 @@ def main():
     s.add_argument("--avec-opsec", action="store_true", help="ajouter persona et journal en annexe (usage interne)")
     s.add_argument("--ouvrir", action="store_true", help="ouvrir le rapport après génération")
     s.add_argument("--pdf", action="store_true", help="produire aussi un PDF (weasyprint)")
+    s.add_argument("--signer", action="store_true", help="signer le rapport (GnuPG) et joindre la clé publique")
+    s.add_argument("--horodater", action="store_true", help="horodatage certifié RFC 3161 du registre et du rapport")
+    opt_e(s)
+
+    s = sub("surveiller", cmd_surveiller, "veille sur une piste : signaler ce qui change (page, comptes, sous-domaines…)", ("watch",))
+    s.add_argument("action", nargs="?", default="liste", choices=["liste", "ajouter", "retirer", "lancer", "vu"])
+    s.add_argument("piste", nargs="?", help="identifiant de la piste (S001)")
+    s.add_argument("--frequence", type=float, default=24, help="intervalle entre deux contrôles, en heures (défaut 24)")
+    s.add_argument("--toutes", action="store_true", help="(lancer) toutes les enquêtes déverrouillées : usage de la tâche planifiée")
+    s.add_argument("--forcer", action="store_true", help="(lancer --toutes) ignorer la fréquence")
+    opt_e(s)
+    s = sub("exporter", cmd_exporter, "exporter les pistes vers Gephi/yEd (graphml), Maltego (csv) ou MISP (json)", ("export",))
+    s.add_argument("format", choices=["graphml", "maltego", "misp"])
+    s.add_argument("--tlp", default="amber", choices=["clear", "green", "amber", "red"], help="marquage TLP (MISP)")
+    s.add_argument("--avec-ecartees", action="store_true", help="inclure les pistes écartées")
+    opt_e(s)
+    s = sub("cles", cmd_cles, "coffre chiffré des clés API (Shodan, Hunter, Censys…)", ("keys",))
+    s.add_argument("action", nargs="?", default="liste", choices=["liste", "init", "ajouter", "retirer", "deverrouiller", "verrouiller", "env"])
+    s.add_argument("nom", nargs="?")
+    s.add_argument("valeur", nargs="?", help="(déconseillé : visible dans l'historique) sinon saisie masquée")
+    s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
+    s = sub("traduire", cmd_traduire, "traduction locale hors ligne d'un fichier ou d'un texte (Argos Translate)", ("translate",))
+    s.add_argument("source", help="fichier (txt, html, eml, csv…) ou texte avec --texte")
+    s.add_argument("--texte", action="store_true", help="la source est un texte, pas un fichier")
+    s.add_argument("--de", help="langue d'origine (ex. ru) ; détectée sinon")
+    s.add_argument("--vers", default="fr", help="langue cible (défaut fr)")
+    opt_e(s)
+    s = sub("formation", cmd_formation, "exercices guidés sur des cibles fictives (hors ligne, avec corrigé)", ("training",))
+    s.add_argument("action", nargs="?", default="liste", choices=["liste", "commencer", "repondre", "indice", "corrige"])
+    s.add_argument("exercice", nargs="?", help="numéro de l'exercice (ex. 1)")
+    s.add_argument("question", nargs="?", help="identifiant de la question (q1, q2…)")
+    s.add_argument("reponse", nargs="?")
+    s = sub("horodater", cmd_horodater, "horodatage certifié (RFC 3161) du registre des preuves ou d'un fichier", ("timestamp",))
+    s.add_argument("fichier", nargs="?", help="fichier à horodater (défaut : le registre des preuves)")
+    opt_e(s)
+    s = sub("signature", cmd_signature, "clé de signature des rapports (créer, voir, exporter la clé publique)")
+    s.add_argument("action", nargs="?", default="voir", choices=["voir", "init", "exporter"])
+    s.add_argument("--nom", help="identité de la clé (init)")
+    s.add_argument("--forcer", action="store_true", help="recréer une clé (init)")
+    s = sub("coter", cmd_coter, "coter une piste (S001) ou une preuve (P3) : fiabilité A–F + crédibilité 1–6, ex. B2")
+    s.add_argument("cible")
+    s.add_argument("code", help="ex. B2 ; chaîne vide pour retirer")
+    s.add_argument("-c", "--commentaire")
     opt_e(s)
 
     sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))

@@ -16,3 +16,5 @@
 ### Pour chaque élément soumis
 - Une phrase claire, la source (URL), la capture (preuve versée), pourquoi c'est pertinent
 - Priorité aux éléments qui font avancer la chronologie après le jour de la disparition
+- [ ] Coter chaque élément (`enquete coter`) : les juges et les autorités ont besoin de savoir ce qui est confirmé
+- [ ] Pages consultées : la capture automatique les garde, vérifiez l'onglet Preuves avant de clôturer

@@ -1,0 +1,38 @@
+Return-Path: <rebond-7731@envoi-rapide.example>
+Delivered-To: claire.vasseur@exemple-messagerie.example
+Received: from mx2.exemple-messagerie.example (mx2.exemple-messagerie.example [198.51.100.10])
+	by boite.exemple-messagerie.example with LMTP; Tue, 12 Mar 2024 08:14:31 +0100
+Received: from relais.envoi-rapide.example (relais.envoi-rapide.example [203.0.113.45])
+	by mx2.exemple-messagerie.example (Postfix) with ESMTP id 4Tv8Kq1Zx9z;
+	Tue, 12 Mar 2024 08:14:29 +0100
+Authentication-Results: mx2.exemple-messagerie.example;
+	spf=fail (domain of banque-exemple.example does not designate 203.0.113.45 as permitted sender) smtp.mailfrom=banque-exemple.example;
+	dkim=none;
+	dmarc=fail (p=reject) header.from=banque-exemple.example
+From: "Service Securite - Banque Exemple" <securite@banque-exemple.example>
+Reply-To: <assistance.client.urgent@messagerie-gratuite.example>
+To: claire.vasseur@exemple-messagerie.example
+Subject: =?utf-8?q?Action_requise_=3A_votre_acc=C3=A8s_sera_suspendu_sous_24h?=
+Date: Tue, 12 Mar 2024 08:14:22 +0100
+Message-ID: <20240312071422.88231@relais.envoi-rapide.example>
+X-Mailer: MassMailer Pro 3.2
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Madame, Monsieur,
+
+Suite à une activité inhabituelle, l'accès à votre espace client sera suspendu
+dans les 24 heures.
+
+Pour conserver votre accès, confirmez votre identité sur notre page sécurisée :
+https://banque-exemple-securite.example/connexion?client=88231
+
+Des frais de déblocage de 0,0021 BTC sont exigés par notre partenaire de
+paiement. Merci de les régler à l'adresse suivante :
+1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2
+
+Pour toute question, répondez simplement à ce message.
+
+Le Service Sécurité
+Banque Exemple

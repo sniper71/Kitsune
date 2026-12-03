@@ -58,7 +58,7 @@ essayer "apt update" apt-get update
 etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
-         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf)
+         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf openssl)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat
@@ -130,6 +130,10 @@ echo 'ALL ALL=(root) NOPASSWD: /usr/local/sbin/kitsune-killswitch status' >/etc/
 chmod 440 /etc/sudoers.d/kitsune-killswitch
 visudo -cf /etc/sudoers.d/kitsune-killswitch >/dev/null || rm -f /etc/sudoers.d/kitsune-killswitch
 ln -sf "$DEST/bin/enquete" /usr/local/bin/kitsune
+# Veille horaire sur les pistes surveillées (session de l'utilisateur, VPN exigé)
+install -Dm644 "$DEST/systeme/kitsune-surveillance.service" /etc/systemd/user/kitsune-surveillance.service
+install -Dm644 "$DEST/systeme/kitsune-surveillance.timer" /etc/systemd/user/kitsune-surveillance.timer
+systemctl --global enable kitsune-surveillance.timer >>"$LOG" 2>&1 || true
 echo "  ok     invite (enquête active / SANS VPN), complétion, menu « Kitsune », raccourcis du bureau, assistant"
 
 # ---------------------------------------------------------------- identité visuelle
@@ -212,6 +216,9 @@ if [[ $OUTILS == 1 ]]; then
   # dédié (sans toucher au système), sauf si le paquet Debian est disponible.
   # shodan a besoin de setuptools (pkg_resources), absent des environnements Python 3.12+
   essayer "pipx:shodan (setuptools)" en_user pipx inject --force shodan "setuptools<81"
+  # Traduction hors ligne : version « processeur » de PyTorch si une dépendance l'exige (évite ~2 Go de CUDA)
+  essayer "pipx:argostranslate" en_user pipx install --force \
+    --pip-args="--extra-index-url https://download.pytorch.org/whl/cpu" argostranslate
   if ! command -v theHarvester >/dev/null && ! command -v theharvester >/dev/null; then
     essayer "pipx:uv" en_user pipx install --force uv
     essayer "theHarvester (uv, Python 3.14)" en_user uv tool install --force --python 3.14 \

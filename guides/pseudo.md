@@ -19,6 +19,10 @@
 6. Recherche du pseudo entre guillemets dans les moteurs, forums, dépôts de code (GitHub : commits avec e-mail).
 7. Wayback Machine sur les profils : anciennes bios, anciens liens.
 
+## Avant d'aller plus loin
+- `enquete croiser` : ce pseudo apparaît-il dans une autre enquête ?
+- Profil susceptible d'évoluer : `enquete surveiller ajouter S00X` (alerte si la bio, les liens ou les comptes changent)
+
 ## Pièges
 - Un pseudo courant (ex. « alex92 ») ne relie rien à lui seul
 - Les outils automatiques interrogent les sites depuis votre IP : faites-le via le VPN de l'enquête

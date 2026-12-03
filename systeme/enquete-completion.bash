@@ -4,7 +4,8 @@ _enquete() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
-        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes"
+        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes
+        croiser chercher horodater signature coter surveiller exporter cles traduire formation"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -14,6 +15,18 @@ _enquete() {
       mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
     persona|personas)
       mapfile -t COMPREPLY < <(compgen -W "liste ajouter voir modifier compte griller verifier init chiffrer deverrouiller verrouiller" -- "$cur"); return ;;
+    surveiller)
+      mapfile -t COMPREPLY < <(compgen -W "liste ajouter retirer lancer vu" -- "$cur"); return ;;
+    exporter)
+      mapfile -t COMPREPLY < <(compgen -W "graphml maltego misp" -- "$cur"); return ;;
+    cles)
+      mapfile -t COMPREPLY < <(compgen -W "liste init ajouter retirer deverrouiller verrouiller env" -- "$cur"); return ;;
+    signature)
+      mapfile -t COMPREPLY < <(compgen -W "voir init exporter" -- "$cur"); return ;;
+    formation)
+      mapfile -t COMPREPLY < <(compgen -W "liste commencer repondre indice corrige" -- "$cur"); return ;;
+    --de|--vers)
+      mapfile -t COMPREPLY < <(compgen -W "fr en de es it pt nl pl ru uk ar zh ja ko tr fa he" -- "$cur"); return ;;
     scan)
       mapfile -t COMPREPLY < <(compgen -W "pseudo email telephone domaine image organisation crypto eml media" -- "$cur"); return ;;
     --modele)
@@ -22,6 +35,8 @@ _enquete() {
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
     guide)
       mapfile -t COMPREPLY < <(compgen -W "$(find /opt/kitsune/guides -name '*.md' -printf '%f\n' 2>/dev/null | sed 's/\.md$//')" -- "$cur"); return ;;
+    --empreinte)
+      mapfile -t COMPREPLY < <(compgen -W "pays uniforme persona" -- "$cur"); return ;;
     -t|--type)
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine image organisation" -- "$cur"); return ;;
   esac

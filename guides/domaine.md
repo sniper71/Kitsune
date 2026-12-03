@@ -18,6 +18,12 @@
 ## Outil tout-en-un
 - `spiderfoot -l 127.0.0.1:5001` puis http://127.0.0.1:5001 dans le navigateur de l'enquête (choisir des modules passifs).
 
+## Dans la durée
+- `enquete surveiller ajouter S00X` sur le domaine : nouveaux sous-domaines et variantes enregistrées signalés automatiquement
+- `enquete surveiller ajouter S00Y` sur une URL : alerte si la page change (site d'hameçonnage qui évolue, mentions légales modifiées…)
+- Clés API (Shodan, SecurityTrails, VirusTotal…) : `enquete cles ajouter NOM`, subfinder les utilise alors automatiquement
+- Indicateurs à partager avec une équipe de sécurité : `enquete exporter misp --tlp amber`
+
 ## Pièges
 - Pas de scan de ports ni de force brute de répertoires : ce n'est plus de l'OSINT et cela peut être illégal
 - WHOIS souvent masqué (RGPD) : s'appuyer sur l'historique et les recoupements

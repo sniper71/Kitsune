@@ -23,11 +23,15 @@
    - Page web : extension SingleFile, puis `enquete preuve fichier.html --source URL`
    - Ou bien : `enquete capture URL --ecran`
    - Après un scan ou une capture : `enquete extraire` (ou « Pistes détectées » dans l'interface) propose les nouvelles pistes trouvées
-5. Une ligne de journal pour chaque étape significative : `enquete note "…"`
+   - Filet de sécurité : la **capture automatique** (badge REC) enregistre chaque page visitée ; Alt+Maj+K après un défilement
+   - Contenu en langue étrangère : `enquete traduire FICHIER` (local, à faire vérifier)
+5. Une ligne de journal pour chaque étape significative : `enquete note "…"` (ou Ctrl+Alt+N)
+6. `enquete croiser` : la cible apparaît-elle déjà dans une autre enquête ? `enquete chercher TEXTE --toutes` pour retrouver une mention.
+7. Une piste qui peut évoluer (profil, site, sous-domaines) : `enquete surveiller ajouter S00X` ; Kitsune signalera les changements.
 
 ## 4. Vérifier
 - Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »
-- Noter la fiabilité de la source ET de l'information (grille A-F / 1-6)
+- Noter la fiabilité de la source ET de l'information (grille A-F / 1-6) : `enquete coter S002 B2`, ou la colonne « Cotation » de l'interface ; elle figure dans le rapport
 - Chercher activement ce qui CONTREDIT votre hypothèse (biais de confirmation)
 - Attention aux homonymes : un même pseudo n'implique pas la même personne
 
@@ -36,6 +40,8 @@
 - Chaque fait du rapport renvoie à une preuve du registre (nom de fichier + SHA-256)
 - Les « Fiches cibles » du rapport regroupent tout ce qui se rattache à chaque point de départ : relisez-les, elles révèlent les rattachements fragiles
 - `enquete verifier` avant de livrer : le registre doit être intègre
+- `enquete rapport --pdf --signer --horodater` : rapport signé (clé publique jointe) et date certifiée par une autorité indépendante
+- Partage avec d'autres équipes ou outils : `enquete exporter graphml|maltego|misp`
 - `enquete archiver NOM --chiffrer` en fin d'enquête
 
 ## Pièges classiques

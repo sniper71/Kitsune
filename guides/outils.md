@@ -67,6 +67,15 @@
 - `enquete extraire` : repère e-mails, pseudos, téléphones, sous-domaines et URL dans le dernier scan, pour les ajouter aux pistes
 - GIMP, VLC : examen visuel des images et des vidéos
 
+## Fonctions intégrées à Kitsune
+- `enquete chercher TEXTE [--toutes]` : recherche plein texte dans les enquêtes (local)
+- `enquete croiser [--toutes]` : pistes communes entre enquêtes (local)
+- `enquete traduire FICHIER` : traduction hors ligne, Argos Translate (local ; modèle téléchargé au premier usage)
+- `enquete surveiller ajouter S001` : veille sur une piste (P)
+- `enquete exporter graphml|maltego|misp` : vers Gephi/yEd, Maltego, MISP (local)
+- `enquete horodater` : horodatage certifié RFC 3161 (seule l'empreinte part en ligne)
+- `enquete cles` : coffre des clés API (Shodan, Hunter, Censys, Numverify…), transmises automatiquement à subfinder, h8mail et aux outils lancés par Kitsune
+
 ## Données et recherche
 - `rg "motif" dossier/` : recherche ultra-rapide dans de gros volumes de texte
 - `fdfind nom` : trouver des fichiers
@@ -81,5 +90,6 @@
 - `proxychains4 commande` : faire passer un outil par une chaîne de proxys (/etc/proxychains4.conf)
 
 ## Non inclus, à installer vous-même si besoin
-- Maltego CE (graphes de liens) : gratuit, mais avec un compte, et sa licence interdit de le redistribuer dans l'image
+- Maltego CE (graphes de liens) : gratuit, mais avec un compte, et sa licence interdit de le redistribuer dans l'image. `enquete exporter maltego` prépare une table à importer (Import → Import a 3rd Party Table)
+- Gephi ou yEd (visualisation de graphes) : ouvrent le fichier de `enquete exporter graphml`
 - Obsidian : propriétaire. CherryTree est fourni pour les notes

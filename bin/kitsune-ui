@@ -135,6 +135,11 @@ def detail_enquete(slug):
                                               "couleur_hex": E.COULEURS.get(c.get("couleur") or "", "#666")}}
     d = E.racine() / slug
     meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
+    if (E.active() or {}).get("slug") == slug:
+        try:
+            E.verser_captures_auto(d)   # pages capturées automatiquement pendant la session en cours
+        except Exception:  # noqa: BLE001
+            pass
     scans = []
     sd = d / "exports" / "scans"
     if sd.is_dir():
@@ -165,8 +170,41 @@ def detail_enquete(slug):
         "types_scan": list(E.SCANS), "types_selecteur": E.SEL_TYPES, "statuts": E.STATUTS,
         "verrouillee": False, "chiffree": E.est_chiffree(slug),
         "fiches": E.fiches_cibles(d), "points": E.points_carte(d),
+        "croises": E.croisements(d),
+        "cotations_preuves": {k: v["cotation"] for k, v in E.cotations_preuves(d).items()},
+        "surveillance": surveillance_ui(d),
+        "types_surveillables": list(E.TYPES_SURVEILLABLES),
+        "echanges": list(reversed(fichiers(d / "exports" / "echanges", d))),
+        "traductions": list(reversed(fichiers(d / "exports" / "traductions", d))),
+        "traduction_disponible": shutil.which("argos-translate") is not None,
+        "horodatages": E.liste_horodatages(d),
+        "fiabilite": E.FIABILITE, "credibilite": E.CREDIBILITE,
         "dossier": str(d),
+        "formation": E.exercice_public(E.exercices()[meta["formation"]]) if meta.get("formation") in E.exercices() else None,
     }
+
+
+def surveillance_ui(d):
+    res = {}
+    for sid, s_ in E.charger_surveillance(d).items():
+        dossier = d / "exports" / "surveillance" / sid
+        changements = sorted(list(dossier.glob("*.diff")) + list(dossier.glob("*_changements.txt"))) if dossier.is_dir() else []
+        res[sid] = {k: s_.get(k) for k in ("frequence_h", "dernier", "dernier_changement", "changements", "a_lire", "erreur")}
+        res[sid]["fichier"] = changements[-1].relative_to(d).as_posix() if changements else None
+        for k in ("dernier", "dernier_changement"):
+            if res[sid].get(k):
+                res[sid][k] = res[sid][k][:19].replace("T", " ") + " UTC"
+    return res
+
+
+def etat_cles():
+    existe = (E.racine() / E.CLES).exists() or E.est_chiffree(E.CLES)
+    verrouille = E.cles_verrouille() if existe else False
+    data = (E.lire_cles() or {}) if existe and not verrouille else {}
+    return {"existe": existe, "chiffre": E.est_chiffree(E.CLES), "verrouille": verrouille,
+            "cles": [{"nom": k, "libelle": E.CLES_CONNUES.get(k, ("", "clé personnalisée"))[1],
+                      "apercu": v[:4] + "…" + (v[-3:] if len(v) > 8 else "")} for k, v in sorted(data.items())],
+            "connues": {k: v[1] for k, v in E.CLES_CONNUES.items()}}
 
 
 def etat_general():
@@ -183,6 +221,7 @@ def etat_general():
         "version": E.VERSION,
         "personas": noms_personas(),
         "modeles": {k: v[1] for k, v in E.MODELES.items()},
+        "cles": etat_cles(),
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
 
@@ -321,6 +360,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json(etat_general())
             if chemin == "/api/personas":
                 return self._json(etat_personas())
+            if chemin == "/api/formation":
+                return self._json({"exercices": [E.exercice_public(e) for e in E.exercices().values()]})
             m = re.match(r"^/api/enquete/([^/]+)$", chemin)
             if m:
                 return self._json(detail_enquete(self._slug(m.group(1))))
@@ -330,6 +371,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 d = E.racine() / s
                 svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
                 return self._json({"svg": svg})
+            m = re.match(r"^/api/enquete/([^/]+)/chercher$", chemin)
+            if m:
+                s_ = self._slug(m.group(1))
+                motif = (q.get("q") or [""])[0].strip()
+                if len(motif) < 2:
+                    return self._erreur("au moins 2 caractères")
+                toutes = (q.get("toutes") or [""])[0] == "1"
+                dossiers = sorted(f.parent for f in E.racine().glob("*/enquete.json")) if toutes else [E.racine() / s_]
+                try:
+                    res = E.rechercher(dossiers, motif, (q.get("regex") or [""])[0] == "1")
+                except re.error as e:
+                    return self._erreur(f"expression invalide : {e}")
+                return self._json({"resultats": res, "verrouillees": E.coffres_verrouilles() if toutes else []})
             m = re.match(r"^/api/enquete/([^/]+)/entites$", chemin)
             if m:
                 s_ = self._slug(m.group(1))
@@ -393,7 +447,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 args = ["nouvelle", nom, "-t", b.get("type") or "personne",
                         "-p", b.get("persona") or "", "--pays", b.get("pays") or "",
                         "--vpn", b.get("vpn") or "", "-d", b.get("description") or "",
-                        "-s", b.get("selecteur") or "", "--empreinte", b.get("empreinte") or "uniforme"]
+                        "-s", b.get("selecteur") or "", "--empreinte", b.get("empreinte") or "pays"]
                 if b.get("modele") in E.MODELES:
                     args += ["--modele", b["modele"]]
                     if not b.get("type_choisi"):
@@ -435,6 +489,46 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
             if chemin.startswith("/api/personas/"):
                 return self._personas(chemin[len("/api/personas/"):], self._corps_json())
+            if chemin.startswith("/api/formation/"):
+                b = self._corps_json()
+                action = chemin[len("/api/formation/"):]
+                ex = E.exercices().get(str(b.get("id") or ""))
+                if not ex:
+                    return self._erreur("exercice inconnu", 404)
+                if action == "commencer":
+                    code, sortie = executer(["formation", "commencer", str(ex["numero"])])
+                    return self._json({"code": code, "sortie": sortie, "slug": E.slug_formation(ex)}, 200 if code == 0 else 400)
+                q = next((x for x in ex["questions"] if x["id"] == b.get("q")), None)
+                if action == "repondre" and q:
+                    bon, _q = E.repondre_exercice(ex, q["id"], str(b.get("reponse") or "")[:300])
+                    return self._json({"bon": bon, "exercice": E.exercice_public(ex)})
+                if action == "indice" and q:
+                    return self._json({"indice": q["indice"]})
+                if action == "corrige":
+                    p = E.progression()
+                    p.setdefault(ex["id"], {})["_corrige"] = True
+                    E.sauver_progression(p)
+                    return self._json({"exercice": E.exercice_public(ex)})
+                return self._erreur("requête invalide")
+            if chemin.startswith("/api/cles/"):
+                b = self._corps_json()
+                action = chemin[len("/api/cles/"):]
+                if action in ("init", "deverrouiller"):
+                    if action == "init" and len(b.get("mdp") or "") < 10:
+                        return self._erreur("mot de passe trop court (10 caractères minimum)")
+                    code, sortie = executer(["cles", action, "--mdp-stdin"], entree=(b.get("mdp") or "") + "\n")
+                elif action == "verrouiller":
+                    code, sortie = executer(["cles", "verrouiller"])
+                elif action == "ajouter":
+                    nom = (b.get("nom") or "").strip().lower()
+                    if not re.fullmatch(r"[a-z0-9_.-]{2,40}", nom) or not (b.get("valeur") or "").strip():
+                        return self._erreur("nom ou valeur invalide")
+                    code, sortie = executer(["cles", "ajouter", nom], entree=b["valeur"].strip() + "\n")
+                elif action == "retirer":
+                    code, sortie = executer(["cles", "retirer", str(b.get("nom") or "")])
+                else:
+                    return self._erreur("introuvable", 404)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             m = re.match(r"^/api/enquete/([^/]+)/([a-z-]+)$", chemin)
             if not m:
                 return self._erreur("introuvable", 404)
@@ -477,8 +571,39 @@ class Gestionnaire(BaseHTTPRequestHandler):
                        + (["--archiver"] if b.get("archiver") else [])
                 return self._json({"tache": lancer_tache(args, f"Capture : {url}")})
             if action == "rapport":
-                args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else []) + (["--pdf"] if b.get("pdf") else [])
+                args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else []) + (["--pdf"] if b.get("pdf") else []) \
+                    + (["--signer"] if b.get("signer") else []) + (["--horodater"] if b.get("horodater") else [])
                 return self._json({"tache": lancer_tache(args, "Génération du rapport")})
+            if action == "surveiller":
+                sous = b.get("action") or ""
+                if sous == "lancer":
+                    return self._json({"tache": lancer_tache(["surveiller", "lancer"] + e, "Veille : contrôle des pistes surveillées")})
+                if sous not in ("ajouter", "retirer", "vu"):
+                    return self._erreur("action inconnue")
+                args = ["surveiller", sous, str(b.get("piste") or "")] + e
+                if sous == "ajouter":
+                    args += ["--frequence", str(float(b.get("frequence") or 24))]
+                code, sortie = executer(args)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "exporter":
+                if b.get("format") not in ("graphml", "maltego", "misp"):
+                    return self._erreur("format inconnu")
+                code, sortie = executer(["exporter", b["format"]] + e + (["--tlp", b["tlp"]] if b.get("tlp") in ("clear", "green", "amber", "red") else []))
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "traduire":
+                f = (b.get("fichier") or "").strip()
+                if not f or ".." in Path(f).parts:
+                    return self._erreur("fichier invalide")
+                return self._json({"tache": lancer_tache(["traduire", f] + e + (["--de", b["de"]] if re.fullmatch(r"[a-z]{2}", b.get("de") or "") else []),
+                                                         "Traduction locale")})
+            if action == "horodater":
+                return self._json({"tache": lancer_tache(["horodater"] + e, "Horodatage certifié du registre")})
+            if action == "coter":
+                code = (b.get("code") or "").strip().upper()
+                if code and not re.fullmatch(r"[A-F][1-6]", code):
+                    return self._erreur("cotation invalide")
+                c, sortie = executer(["coter", str(b.get("cible") or ""), code] + e)
+                return self._json({"code": c, "sortie": sortie}, 200 if c == 0 else 400)
             if action == "securiser":
                 f = (b.get("fichier") or "").strip()
                 if not f or ".." in Path(f).parts:

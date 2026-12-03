@@ -1,0 +1,68 @@
+{
+ "titre": "L'e-mail de la fausse banque",
+ "niveau": "débutant",
+ "duree": "15 min",
+ "type": "domaine",
+ "contexte": "Claire a reçu cet e-mail ce matin. Elle n'a pas cliqué et vous l'a transmis au format .eml. Votre mission : établir que c'est un hameçonnage et relever les éléments à signaler (domaines, IP, adresse de paiement).",
+ "methode": [
+  "enquete scan eml materiel/message.eml   (ou onglet Scans → « E-mail reçu (fichier .eml) »)",
+  "Lisez la section « Parcours » de bas en haut : le premier serveur est celui de l'expéditeur réel.",
+  "Comparez l'expéditeur affiché (From), l'adresse de retour (Return-Path) et l'adresse de réponse (Reply-To)."
+ ],
+ "fichiers": [
+  "message.eml"
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "Quel domaine a réellement servi à l'envoi (adresse de retour, « Return-Path ») ?",
+   "accepte": [
+    "envoi-rapide.example"
+   ],
+   "indice": "Cherchez l'en-tête Return-Path tout en haut de l'analyse.",
+   "explication": "Le Return-Path (rebond-7731@envoi-rapide.example) n'a rien à voir avec la banque affichée dans le « From » : l'expéditeur affiché est usurpé."
+  },
+  {
+   "id": "q2",
+   "question": "Quelle est l'adresse IP du serveur qui a émis le message (le premier « Received ») ?",
+   "accepte": [
+    "203.0.113.45"
+   ],
+   "indice": "Dans « Parcours », le n° 1 est le serveur le plus proche de l'expéditeur.",
+   "explication": "Le premier saut vient de relais.envoi-rapide.example [203.0.113.45]. Les en-têtes Received ajoutés par VOTRE messagerie sont fiables ; ceux qui précèdent peuvent être falsifiés. (Les adresses 203.0.113.x sont réservées aux exemples.)"
+  },
+  {
+   "id": "q3",
+   "question": "Le contrôle SPF a-t-il réussi ou échoué ?",
+   "accepte": [
+    "échoué",
+    "echoue",
+    "fail",
+    "échec",
+    "echec",
+    "failed"
+   ],
+   "indice": "Section « Authentification (SPF / DKIM / DMARC) ».",
+   "explication": "spf=fail : le domaine de la banque n'autorise pas ce serveur à envoyer en son nom. DKIM absent et DMARC en échec confirment l'usurpation."
+  },
+  {
+   "id": "q4",
+   "question": "Quel domaine héberge la fausse page de connexion ?",
+   "accepte": [
+    "banque-exemple-securite.example"
+   ],
+   "indice": "Section « Liens du message », ou les pistes détectées.",
+   "explication": "banque-exemple-securite.example imite le nom de la banque (typosquatting par ajout d'un mot). dnstwist repère ce genre de variantes."
+  },
+  {
+   "id": "q5",
+   "question": "Quelle adresse Bitcoin est demandée pour les « frais de déblocage » ?",
+   "accepte": [
+    "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"
+   ],
+   "indice": "Kitsune la repère automatiquement : regardez les pistes détectées (type crypto).",
+   "explication": "Kitsune valide la somme de contrôle de l'adresse avant de la proposer. Dans une vraie enquête : enquete scan crypto ADRESSE pour voir son solde et ses transactions."
+  }
+ ],
+ "bilan": "Vous savez maintenant démonter un hameçonnage : expéditeur usurpé, serveur d'origine, authentification en échec, domaine piège, adresse de paiement. Ce sont exactement les éléments à transmettre (signal-spam, PHAROS, la banque réelle)."
+}

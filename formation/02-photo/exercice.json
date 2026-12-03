@@ -1,0 +1,59 @@
+{
+ "titre": "La photo de vacances",
+ "niveau": "débutant",
+ "duree": "10 min",
+ "type": "image",
+ "contexte": "Une photo a été publiée sur un forum, sans légende. Le fichier original a été récupéré : à vous de dire avec quel appareil, quand et où elle a été prise.",
+ "methode": [
+  "enquete scan image materiel/photo-vacances.jpg   (ou onglet Scans → « Image »)",
+  "Les coordonnées GPS sont ajoutées aux pistes : ouvrez l'onglet Carte.",
+  "Vérifiez toujours un lieu par une seconde source (vue satellite, Street View)."
+ ],
+ "fichiers": [
+  "photo-vacances.jpg"
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "Quel modèle d'appareil a pris la photo ?",
+   "accepte": [
+    "Canon EOS 2000D",
+    "EOS 2000D",
+    "2000D"
+   ],
+   "indice": "Résultat d'exiftool, champ « Model ».",
+   "explication": "Le champ Model des métadonnées EXIF : Canon EOS 2000D."
+  },
+  {
+   "id": "q2",
+   "question": "À quelle date la photo a-t-elle été prise ? (AAAA-MM-JJ)",
+   "accepte": [
+    "2024-07-14",
+    "14/07/2024",
+    "14 juillet 2024"
+   ],
+   "indice": "Champ « DateTimeOriginal ».",
+   "explication": "14 juillet 2024 à 21 h 47 : soir de fête nationale, ce qui est cohérent avec une foule sur une place."
+  },
+  {
+   "id": "q3",
+   "question": "Dans quelle ville ?",
+   "accepte": [
+    "Nancy"
+   ],
+   "indice": "Ouvrez l'onglet Carte, ou le lien OpenStreetMap du résultat « gps ».",
+   "explication": "48,6936 N, 6,1833 E : centre de Nancy."
+  },
+  {
+   "id": "q4",
+   "question": "Sur quelle place précisément ?",
+   "accepte": [
+    "Place Stanislas",
+    "Stanislas"
+   ],
+   "indice": "Zoomez sur le point de la carte.",
+   "explication": "La place Stanislas. Les réseaux sociaux suppriment souvent ces métadonnées : un fichier original (reçu par e-mail, sur un forum, dans un cloud) est une mine."
+  }
+ ],
+ "bilan": "Les métadonnées EXIF donnent appareil, date et position en quelques secondes. Pensez aussi à l'inverse : nettoyez les vôtres (mat2) avant de partager un fichier."
+}

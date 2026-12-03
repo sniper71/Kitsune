@@ -1,0 +1,67 @@
+{
+ "titre": "Le pseudo du forum",
+ "niveau": "intermédiaire",
+ "duree": "20 min",
+ "type": "pseudo",
+ "contexte": "Un pseudo, « lune_rousse42 », apparaît dans une affaire de vente de vélos volés. Trois pages publiques ont été enregistrées. Votre mission : relier ce pseudo à d'autres identifiants, sans jamais contacter la personne.",
+ "methode": [
+  "Ouvrez les pages dans l'onglet Preuves, puis « Pistes détectées » sur le dossier du matériel : e-mails, liens, pseudos.",
+  "enquete chercher lune --toutes   (ou onglet Recherche) pour retrouver toutes les mentions.",
+  "Suivez les liens d'une page à l'autre : forum → blog → site de traces sportives."
+ ],
+ "fichiers": [
+  "forum-profil.html",
+  "blog-a-propos.html",
+  "traces-sport.html"
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "Quelle adresse e-mail la personne donne-t-elle sur le forum ?",
+   "accepte": [
+    "lune.rousse42@courriel.example"
+   ],
+   "indice": "Lisez ses derniers messages.",
+   "explication": "Elle donne son adresse dans un message public : les pistes détectées la repèrent."
+  },
+  {
+   "id": "q2",
+   "question": "Depuis quand est-elle inscrite sur le forum ? (AAAA-MM-JJ)",
+   "accepte": [
+    "2019-03-02",
+    "02/03/2019",
+    "2 mars 2019"
+   ],
+   "indice": "Le haut de la page de profil.",
+   "explication": "Inscrite le 2 mars 2019 : utile pour la chronologie (enquete chrono)."
+  },
+  {
+   "id": "q3",
+   "question": "Quel est son prénom ?",
+   "accepte": [
+    "Camille"
+   ],
+   "indice": "La page « À propos » du blog lié dans sa signature.",
+   "explication": "Le blog est lié depuis la signature du forum : le lien entre les deux identités est fait par la personne elle-même (piste solide, cotation possible B2)."
+  },
+  {
+   "id": "q4",
+   "question": "Quel pseudo utilise-t-elle sur le site de traces sportives ?",
+   "accepte": [
+    "camille_l_velo"
+   ],
+   "indice": "Le blog donne un lien vers ses traces GPS.",
+   "explication": "Un pseudo différent (camille_l_velo) : sans le blog, Sherlock ou Maigret ne l'auraient pas relié à lune_rousse42."
+  },
+  {
+   "id": "q5",
+   "question": "Vers quelle ville part son prochain voyage ?",
+   "accepte": [
+    "Annecy"
+   ],
+   "indice": "Le forum et le blog en parlent tous les deux.",
+   "explication": "Annecy (Lyon → Annecy en juin) : deux sources concordantes. Retenez la leçon côté OPSEC : chaque page seule semble anodine, leur agrégation l'est beaucoup moins."
+  }
+ ],
+ "bilan": "Méthode du pivot : chaque identifiant trouvé (e-mail, blog, autre pseudo) devient une nouvelle piste liée à la précédente. Le graphe de l'enquête montre maintenant toute la chaîne."
+}

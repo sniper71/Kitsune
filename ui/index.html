@@ -117,6 +117,11 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 .repere{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--rouge);border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,.6)}
 .repere span{position:absolute;left:14px;top:-4px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:0 5px;border-radius:4px;white-space:nowrap}
 .attrib{position:absolute;right:4px;bottom:2px;font-size:10.5px;background:rgba(255,255,255,.8);color:#333;padding:0 4px;border-radius:3px}
+.alerte-veille{background:#3d2a00;border:1px solid #8a6100;border-radius:10px;padding:12px 16px;margin-bottom:16px}
+.alerte-veille div{margin-top:6px} .veille-on{border-color:#8a6100!important;color:#ffc66d!important}
+select.cot{width:auto;min-width:62px;padding:3px 6px;font-family:ui-monospace,monospace}
+.croise{font-size:11.5px;background:#4a2a00;color:#ffc66d;border-radius:8px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.croise a{color:#ffd690} mark{background:#6b4b00;color:#fff;border-radius:3px;padding:0 2px}
 .sante td{padding:4px 8px} .et-ok{color:var(--vert)} .et-erreur{color:var(--rouge2)} .et-absent{color:var(--jaune)}
 </style>
 </head>
@@ -133,7 +138,8 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 <div class="corps">
   <aside>
     <button class="btn p" style="width:100%;margin-bottom:8px" onclick="fenetreNouvelle()">+ Nouvelle enquête</button>
-    <button class="btn" id="btn-personas" style="width:100%;margin-bottom:14px" onclick="voirPersonas()">Personas</button>
+    <button class="btn" id="btn-personas" style="width:100%;margin-bottom:8px" onclick="voirPersonas()">Personas</button>
+    <button class="btn" id="btn-formation" style="width:100%;margin-bottom:14px" onclick="voirFormation()">Formation</button>
     <h4>Enquêtes</h4>
     <div id="liste"></div>
   </aside>
@@ -212,9 +218,11 @@ async function rafraichir() {
   if (S.slug && !S.etat.enquetes.some(x => x.slug === S.slug)) S.slug = null;
   if (S.slug) { try { S.d = await api("/api/enquete/" + encodeURIComponent(S.slug)); } catch (e) { toast(e.message, true); } }
   if (S.vue === "personas") { try { S.P = await api("/api/personas"); } catch (e) { toast(e.message, true); } }
+  if (S.vue === "formation") { try { S.F = await api("/api/formation"); } catch (e) { toast(e.message, true); } }
   rendreBarre(); rendreListe(); rendreContenu();
 }
 function voirPersonas(id) { S.vue = "personas"; S.persona = id || null; S.slug = null; history.replaceState(null, "", "#/personas" + (id ? "/" + id : "")); rafraichir(); }
+function voirFormation() { S.vue = "formation"; S.slug = null; history.replaceState(null, "", "#/formation"); rafraichir(); }
 function choisir(slug) { S.vue = null; S.slug = slug; S.onglet = "pistes"; S.d = null; history.replaceState(null, "", slug ? "#/" + slug : "#"); rafraichir(); }
 
 /* ------------------------------------------------------------------ rendu : cadre */
@@ -229,6 +237,7 @@ function rendreListe() {
   const L = S.etat.enquetes;
   $("btn-personas").innerHTML = "Personas" + (S.etat.alertes_personas ? `<span class="pastille-al">${S.etat.alertes_personas}</span>` : "");
   $("btn-personas").style.borderColor = S.vue === "personas" ? "var(--rouge)" : "";
+  $("btn-formation").style.borderColor = S.vue === "formation" ? "var(--rouge)" : "";
   $("liste").innerHTML = L.length ? L.map(e => `
     <div class="lien-enq ${e.slug === S.slug ? "sel" : ""}" onclick="choisir('${h(e.slug)}')">
       <span class="pt" style="background:${h(e.couleur)}"></span>
@@ -238,6 +247,7 @@ function rendreListe() {
 }
 function rendreContenu() {
   if (S.vue === "personas") return rendrePersonas();
+  if (S.vue === "formation") return rendreFormation();
   if (!S.slug || !S.d) return rendreAccueil();
   if (S.d.verrouillee) return rendreVerrouillee();
   rendreEnquete();
@@ -251,7 +261,7 @@ function rendreAccueil() {
       <p>Chaque enquête a son propre navigateur, sa persona, sa sortie VPN, son journal et ses preuves. Rien ne fuit de l'une à l'autre.</p>
       <button class="btn p" onclick="fenetreNouvelle()">Créer ma première enquête</button>
       <button class="btn" onclick="tache(poste('/api/demo'))">Essayer l'enquête de démonstration</button></div>
-      <div style="max-width:820px;margin:auto">${blocSante()}</div>`;
+      <div style="max-width:820px;margin:auto">${blocSante()}${blocCles()}</div>`;
     return;
   }
   $("contenu").innerHTML = `<h2 style="margin-top:0">Mes enquêtes</h2>
@@ -261,7 +271,7 @@ function rendreAccueil() {
         <div class="meta">${h(S.etat.types[e.type] || e.type || "")}</div>
         <div class="meta">Persona : ${h(e.persona || "aucune")} · sortie : ${h(e.pays || "libre")}${e.statut === "archivee" ? " · <b>archivée</b>" : ""}</div>
         <div class="chiffres">${e.verrouillee ? `<span>${CADENAS} chiffrée, verrouillée</span>` : `<span><b>${e.pistes}</b> pistes ouvertes</span><span><b>${e.preuves}</b> preuves</span>${e.chiffree ? `<span>${CADENAS} chiffrée</span>` : ""}`}</div>
-      </div>`).join("")}</div>${blocSante()}`;
+      </div>`).join("")}</div>${blocSante()}${blocCles()}`;
 }
 
 /* ------------------------------------------------------------------ enquête verrouillée */
@@ -401,6 +411,36 @@ function fenetreChiffrerPersonas() {
     v.remove(); tache(posteP("chiffrer", { mdp: a })); };
 }
 
+/* ------------------------------------------------------------------ coffre des clés API */
+const posteC = (c, corps) => poste("/api/cles/" + c, corps);
+async function actC(c, corps) {
+  try { const r = await posteC(c, corps); toast(nettoyer(r.sortie || "Fait.")); S.etat = await api("/api/etat"); rendreContenu(); }
+  catch (e) { toast(e.message, true); }
+}
+function blocCles() {
+  const c = S.etat.cles || {};
+  const tete = `<div class="carte" style="margin-top:22px" id="carte-cles"><h3>${CADENAS} Clés API
+    <span style="margin-left:auto;font-size:12.5px;font-weight:400;color:var(--gris)">${c.existe ? (c.chiffre ? (c.verrouille ? "coffre chiffré, verrouillé" : "coffre chiffré, ouvert") : "non chiffré") : ""}</span></h3>
+    <p class="meta">Shodan, Hunter, Censys, Numverify… Les clés restent dans un coffre chiffré et ne sont transmises qu'aux outils lancés par Kitsune (jamais écrites dans les preuves).</p>`;
+  if (!c.existe) return tete + `<form class="form" id="f-cles-init"><div class="champ"><label>Mot de passe du coffre (10 caractères minimum)</label>
+      <input type="password" name="mdp" minlength="10" required></div><button class="btn p">Créer le coffre</button></form></div>`;
+  if (c.verrouille) return tete + `<form class="form" id="f-cles-dev"><div class="champ"><label>Mot de passe du coffre</label>
+      <input type="password" name="mdp" required></div><button class="btn p">Déverrouiller</button></form></div>`;
+  return tete + `${c.cles.length ? `<table class="sante">${c.cles.map(k => `<tr><td><b>${h(k.nom)}</b></td><td>${h(k.libelle)}</td>
+      <td class="mono">${h(k.apercu)}</td><td><button class="btn s" onclick="if(confirm('Retirer la clé ${h(k.nom)} ?'))actC('retirer',{nom:'${h(k.nom)}'})">Retirer</button></td></tr>`).join("")}</table>` : `<p class="meta">Aucune clé enregistrée.</p>`}
+    <form class="form" id="f-cles-aj" style="margin-top:10px"><div class="champ"><label>Service</label><input type="text" name="nom" list="dl-cles" placeholder="shodan" required>
+      <datalist id="dl-cles">${Object.entries(c.connues || {}).map(([k, l]) => `<option value="${h(k)}">${h(l)}</option>`).join("")}</datalist></div>
+      <div class="champ" style="flex:2"><label>Clé</label><input type="password" name="valeur" required autocomplete="off"></div>
+      <button class="btn p">Enregistrer</button>${c.chiffre ? `<button type="button" class="btn" onclick="actC('verrouiller')">Verrouiller</button>` : ""}</form></div>`;
+}
+document.addEventListener("submit", e => {
+  const id = e.target.id;
+  if (!["f-cles-init", "f-cles-dev", "f-cles-aj"].includes(id)) return;
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  actC({ "f-cles-init": "init", "f-cles-dev": "deverrouiller", "f-cles-aj": "ajouter" }[id], f);
+});
+
 /* ------------------------------------------------------------------ santé des outils */
 function blocSante() {
   const sa = S.etat.sante;
@@ -425,7 +465,7 @@ function blocSante() {
 }
 
 /* ------------------------------------------------------------------ enquête */
-const ONGLETS = [["pistes", "Pistes"], ["fiches", "Fiches cibles"], ["scans", "Scans"], ["preuves", "Preuves"], ["chrono", "Chronologie"],
+const ONGLETS = [["pistes", "Pistes"], ["recherche", "Recherche"], ["fiches", "Fiches cibles"], ["scans", "Scans"], ["preuves", "Preuves"], ["chrono", "Chronologie"],
                  ["graphe", "Graphe"], ["carte", "Carte"], ["notes", "Notes"], ["rapports", "Rapports"], ["journal", "Journal"]];
 function rendreEnquete() {
   const d = S.d, m = d.meta, archivee = m.statut === "archivee";
@@ -448,9 +488,10 @@ function rendreEnquete() {
           : (S.etat.chiffrement_disponible && !d.active ? `<button class="btn" onclick="fenetreChiffrer()">Chiffrer</button>` : "")}
         <button class="btn d" onclick="archiver()">Archiver</button></div></div>
     ${d.telechargements.length ? `<div class="alerte">${d.telechargements.length} fichier(s) téléchargé(s) dans le navigateur de l'enquête ne sont pas encore dans les preuves. <a href="#" onclick="S.onglet='preuves';rendreContenu();return false">Les verser</a></div>` : ""}
-    <div class="onglets">${ONGLETS.map(([k, l]) => `<div class="onglet ${S.onglet === k ? "sel" : ""}" onclick="S.onglet='${k}';history.replaceState(null,'','#/'+S.slug+'/${k}');rendreContenu()">${l}${cpt[k] ? `<span class="cpt">${cpt[k]}</span>` : ""}</div>`).join("")}</div>
+    <div class="onglets">${(d.formation ? [["exercice", "Exercice"], ...ONGLETS] : ONGLETS).map(([k, l]) => `<div class="onglet ${S.onglet === k ? "sel" : ""}" onclick="S.onglet='${k}';history.replaceState(null,'','#/'+S.slug+'/${k}');rendreContenu()">${l}${cpt[k] ? `<span class="cpt">${cpt[k]}</span>` : ""}</div>`).join("")}</div>
     <div id="onglet"></div>`;
-  ({ pistes: oPistes, fiches: oFiches, carte: oCarte, scans: oScans, preuves: oPreuves, chrono: oChrono, graphe: oGraphe, notes: oNotes, rapports: oRapports, journal: oJournal })[S.onglet]();
+  if (S.onglet === "exercice" && !d.formation) S.onglet = "pistes";
+  ({ exercice: oExercice, pistes: oPistes, recherche: oRecherche, fiches: oFiches, carte: oCarte, scans: oScans, preuves: oPreuves, chrono: oChrono, graphe: oGraphe, notes: oNotes, rapports: oRapports, journal: oJournal })[S.onglet]();
 }
 const urlE = a => `/api/enquete/${encodeURIComponent(S.slug)}/${a}`;
 async function act(a, corps, msg) {
@@ -458,25 +499,122 @@ async function act(a, corps, msg) {
   catch (e) { toast(e.message, true); return false; }
 }
 
+/* ------------------------------------------------------------------ formation */
+function rendreFormation() {
+  const L = (S.F || {}).exercices || [];
+  $("contenu").innerHTML = `<h2 style="margin-top:0">Formation</h2>
+    <p class="meta" style="max-width:760px">Des exercices guidés sur des cibles <b>entièrement fictives</b>, hors ligne (aucune connexion, aucun VPN requis).
+    Chaque exercice crée une enquête d'entraînement avec son matériel ; vous répondez aux questions avec les outils de Kitsune, et la correction explique la méthode.</p>
+    <div class="grille">${L.map(e => `<div class="carte" style="border-top:3px solid ${e.reussies === e.questions.length ? "var(--vert)" : "var(--rouge)"}">
+      <h3>${e.numero}. ${h(e.titre)}</h3><div class="meta">${h(e.niveau || "")} · ${h(e.duree || "")} · ${e.reussies}/${e.questions.length} réponse(s) trouvée(s)</div>
+      <p style="font-size:13.5px">${h(e.contexte)}</p>
+      <button class="btn p" onclick="commencerExo('${h(e.id)}')">${e.enquete ? "Continuer" : "Commencer"}</button></div>`).join("")}</div>`;
+}
+async function commencerExo(id) {
+  try { const r = await poste("/api/formation/commencer", { id }); choisir(r.slug); S.onglet = "exercice"; history.replaceState(null, "", "#/" + r.slug + "/exercice"); }
+  catch (e) { toast(e.message, true); }
+}
+function oExercice() {
+  const x = S.d.formation;
+  $("onglet").innerHTML = `<div class="carte"><h3>${h(x.titre)} <span class="meta" style="margin-left:10px">${h(x.niveau || "")} · ${h(x.duree || "")}</span></h3>
+      <p>${h(x.contexte)}</p><b>Méthode suggérée</b><ul>${x.methode.map(m => `<li>${h(m)}</li>`).join("")}</ul>
+      <p class="meta">Le matériel est dans l'onglet Preuves (dossier <code>materiel/</code>). Données entièrement fictives.</p></div>
+    ${x.questions.map(q => `<div class="carte" style="margin-top:12px;border-left:3px solid ${q.reussi ? "var(--vert)" : "var(--gris)"}">
+      <b>${h(q.id)}</b> — ${h(q.question)} ${q.reussi ? '<span class="ok">✓ trouvé</span>' : ""}
+      ${q.reponse !== undefined ? `<p><span class="${q.reussi ? "ok" : "meta"}">Réponse : <b>${h(q.reponse)}</b></span><br>${h(q.explication)}</p>`
+        : `<form class="form" onsubmit="event.preventDefault();repondreExo('${h(q.id)}',this.r.value)" style="margin-top:8px">
+            <div class="champ" style="flex:3"><input type="text" name="r" placeholder="Votre réponse" autocomplete="off"></div>
+            <button class="btn p">Vérifier</button><button type="button" class="btn" onclick="indiceExo('${h(q.id)}')">Indice</button></form>
+          ${q.essais ? `<p class="meta">${q.essais} essai(s)</p>` : ""}`}</div>`).join("")}
+    ${x.bilan ? `<div class="carte" style="margin-top:14px;border-color:var(--vert)"><b>${x.reussies === x.questions.length ? "Exercice réussi !" : "Corrigé"}</b><p>${h(x.bilan)}</p></div>`
+      : `<p style="margin-top:14px"><button class="btn" onclick="if(confirm('Afficher toutes les réponses ?'))corrigeExo()">Voir le corrigé</button></p>`}`;
+}
+async function repondreExo(q, reponse) {
+  if (!reponse.trim()) return;
+  try { const r = await poste("/api/formation/repondre", { id: S.d.formation.id, q, reponse });
+    toast(r.bon ? "Bonne réponse !" : "Ce n'est pas ça. Essayez l'indice.", !r.bon); S.d.formation = r.exercice; oExercice(); }
+  catch (e) { toast(e.message, true); }
+}
+async function indiceExo(q) { try { const r = await poste("/api/formation/indice", { id: S.d.formation.id, q }); toast("Indice : " + r.indice); } catch (e) { toast(e.message, true); } }
+async function corrigeExo() { try { const r = await poste("/api/formation/corrige", { id: S.d.formation.id }); S.d.formation = r.exercice; oExercice(); } catch (e) { toast(e.message, true); } }
+
+/* ---- Cotation des sources (A–F : fiabilité de la source, 1–6 : crédibilité de l'information) */
+function selCotation(cible, val) {
+  const d = S.d, opts = [`<option value="">—</option>`];
+  for (const f of Object.keys(d.fiabilite)) for (const c of Object.keys(d.credibilite))
+    opts.push(`<option value="${f}${c}" ${val === f + c ? "selected" : ""} title="${h(d.fiabilite[f] + " ; " + d.credibilite[c])}">${f}${c}</option>`);
+  return `<select class="cot" title="${val ? h(d.fiabilite[val[0]] + " ; " + d.credibilite[val[1]]) : "Coter la source (A–F) et l'information (1–6)"}"
+    onchange="act('coter',{cible:'${h(cible)}',code:this.value})">${opts.join("")}</select>`;
+}
+
 /* ---- Pistes */
 function oPistes() {
   const d = S.d, opts = d.types_selecteur.map(t => `<option>${t}</option>`).join("");
   const ids = d.selecteurs.map(s => `<option value="${h(s.id)}">${h(s.id)} · ${h(s.valeur)}</option>`).join("");
+  const sv = d.surveillance || {}, nouveaux = Object.entries(sv).filter(([, x]) => x.a_lire);
   $("onglet").innerHTML = `
+    ${nouveaux.length ? `<div class="alerte-veille"><b>Veille : changements détectés</b>${nouveaux.map(([sid, x]) => {
+      const s = d.selecteurs.find(y => y.id === sid) || {};
+      return `<div>${h(sid)} · ${h(s.type || "")} « ${h(s.valeur || "")} » — ${h(dateCourte(x.dernier_changement || ""))}
+        ${x.fichier ? `<a class="btn s" target="_blank" href="${fichierUrl(x.fichier)}">Voir les changements</a>` : ""}
+        <button class="btn s" onclick="act('surveiller',{action:'vu',piste:'${h(sid)}'})">Marquer comme lu</button></div>`; }).join("")}</div>` : ""}
     <form class="form" id="f-piste">
       <div class="champ" style="max-width:150px"><label>Type</label><select name="type">${opts}</select></div>
       <div class="champ" style="flex:2"><label>Valeur</label><input type="text" name="valeur" placeholder="ex. jdupont75, j.dupont@exemple.fr…" required></div>
       <div class="champ"><label>Découle de</label><select name="lien"><option value="">— (point de départ)</option>${ids}</select></div>
       <div class="champ" style="flex:2"><label>Source</label><input type="text" name="source" placeholder="URL ou origine"></div>
       <button class="btn p">Ajouter la piste</button></form>
-    ${d.selecteurs.length ? `<table><tr><th>ID</th><th>Type</th><th>Valeur</th><th>Statut</th><th>Lié à</th><th>Source</th><th></th></tr>
-      ${d.selecteurs.map(s => `<tr><td class="mono">${h(s.id)}</td><td>${h(s.type)}</td><td><b>${h(s.valeur)}</b>${s.note ? `<div class="meta" style="color:var(--gris)">${h(s.note)}</div>` : ""}</td>
+    ${d.selecteurs.length ? `<table><tr><th>ID</th><th>Type</th><th>Valeur</th><th>Statut</th><th title="Fiabilité de la source (A–F) et crédibilité de l'information (1–6)">Cotation</th><th>Lié à</th><th>Source</th><th></th></tr>
+      ${d.selecteurs.map(s => `<tr><td class="mono">${h(s.id)}</td><td>${h(s.type)}</td><td><b>${h(s.valeur)}</b>${(d.croises || {})[s.id] ? ` <span class="croise" title="La même valeur apparaît dans une autre enquête">aussi dans : ${d.croises[s.id].map(x => `<a href="#/${encodeURIComponent(x)}/pistes">${h(x)}</a>`).join(", ")}</span>` : ""}${s.note ? `<div class="meta" style="color:var(--gris)">${h(s.note)}</div>` : ""}</td>
         <td><select onchange="act('marquer',{id:'${h(s.id)}',statut:this.value})">${Object.entries(d.statuts).map(([k, l]) => `<option value="${k}" ${k === s.statut ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+        <td>${selCotation(s.id, s.cotation || "")}</td>
         <td class="mono">${h(s.lie_a || "—")}</td><td style="max-width:260px;word-break:break-word">${h(s.source)}</td>
-        <td>${d.types_scan.includes(s.type) && !TYPES_FICHIER.includes(s.type) ? `<button class="btn s" onclick="lancerScan('${h(s.type)}', ${h(JSON.stringify(s.valeur))})">Scanner</button>` : ""}</td></tr>`).join("")}</table>`
+        <td style="white-space:nowrap">${d.types_scan.includes(s.type) && !TYPES_FICHIER.includes(s.type) ? `<button class="btn s" onclick="lancerScan('${h(s.type)}', ${h(JSON.stringify(s.valeur))})">Scanner</button>` : ""}
+          ${d.types_surveillables.includes(s.type) ? (sv[s.id]
+            ? `<button class="btn s veille-on" title="Surveillée toutes les ${sv[s.id].frequence_h} h — dernier contrôle : ${h(dateCourte(sv[s.id].dernier || "") || "jamais")}${sv[s.id].erreur ? " — erreur : " + h(sv[s.id].erreur) : ""} (cliquer pour arrêter)" onclick="act('surveiller',{action:'retirer',piste:'${h(s.id)}'})">Veille ✓</button>`
+            : `<button class="btn s" title="Contrôler régulièrement cette piste et signaler ce qui change" onclick="veiller('${h(s.id)}')">Veiller</button>`) : ""}</td></tr>`).join("")}</table>
+      ${Object.keys(sv).length ? `<p class="meta">${Object.keys(sv).length} piste(s) sous veille : contrôle automatique chaque heure quand le VPN est actif et l'enquête déverrouillée.
+        <button class="btn s" onclick="tache(poste(urlE('surveiller'),{action:'lancer'}))">Contrôler maintenant</button></p>` : ""}`
       : `<div class="vide">Aucune piste. Ajoutez votre point de départ (pseudo, e-mail, domaine…) ci-dessus.</div>`}`;
   $("f-piste").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (await act("ajouter", f)) {} };
 }
+/* ---- Recherche plein texte */
+function oRecherche() {
+  $("onglet").innerHTML = `
+    <form class="form" id="f-cherche">
+      <div class="champ" style="flex:3"><label>Rechercher dans les notes, le journal, les pistes, les scans, les captures et les preuves textuelles</label>
+        <input type="text" name="q" value="${h(S.dernRecherche || "")}" placeholder="ex. un pseudo, un numéro, un nom de rue…" required></div>
+      <label class="coche"><input type="checkbox" name="toutes" ${S.rechToutes ? "checked" : ""}> Toutes les enquêtes</label>
+      <label class="coche"><input type="checkbox" name="regex"> Expression régulière</label>
+      <button class="btn p">Rechercher</button></form><div id="res-cherche"></div>`;
+  $("f-cherche").onsubmit = async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    S.dernRecherche = f.q; S.rechToutes = !!f.toutes;
+    const zone = $("res-cherche"); zone.innerHTML = `<p class="meta">Recherche…</p>`;
+    try {
+      const r = await api(`${urlE("chercher")}?q=${encodeURIComponent(f.q)}&toutes=${f.toutes ? 1 : 0}&regex=${f.regex ? 1 : 0}`);
+      const lien = x => x.enquete === S.slug ? fichierUrl(x.fichier) : `/fichier/${encodeURIComponent(x.enquete)}/${x.fichier.split("/").map(encodeURIComponent).join("/")}`;
+      zone.innerHTML = (r.resultats.length ? `<p class="meta">${r.resultats.length} résultat(s)${r.resultats.length >= 300 ? " (limite atteinte, précisez la recherche)" : ""}</p>
+        <table><tr>${f.toutes ? "<th>Enquête</th>" : ""}<th>Fichier</th><th>Extrait</th></tr>
+        ${r.resultats.map(x => `<tr>${f.toutes ? `<td><a href="#/${encodeURIComponent(x.enquete)}/pistes">${h(x.enquete)}</a></td>` : ""}
+          <td class="mono" style="max-width:300px;word-break:break-all"><a target="_blank" href="${lien(x)}">${h(x.fichier)}</a>:${x.ligne}</td>
+          <td>${h(x.extrait).split(h(x.trouve)).join(`<mark>${h(x.trouve)}</mark>`)}</td></tr>`).join("")}</table>`
+        : `<div class="vide">Aucun résultat.</div>`)
+        + (r.verrouillees.length ? `<p class="meta">Enquêtes chiffrées verrouillées non incluses : ${r.verrouillees.map(h).join(", ")}.</p>` : "");
+    } catch (err) { zone.innerHTML = `<p class="ko">${h(err.message)}</p>`; }
+  };
+}
+function veiller(sid) {
+  const f = prompt("Contrôler cette piste toutes les combien d'heures ?", "24");
+  if (f && +f > 0) act("surveiller", { action: "ajouter", piste: sid, frequence: +f });
+}
+const TRADUISIBLE = /\.(txt|html?|eml|csv|md)$/i;
+function btnTraduire(chemin) {
+  return S.d.traduction_disponible && TRADUISIBLE.test(chemin)
+    ? ` <button class="btn s" title="Traduction locale, hors ligne (Argos Translate)" onclick="event.preventDefault();traduire(${h(JSON.stringify(chemin))})">Traduire</button>` : "";
+}
+function traduire(f) { tache(poste(urlE("traduire"), { fichier: f }), () => { S.onglet = "preuves"; rendreContenu(); }); }
 function pjScan(s) {
   const pj = (S.d.preuves || []).filter(p => p.fichier.startsWith(`exports/scans/${s.nom}/pieces-jointes/`));
   return pj.length ? `<div style="margin-top:6px"><b>Pièces jointes en quarantaine</b> (ne pas ouvrir) :
@@ -496,7 +634,7 @@ function oScans() {
     <p class="meta" style="color:var(--gris)">Les outils interrogent les plateformes depuis votre sortie VPN. Les résultats sont rangés, hachés et versés aux preuves automatiquement.</p>
     ${d.scans.length ? d.scans.map(s => `<details><summary><b>${h(s.nom.replace(/^(\d{8})T(\d{2})(\d{2})\d{2}Z_/, (_, a, b, c) => `${a.slice(6)}/${a.slice(4, 6)} ${b}:${c} · `).replace(/_/, " · "))}</b> <span style="color:var(--gris)">${s.fichiers.length} fichier(s)</span>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('exports/scans/${h(s.nom)}')">Pistes détectées</button></summary>
-      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>
+      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}</li>`).join("")}</ul>
       ${pjScan(s)}</details>`).join("")
       : `<div class="vide">Aucun scan pour l'instant.</div>`}`;
   $("f-scan").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); tache(poste(urlE("scan"), f), () => rendreContenu()); };
@@ -520,17 +658,22 @@ function oPreuves() {
     ${d.telechargements.length ? `<h3 style="margin-top:22px">Téléchargements à verser</h3><table>${d.telechargements.map(f => `<tr><td>${h(f.split("/").pop())}</td>
       <td style="width:45%"><input type="text" placeholder="Source (URL)" id="src-${h(btoa(unescape(encodeURIComponent(f))).replace(/=/g, ""))}"></td>
       <td style="width:1%"><button class="btn s p" onclick="verserTelechargement(${h(JSON.stringify(f))})">Verser</button></td></tr>`).join("")}</table>` : ""}
-    ${d.captures.length ? `<h3 style="margin-top:22px">Pages capturées</h3>${d.captures.map(c => `<details><summary><b>${h(c.nom)}</b>
+    ${d.captures.length ? `<h3 style="margin-top:22px">Pages capturées</h3>${d.captures.map(c => `<details><summary><b>${c.nom === "auto" ? `Navigation enregistrée automatiquement (${c.fichiers.filter(f => f.nom.endsWith(".html")).length} page(s))` : h(c.nom)}</b>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('captures/${h(c.nom)}')">Pistes détectées</button></summary>
-      <ul>${c.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul></details>`).join("")}` : ""}
+      <ul>${(c.nom === "auto" ? c.fichiers.slice().reverse() : c.fichiers).map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}</li>`).join("")}</ul></details>`).join("")}` : ""}
+    ${d.traductions.length ? `<h3 style="margin-top:22px">Traductions</h3><p class="meta">Traductions automatiques, faites hors ligne : à faire vérifier avant tout usage probant.</p>
+      <ul>${d.traductions.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}
     ${d.securises.length ? `<h3 style="margin-top:22px">Documents sécurisés</h3><p class="meta">Versions inoffensives (images) des documents de la cible : lisez celles-ci, jamais les originaux.</p>
       <ul>${d.securises.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}
-    <h3 style="margin-top:22px">Registre des preuves</h3>
-    ${d.preuves.length ? `<table><tr><th>#</th><th>Horodatage UTC</th><th>Fichier</th><th>SHA-256</th><th>Source</th></tr>
+    <h3 style="margin-top:22px;display:flex;align-items:center;gap:12px">Registre des preuves
+      <button class="btn s" style="margin-left:auto" title="Une autorité indépendante atteste la date du registre (seule son empreinte est envoyée)" onclick="tache(poste(urlE('horodater')))">Horodatage certifié</button></h3>
+    ${d.horodatages.length ? `<p class="meta">Horodatages certifiés (RFC 3161) : ${d.horodatages.map(x => `<span class="${x.valide ? "ok" : "ko"}" title="${h(x.detail)} — ${h(x.tsa)}">${h(x.date)}${x.valide ? " ✓" : " ✗"}</span>`).join(" · ")}</p>` : ""}
+    ${d.preuves.length ? `<table><tr><th>#</th><th>Horodatage UTC</th><th>Fichier</th><th>SHA-256</th><th>Source</th><th>Cotation</th></tr>
       ${d.preuves.slice().reverse().map((p, i) => `<tr><td class="mono">${d.preuves.length - i}</td><td style="white-space:nowrap">${h(dateCourte(p.horodatage_utc))}</td>
         <td><a target="_blank" href="${fichierUrl(p.fichier)}">${h(p.fichier.split("/").slice(-2).join("/"))}</a>${p.note ? `<div style="color:var(--gris);font-size:12px">${h(p.note)}</div>` : ""}</td>
         <td class="mono" title="${h(p.sha256)}">${h(p.sha256.slice(0, 16))}…</td><td style="max-width:240px;word-break:break-word">${h(p.source)}
-          ${DOC_SUR.test(p.fichier) ? `<div><button class="btn s" title="Créer une version inoffensive (PDF en images) avant toute lecture" onclick="securiser(${h(JSON.stringify(p.fichier))})">Version sûre</button></div>` : ""}</td></tr>`).join("")}</table>`
+          ${DOC_SUR.test(p.fichier) ? `<div><button class="btn s" title="Créer une version inoffensive (PDF en images) avant toute lecture" onclick="securiser(${h(JSON.stringify(p.fichier))})">Version sûre</button></div>` : ""}</td>
+          <td>${selCotation("P" + (d.preuves.length - i), d.cotations_preuves[String(d.preuves.length - i)] || "")}</td></tr>`).join("")}</table>`
       : `<div class="vide">Aucune preuve versée.</div>`}`;
   const z = $("zone"), inp = $("fichier");
   $("choisir").onclick = e => { e.preventDefault(); inp.click(); };
@@ -683,11 +826,19 @@ function oRapports() {
   $("onglet").innerHTML = `<div class="form">
       <label class="coche" style="flex:1"><input type="checkbox" id="opsec"> Inclure l'annexe confidentielle (persona, journal de collecte), pour un usage interne uniquement</label>
       <label class="coche"><input type="checkbox" id="pdf" checked> PDF</label>
-      <button class="btn p" onclick="tache(poste(urlE('rapport'),{avec_opsec:$('opsec').checked,pdf:$('pdf').checked}))">Générer un rapport</button></div>
+      <label class="coche" title="Signature numérique (GnuPG) + clé publique jointe : le destinataire peut prouver que le rapport n'a pas été modifié"><input type="checkbox" id="signer" checked> Signer</label>
+      <label class="coche" title="Une autorité d'horodatage indépendante atteste la date du registre et du rapport"><input type="checkbox" id="horodater"> Horodatage certifié</label>
+      <button class="btn p" onclick="tache(poste(urlE('rapport'),{avec_opsec:$('opsec').checked,pdf:$('pdf').checked,signer:$('signer').checked,horodater:$('horodater').checked}))">Générer un rapport</button></div>
     ${S.d.rapports.length ? `<table><tr><th>Rapport</th><th>Taille</th><th></th></tr>${S.d.rapports.map(r => `<tr><td>${h(r.nom)}</td><td>${taille(r.taille)}</td>
       <td><a class="btn s" target="_blank" href="${fichierUrl(r.chemin)}">Ouvrir</a></td></tr>`).join("")}</table>
       <p style="color:var(--gris);font-size:12.5px">Le PDF est produit avec le rapport (case « PDF »). Sinon : ouvrez le rapport, puis Fichier → Imprimer → Enregistrer en PDF.</p>`
-      : `<div class="vide">Aucun rapport généré.</div>`}`;
+      : `<div class="vide">Aucun rapport généré.</div>`}
+    <h3 style="margin-top:26px">Partager avec d'autres outils</h3>
+    <div class="form"><button class="btn" onclick="act('exporter',{format:'graphml'})" title="Graphe des pistes pour Gephi ou yEd">Gephi / yEd (GraphML)</button>
+      <button class="btn" onclick="act('exporter',{format:'maltego'})" title="Table de liens à importer dans Maltego (Import a 3rd Party Table)">Maltego (CSV)</button>
+      <button class="btn" onclick="act('exporter',{format:'misp',tlp:$('tlp').value})" title="Événement MISP : partage d'indicateurs entre équipes">MISP (JSON)</button>
+      <div class="champ" style="max-width:130px"><label>Marquage TLP</label><select id="tlp"><option value="clear">CLEAR</option><option value="green">GREEN</option><option value="amber" selected>AMBER</option><option value="red">RED</option></select></div></div>
+    ${S.d.echanges.length ? `<ul>${S.d.echanges.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}`;
 }
 
 /* ---- Journal */
@@ -715,7 +866,8 @@ function fenetreNouvelle() {
       <div class="champ" style="max-width:150px"><label>Interface VPN</label><input type="text" name="vpn" placeholder="wg-fr (option)"></div></div>
     <div class="champ"><label>Objet de l'enquête</label><input type="text" name="description"></div><br>
     <div class="champ"><label>Empreinte du navigateur</label><select name="empreinte">
-      <option value="uniforme">Uniforme : anti-pistage maximal, fuseau UTC, langue anglaise (recommandé)</option>
+      <option value="pays">Pays de sortie : fuseau et langue du pays du VPN, cohérents avec l'adresse IP (recommandé)</option>
+      <option value="uniforme">Uniforme : anti-pistage maximal, fuseau UTC, langue anglaise</option>
       <option value="persona">Persona : langue et fuseau français (comptes qui doivent « vivre »)</option></select></div>
     <label class="coche" style="margin-top:10px"><input type="checkbox" name="chiffrer" id="ck-chiffrer" ${S.etat.chiffrement_disponible ? "" : "disabled"}>
       <span><b>Chiffrer cette enquête</b> (recommandé) : son dossier sera illisible sans mot de passe, et verrouillé à chaque fermeture de session.
@@ -799,6 +951,7 @@ async function quitter() {
 
 { const m = location.hash.match(/^#\/([a-z0-9_-]+)(?:\/([A-Za-z0-9]+))?$/);
   if (m && m[1] === "personas") { S.vue = "personas"; S.persona = m[2] || null; }
+  else if (m && m[1] === "formation") { S.vue = "formation"; }
   else if (m) { S.slug = m[1]; if (m[2]) S.onglet = m[2]; } }
 rafraichir();
 setInterval(async () => { if (document.querySelector(".voile")) return;

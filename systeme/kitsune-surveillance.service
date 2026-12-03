@@ -1,0 +1,10 @@
+[Unit]
+Description=Kitsune : veille sur les pistes surveillées (enquêtes déverrouillées, VPN actif)
+ConditionPathExists=/usr/local/bin/enquete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/enquete surveiller lancer --toutes
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
