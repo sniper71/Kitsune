@@ -36,6 +36,8 @@ aside h4{margin:4px 8px 10px;color:var(--gris);font-size:11.5px;letter-spacing:.
 .lien-enq .pt{width:10px;height:10px;border-radius:50%;flex-shrink:0}
 .lien-enq .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lien-enq small{color:var(--gris)}
+.pastille-al{background:var(--rouge);color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:6px}
+.p-grille{opacity:.55}
 .badge-act{font-size:10.5px;background:var(--rouge);color:#fff;border-radius:4px;padding:0 5px}
 main{flex:1;overflow:auto;padding:22px 28px}
 /* cartes */
@@ -129,7 +131,8 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 </div>
 <div class="corps">
   <aside>
-    <button class="btn p" style="width:100%;margin-bottom:14px" onclick="fenetreNouvelle()">+ Nouvelle enquête</button>
+    <button class="btn p" style="width:100%;margin-bottom:8px" onclick="fenetreNouvelle()">+ Nouvelle enquête</button>
+    <button class="btn" id="btn-personas" style="width:100%;margin-bottom:14px" onclick="voirPersonas()">Personas</button>
     <h4>Enquêtes</h4>
     <div id="liste"></div>
   </aside>
@@ -140,7 +143,7 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 <script>
 "use strict";
 const JETON = "{{JETON}}";
-const S = { etat: null, slug: null, d: null, onglet: "pistes" };
+const S = { etat: null, slug: null, d: null, onglet: "pistes", vue: null, P: null, persona: null };
 const CADENAS = `<svg class="cadenas" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>`;
 const LIB_TYPES = { pseudo: "Pseudos", email: "E-mails", telephone: "Téléphones", url: "Comptes et pages", domaine: "Domaines",
   ip: "Adresses IP", personne: "Personnes", organisation: "Organisations", image: "Images", adresse: "Adresses", coordonnees: "Coordonnées", autre: "Autres" };
@@ -203,9 +206,11 @@ async function rafraichir() {
   try { S.etat = await api("/api/etat"); } catch (e) { toast(e.message, true); return; }
   if (S.slug && !S.etat.enquetes.some(x => x.slug === S.slug)) S.slug = null;
   if (S.slug) { try { S.d = await api("/api/enquete/" + encodeURIComponent(S.slug)); } catch (e) { toast(e.message, true); } }
+  if (S.vue === "personas") { try { S.P = await api("/api/personas"); } catch (e) { toast(e.message, true); } }
   rendreBarre(); rendreListe(); rendreContenu();
 }
-function choisir(slug) { S.slug = slug; S.onglet = "pistes"; S.d = null; history.replaceState(null, "", slug ? "#/" + slug : "#"); rafraichir(); }
+function voirPersonas(id) { S.vue = "personas"; S.persona = id || null; S.slug = null; history.replaceState(null, "", "#/personas" + (id ? "/" + id : "")); rafraichir(); }
+function choisir(slug) { S.vue = null; S.slug = slug; S.onglet = "pistes"; S.d = null; history.replaceState(null, "", slug ? "#/" + slug : "#"); rafraichir(); }
 
 /* ------------------------------------------------------------------ rendu : cadre */
 function rendreBarre() {
@@ -217,6 +222,8 @@ function rendreBarre() {
 }
 function rendreListe() {
   const L = S.etat.enquetes;
+  $("btn-personas").innerHTML = "Personas" + (S.etat.alertes_personas ? `<span class="pastille-al">${S.etat.alertes_personas}</span>` : "");
+  $("btn-personas").style.borderColor = S.vue === "personas" ? "var(--rouge)" : "";
   $("liste").innerHTML = L.length ? L.map(e => `
     <div class="lien-enq ${e.slug === S.slug ? "sel" : ""}" onclick="choisir('${h(e.slug)}')">
       <span class="pt" style="background:${h(e.couleur)}"></span>
@@ -225,6 +232,7 @@ function rendreListe() {
     </div>`).join("") : `<div class="vide" style="padding:10px">Aucune enquête</div>`;
 }
 function rendreContenu() {
+  if (S.vue === "personas") return rendrePersonas();
   if (!S.slug || !S.d) return rendreAccueil();
   if (S.d.verrouillee) return rendreVerrouillee();
   rendreEnquete();
@@ -259,6 +267,133 @@ function rendreVerrouillee() {
     <button class="btn p">Déverrouiller</button></form></div>`;
   $("f-dev").onsubmit = async e => { e.preventDefault(); const mdp = new FormData(e.target).get("mdp"); e.target.reset();
     try { await poste(urlE("deverrouiller"), { mdp }); toast("Enquête déverrouillée."); rafraichir(); } catch (err) { toast(err.message, true); } };
+}
+
+/* ------------------------------------------------------------------ personas */
+const LIENS_IMAGE = [["Google Lens", "https://lens.google.com"], ["Yandex Images", "https://yandex.com/images/"], ["TinEye", "https://tineye.com"]];
+const posteP = (c, corps) => poste("/api/personas/" + c, corps);
+async function actP(c, corps, msg) {
+  try { const r = await posteP(c, corps); toast(msg || r.sortie || "Fait."); await rafraichir(); return r; }
+  catch (e) { toast(e.message, true); return null; }
+}
+function rendrePersonas() {
+  const P = S.P;
+  if (!P) { $("contenu").innerHTML = `<span class="sablier"></span>`; return; }
+  if (!P.initialise) {
+    $("contenu").innerHTML = `<div class="heros"><h1 style="letter-spacing:.15em">PERSONAS</h1>
+      <p>Le répertoire des personas centralise vos identités fictives : comptes par plateforme, âge, statut, et alertes de cloisonnement
+      (persona partagée entre enquêtes, e-mail commun, pays incohérent, compte dormant…). Les mots de passe restent dans KeePassXC.</p>
+      <form id="f-init" style="max-width:480px;margin:auto;text-align:left">
+        <label class="coche"><input type="checkbox" name="chiffrer" ${P.chiffrement_disponible ? "checked" : "disabled"}> <span><b>Chiffrer le répertoire</b> (recommandé)</span></label>
+        <div class="form"><div class="champ"><label>Mot de passe (10 caractères min.)</label><input type="password" name="mdp" autocomplete="new-password"></div>
+        <div class="champ"><label>Confirmation</label><input type="password" name="mdp2" autocomplete="new-password"></div></div>
+        <button class="btn p">Créer le répertoire</button></form></div>`;
+    $("f-init").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.chiffrer = !!f.chiffrer;
+      if (f.chiffrer && (f.mdp || "").length < 10) return toast("Mot de passe trop court (10 caractères minimum).", true);
+      if (f.chiffrer && f.mdp !== f.mdp2) return toast("Les deux mots de passe diffèrent.", true);
+      const r = await actP("init", { chiffrer: f.chiffrer, mdp: f.mdp }, "Répertoire créé."); if (r) montrerCle(r.sortie); };
+    return;
+  }
+  if (P.verrouille) {
+    $("contenu").innerHTML = `<div class="verrou">${CADENAS.replace('class="cadenas"', "")}<h2>Personas</h2>
+      <p style="color:var(--gris)">Le répertoire des personas est chiffré et verrouillé.</p>
+      <form id="f-dp" class="form" style="justify-content:center"><div class="champ" style="max-width:300px"><input type="password" name="mdp" placeholder="Mot de passe des personas" autofocus required></div>
+      <button class="btn p">Déverrouiller</button></form></div>`;
+    $("f-dp").onsubmit = async e => { e.preventDefault(); const mdp = new FormData(e.target).get("mdp"); e.target.reset(); actP("deverrouiller", { mdp }, "Personas déverrouillées."); };
+    return;
+  }
+  if (S.persona && P.personas.some(p => p.id === S.persona)) return rendrePersona(P.personas.find(p => p.id === S.persona));
+  const al = P.alertes;
+  $("contenu").innerHTML = `
+    <div class="tete"><div><h2>Personas</h2><div class="meta">Identités fictives pour la consultation passive. Une persona = une enquête.</div></div>
+      <div class="actions"><button class="btn p" onclick="fenetrePersona()">+ Nouvelle persona</button>
+      ${P.chiffre ? `<button class="btn" onclick="actP('verrouiller',{},'Personas verrouillées.')">${CADENAS} Verrouiller</button>`
+        : (P.chiffrement_disponible ? `<button class="btn" onclick="fenetreChiffrerPersonas()">Chiffrer le répertoire</button>` : "")}</div></div>
+    ${al.length ? `<div class="carte" style="margin-bottom:18px;border-left:4px solid var(--rouge)"><h3>Contrôles de cloisonnement</h3>
+      ${al.map(x => `<div style="margin:4px 0"><span class="${x.niveau === "alerte" ? "ko" : "et-absent"}"><b>${x.niveau === "alerte" ? "ALERTE" : "rappel"}</b></span>
+        &nbsp;<a href="#" onclick="voirPersonas('${h(x.persona)}');return false">${h(x.nom)}</a> : ${h(x.message)}</div>`).join("")}</div>`
+      : `<div class="carte" style="margin-bottom:18px"><span class="ok">✓</span> Aucune alerte de cloisonnement.</div>`}
+    ${P.personas.length ? `<div class="grille">${P.personas.map(p => { const n = al.filter(x => x.persona === p.id && x.niveau === "alerte").length;
+      return `<div class="carte clic ${p.statut !== "active" ? "p-grille" : ""}" onclick="voirPersonas('${h(p.id)}')">
+        <h3>${h(p.nom)} ${n ? `<span class="pastille-al">${n}</span>` : ""}</h3>
+        <div class="meta">${h(p.id)} · ${h(p.pays || "pays ?")} · <b>${h(P.statuts[p.statut] || p.statut)}</b></div>
+        <div class="chiffres"><span><b>${p.comptes.length}</b> comptes</span><span><b>${p.enquetes.length}</b> enquête(s)</span></div>
+        ${p.enquetes.length ? `<div class="meta" style="margin-top:6px">${p.enquetes.map(m => h(m.nom)).join(", ")}</div>` : ""}</div>`; }).join("")}</div>`
+      : `<div class="vide">Aucune persona pour l'instant.</div>`}`;
+}
+function rendrePersona(p) {
+  const P = S.P, al = P.alertes.filter(x => x.persona === p.id), us = P.usages.filter(u => u.persona === p.id).reverse();
+  const champ = (k, l, ph = "") => `<div class="champ"><label>${l}</label><input type="text" name="${k}" value="${h(p[k] || "")}" placeholder="${h(ph)}"></div>`;
+  $("contenu").innerHTML = `
+    <p><a href="#" onclick="voirPersonas();return false">← Toutes les personas</a></p>
+    <div class="tete"><div><h2>${h(p.nom)} <span class="statut st-${p.statut === "active" ? "explore" : "ecarte"}">${h(P.statuts[p.statut] || p.statut)}</span></h2>
+      <div class="meta">${h(p.id)} · créée le ${h(dateCourte(p.cree_le))}${p.derniere_utilisation ? " · dernière utilisation " + h(dateCourte(p.derniere_utilisation)) : ""}
+      ${p.raison ? "<br>Grillée : " + h(p.raison) : ""}</div></div>
+      <div class="actions">${p.statut !== "grillee" ? `<button class="btn d" onclick="fenetreGriller('${h(p.id)}')">Griller</button>` : ""}</div></div>
+    ${al.map(x => `<div class="alerte" style="${x.niveau === "alerte" ? "border-left-color:var(--rouge)" : ""}"><b>${x.niveau === "alerte" ? "ALERTE" : "Rappel"}</b> : ${h(x.message)}</div>`).join("")}
+    <div class="deux">
+      <div class="carte"><h3>Identité</h3><form id="f-pid">
+        <div class="form">${champ("nom", "Nom affiché")}${champ("naissance", "Naissance (fictive)", "1991-04-12")}</div>
+        <div class="form">${champ("ville", "Ville")}${champ("pays", "Pays / sortie VPN", "FR")}${champ("vpn", "Interface VPN", "wg-fr")}</div>
+        <div class="form">${champ("email", "E-mail")}${champ("telephone", "Téléphone")}</div>
+        <div class="form">${champ("photo", "Photo de profil (origine)", "visage généré par IA…")}</div>
+        <label class="coche"><input type="checkbox" name="photo_verifiee" ${p.photo_verifiee ? "checked" : ""}> <span>Photo vérifiée par recherche inversée (elle ne renvoie vers aucune personne réelle) :
+          ${LIENS_IMAGE.map(([n, u]) => `<a target="_blank" rel="noreferrer" href="${u}">${n}</a>`).join(" · ")}</span></label>
+        <div class="champ"><label>Récit de couverture</label><textarea name="recit" style="min-height:90px">${h(p.recit || "")}</textarea></div>
+        <div class="champ" style="margin-top:8px"><label>Notes</label><textarea name="notes" style="min-height:60px">${h(p.notes || "")}</textarea></div>
+        <div class="form" style="margin-top:10px"><div class="champ" style="max-width:200px"><label>Statut</label><select name="statut">${Object.entries(P.statuts).map(([k, l]) => `<option value="${k}" ${k === p.statut ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <button class="btn p">Enregistrer</button></div></form></div>
+      <div><div class="carte"><h3>Comptes</h3>
+        ${p.comptes.length ? `<table><tr><th>Plateforme</th><th>Identifiant</th><th>Âge</th><th>Statut</th><th></th></tr>${p.comptes.map((c, i) => `<tr>
+          <td><b>${h(c.plateforme)}</b>${c.keepass ? `<div style="color:var(--gris);font-size:12px">coffre : ${h(c.keepass)}</div>` : ""}</td>
+          <td>${c.url ? `<a target="_blank" rel="noreferrer" href="${h(c.url)}">${h(c.identifiant || c.url)}</a>` : h(c.identifiant || "—")}
+            <div style="color:var(--gris);font-size:12px">utilisé : ${h(c.derniere_utilisation || "jamais noté")}</div></td>
+          <td>${c.age_jours ?? "?"} j</td>
+          <td><select onchange="actP('${h(p.id)}/compte',{plateforme:${h(JSON.stringify(c.plateforme))},statut:this.value},'Statut du compte modifié.')">
+            ${Object.entries(P.statuts_compte).map(([k, l]) => `<option value="${k}" ${k === c.statut ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+          <td><button class="btn s" title="Noter une utilisation aujourd'hui" onclick="actP('${h(p.id)}/compte',{plateforme:${h(JSON.stringify(c.plateforme))},utilise:true},'Utilisation notée.')">Utilisé</button></td></tr>`).join("")}</table>`
+          : `<div class="vide" style="padding:10px">Aucun compte.</div>`}
+        <form id="f-cpt" style="margin-top:12px"><div class="form">
+          <div class="champ"><label>Plateforme</label><input type="text" name="plateforme" required placeholder="LinkedIn"></div>
+          <div class="champ"><label>Identifiant</label><input type="text" name="identifiant"></div>
+          <div class="champ" style="max-width:150px"><label>Créé le</label><input type="text" name="cree_le" placeholder="AAAA-MM-JJ"></div></div>
+          <div class="form"><div class="champ"><label>Entrée KeePassXC (jamais le mot de passe)</label><input type="text" name="keepass" placeholder="Personas/${h(p.nom)}/LinkedIn"></div>
+          <div class="champ"><label>Adresse du profil</label><input type="text" name="url"></div>
+          <button class="btn p">Ajouter le compte</button></div></form></div>
+        <div class="carte" style="margin-top:16px"><h3>Enquêtes et historique</h3>
+          ${p.enquetes.length ? `<p>Utilisée par : ${p.enquetes.map(m => `<a href="#" onclick="choisir('${h(m.slug)}');return false">${h(m.nom)}</a>`).join(", ")}</p>` : `<p class="meta">Aucune enquête liée.</p>`}
+          ${us.length ? `<ul class="journal">${us.slice(0, 40).map(u => `<li><span class="h">${h(dateCourte(u.date))}</span>${h(u.enquete)} · ${h(u.action)} ${h(u.detail || "")}</li>`).join("")}</ul>` : ""}</div></div>
+    </div>`;
+  $("f-pid").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.photo_verifiee = !!f.photo_verifiee;
+    actP(p.id + "/modifier", f, "Persona enregistrée."); };
+  $("f-cpt").onsubmit = e => { e.preventDefault(); actP(p.id + "/compte", Object.fromEntries(new FormData(e.target)), "Compte ajouté."); };
+}
+function fenetrePersona() {
+  const v = fenetre(`<h3>Nouvelle persona</h3>
+    <div class="alerte">Identité <b>fictive</b>, pour la consultation passive. Jamais l'identité ni la photo d'une personne réelle. Une persona ne sert qu'à une enquête.</div>
+    <form id="f-np"><div class="form"><div class="champ"><label>Nom affiché</label><input type="text" name="nom" required autofocus></div>
+      <div class="champ" style="max-width:130px"><label>Pays</label><input type="text" name="pays" maxlength="2" placeholder="FR"></div>
+      <div class="champ"><label>Ville</label><input type="text" name="ville"></div></div>
+    <div class="form"><div class="champ"><label>E-mail dédié</label><input type="text" name="email"></div><div class="champ"><label>Interface VPN</label><input type="text" name="vpn" placeholder="wg-fr"></div></div>
+    <div class="pied"><button type="button" class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p">Créer</button></div></form>`);
+  v.querySelector("#f-np").onsubmit = async e => { e.preventDefault(); const r = await actP("ajouter", Object.fromEntries(new FormData(e.target)), "Persona créée.");
+    if (r) { v.remove(); voirPersonas(r.id); } };
+}
+function fenetreGriller(id) {
+  const v = fenetre(`<h3>Griller la persona</h3><p>À faire dès qu'une persona a pu être repérée (compte bloqué, interaction accidentelle, vérification demandée…).
+    Elle ne pourra plus ouvrir de session. Les enquêtes où elle a servi sont listées : la cible a pu les relier entre elles.</p>
+    <div class="champ"><label>Ce qui s'est passé</label><input type="text" id="raison"></div>
+    <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Griller</button></div>`);
+  v.querySelector("#go").onclick = () => { const r = v.querySelector("#raison").value; v.remove(); actP(id + "/griller", { raison: r }, "Persona grillée."); };
+}
+function fenetreChiffrerPersonas() {
+  const v = fenetre(`<h3>Chiffrer le répertoire des personas</h3>
+    <div class="form"><div class="champ"><label>Mot de passe (10 caractères min.)</label><input type="password" id="m1" autocomplete="new-password"></div>
+    <div class="champ"><label>Confirmation</label><input type="password" id="m2" autocomplete="new-password"></div></div>
+    <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Chiffrer</button></div>`);
+  v.querySelector("#go").onclick = () => { const a = v.querySelector("#m1").value;
+    if (a.length < 10) return toast("Mot de passe trop court.", true); if (a !== v.querySelector("#m2").value) return toast("Les deux mots de passe diffèrent.", true);
+    v.remove(); tache(posteP("chiffrer", { mdp: a })); };
 }
 
 /* ------------------------------------------------------------------ santé des outils */
@@ -550,7 +685,8 @@ function fenetreNouvelle() {
     <div class="champ"><label>Nom de l'enquête</label><input type="text" name="nom" required autofocus placeholder="ex. dupont-fraude"></div><br>
     <div class="form"><div class="champ"><label>Type de cible</label><select name="type">${types}</select></div>
       <div class="champ"><label>Sélecteur de départ</label><input type="text" name="selecteur" placeholder="pseudo, e-mail, domaine…"></div></div>
-    <div class="form"><div class="champ"><label>Persona (identité fictive dédiée)</label><input type="text" name="persona" placeholder="ex. Julie Martin"></div>
+    <div class="form"><div class="champ"><label>Persona (identité fictive dédiée)</label><input type="text" name="persona" list="dl-personas" placeholder="ex. Julie Martin" autocomplete="off">
+      <datalist id="dl-personas">${(S.etat.personas || []).map(n => `<option value="${h(n)}">`).join("")}</datalist></div>
       <div class="champ" style="max-width:130px"><label>Pays de sortie</label><input type="text" name="pays" maxlength="2" placeholder="FR"></div>
       <div class="champ" style="max-width:150px"><label>Interface VPN</label><input type="text" name="vpn" placeholder="wg-fr (option)"></div></div>
     <div class="champ"><label>Objet de l'enquête</label><input type="text" name="description"></div><br>
@@ -632,7 +768,9 @@ async function quitter() {
   document.body.innerHTML = `<div class="heros"><img src="data:," alt=""><h1>KITSUNE</h1><p>Interface arrêtée. Relancez-la depuis l'icône Kitsune du bureau.</p></div>`;
 }
 
-{ const m = location.hash.match(/^#\/([a-z0-9_-]+)(?:\/([a-z]+))?$/); if (m) { S.slug = m[1]; if (m[2]) S.onglet = m[2]; } }
+{ const m = location.hash.match(/^#\/([a-z0-9_-]+)(?:\/([A-Za-z0-9]+))?$/);
+  if (m && m[1] === "personas") { S.vue = "personas"; S.persona = m[2] || null; }
+  else if (m) { S.slug = m[1]; if (m[2]) S.onglet = m[2]; } }
 rafraichir();
 setInterval(async () => { if (document.querySelector(".voile")) return;
   try { const e = await api("/api/etat"); const chg = JSON.stringify(e.vpn) !== JSON.stringify(S.etat.vpn) || e.active !== S.etat.active;

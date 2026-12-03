@@ -112,7 +112,7 @@ def liste_enquetes():
             "chiffree": E.est_chiffree(m["slug"]), "verrouillee": False,
         })
     for c in E.index_coffres():
-        if E.coffre_verrouille(c["slug"]):
+        if E.coffre_verrouille(c["slug"]) and not c["slug"].startswith("_"):
             res.append({"slug": c["slug"], "nom": c.get("nom") or c["slug"], "type": "", "statut": "verrouillee",
                         "persona": None, "pays": None, "couleur": E.COULEURS.get(c.get("couleur") or "", "#666"),
                         "pistes": 0, "preuves": 0, "active": False, "chiffree": True, "verrouillee": True})
@@ -178,7 +178,41 @@ def etat_general():
         "racine": str(E.racine()),
         "chiffrement_disponible": shutil.which("gocryptfs") is not None,
         "sante": E.lire_sante(),
+        "personas": noms_personas(),
+        "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
+
+
+# --------------------------------------------------------------------------- personas
+VERROU_P = threading.Lock()
+
+
+def etat_personas():
+    base = {"initialise": (E.dossier_personas() / "personas.json").is_file() or E.est_chiffree(E.PERSONAS),
+            "chiffre": E.est_chiffree(E.PERSONAS), "verrouille": E.personas_verrouille(),
+            "statuts": E.STATUTS_PERSONA, "statuts_compte": E.STATUTS_COMPTE,
+            "chiffrement_disponible": shutil.which("gocryptfs") is not None}
+    if base["verrouille"] or not base["initialise"]:
+        return dict(base, personas=[], alertes=[], usages=[])
+    data = E.charger_personas()
+    enq = E.enquetes_ouvertes()
+    personas = []
+    for p in data["personas"]:
+        q = dict(p)
+        q["enquetes"] = [{"slug": m["slug"], "nom": m["nom"], "statut": m.get("statut")} for m in E.enquetes_de(p, enq)]
+        for c in q["comptes"]:
+            c["age_jours"] = E._age_jours(c.get("cree_le"))
+        personas.append(q)
+    return dict(base, personas=personas, alertes=E.alertes_personas(data, enq), usages=data.get("usages", [])[-300:])
+
+
+def noms_personas():
+    try:
+        if E.personas_verrouille():
+            return []
+        return [p["nom"] for p in E.charger_personas()["personas"] if p["statut"] == "active"]
+    except Exception:  # noqa: BLE001
+        return []
 
 
 # --------------------------------------------------------------------------- serveur
@@ -281,6 +315,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         try:
             if chemin == "/api/etat":
                 return self._json(etat_general())
+            if chemin == "/api/personas":
+                return self._json(etat_personas())
             m = re.match(r"^/api/enquete/([^/]+)$", chemin)
             if m:
                 return self._json(detail_enquete(self._slug(m.group(1))))
@@ -384,6 +420,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 code, sortie = executer(["fermer"])
                 return self._json({"code": code, "sortie": sortie})
 
+            if chemin.startswith("/api/personas/"):
+                return self._personas(chemin[len("/api/personas/"):], self._corps_json())
             m = re.match(r"^/api/enquete/([^/]+)/([a-z-]+)$", chemin)
             if not m:
                 return self._erreur("introuvable", 404)
@@ -485,6 +523,62 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self._erreur(str(ex))
         except Exception as ex:  # noqa: BLE001
             return self._erreur(f"erreur interne : {ex}", 500)
+
+    def _personas(self, reste, b):
+        if reste == "init":
+            args = ["persona", "init"]
+            entree = None
+            if b.get("chiffrer"):
+                if len(b.get("mdp") or "") < 10:
+                    return self._erreur("mot de passe trop court (10 caractères minimum)")
+                args += ["--chiffrer", "--mdp-stdin"]
+                entree = b["mdp"] + "\n"
+            code, sortie = executer(args, entree=entree)
+            return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+        if reste == "deverrouiller":
+            code, sortie = executer(["persona", "deverrouiller", "--mdp-stdin"], entree=(b.get("mdp") or "") + "\n")
+            return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+        if reste == "verrouiller":
+            code, sortie = executer(["persona", "verrouiller"])
+            return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+        if reste == "chiffrer":
+            if len(b.get("mdp") or "") < 10:
+                return self._erreur("mot de passe trop court (10 caractères minimum)")
+            return self._json({"tache": lancer_tache(["persona", "chiffrer", "--mdp-stdin"], "Chiffrement des personas",
+                                                     entree=b["mdp"] + "\n")})
+        with VERROU_P:
+            try:
+                data = E.charger_personas()
+                if reste == "ajouter":
+                    p = E.ajouter_persona(data, b)
+                    E.sauver_personas(data)
+                    return self._json({"code": 0, "id": p["id"], "sortie": f"Persona {p['id']} créée."})
+                m = re.match(r"^(P\d{3,})/([a-z]+)$", reste)
+                if not m:
+                    return self._erreur("introuvable", 404)
+                p = E.trouver_persona(data, m.group(1))
+                if not p:
+                    return self._erreur("persona inconnue", 404)
+                action = m.group(2)
+                if action == "modifier":
+                    E.modifier_persona(p, b)
+                    msg = "Persona mise à jour."
+                elif action == "compte":
+                    c = E.compte_persona(p, b.get("plateforme"), b.get("identifiant") or "", b.get("cree_le") or "",
+                                         b.get("statut") or "", b.get("keepass") or "", bool(b.get("utilise")), b.get("url") or "")
+                    if b.get("utilise"):
+                        E.noter_usage(data, p, (E.active() or {}).get("slug") or "-", "compte", c["plateforme"])
+                    msg = f"Compte {c['plateforme']} enregistré."
+                elif action == "griller":
+                    p["statut"], p["grillee_le"], p["raison"] = "grillee", E.horodatage(), b.get("raison") or ""
+                    E.noter_usage(data, p, "-", "grillée", b.get("raison") or "")
+                    msg = "Persona grillée."
+                else:
+                    return self._erreur("action inconnue", 404)
+                E.sauver_personas(data)
+                return self._json({"code": 0, "sortie": msg})
+            except E.ErreurPersona as ex:
+                return self._erreur(str(ex))
 
     def _depot(self, slug, q):
         n = int(self.headers.get("Content-Length") or 0)

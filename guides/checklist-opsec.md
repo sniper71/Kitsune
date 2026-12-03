@@ -13,6 +13,7 @@
 
 ## Identité
 - [ ] La persona est dédiée à cette enquête et n'a jamais servi ailleurs
+- [ ] `enquete persona verifier` ne signale aucune alerte
 - [ ] Ses identifiants sont dans KeePassXC, pas dans le navigateur
 - [ ] Le numéro et l'e-mail de la persona ne sont pas liés à moi
 - [ ] La photo de profil de la persona n'est pas une vraie personne retrouvable par recherche inversée

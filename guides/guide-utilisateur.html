@@ -50,6 +50,7 @@ a{color:var(--rouge-doux)}
   <a href="#interface">L'interface Kitsune</a>
   <a href="#bureau">Le bureau</a>
   <a href="#enquete">Une enquête de A à Z</a>
+  <a href="#personas">Les personas</a>
   <a href="#chiffrement">Enquêtes chiffrées</a>
   <a href="#panique">Le bouton panique</a>
   <a href="#garde-fous">Les garde-fous</a>
@@ -135,7 +136,8 @@ a{color:var(--rouge-doux)}
   <p>Icône <b>Nouvelle enquête</b>. Kitsune vous demande :</p>
   <ul>
     <li>le <b>type de cible</b> : personne, pseudo, e-mail, téléphone, domaine, image ou organisation ;</li>
-    <li>la <b>persona</b> utilisée, une identité fictive réservée à cette enquête ;</li>
+    <li>la <b>persona</b> utilisée, une identité fictive réservée à cette enquête : choisissez-la dans la liste de vos personas.
+      Son pays de sortie et son interface VPN sont repris automatiquement ;</li>
     <li>le <b>pays de sortie VPN</b> attendu (ex. <code>FR</code>) : Kitsune refusera d'ouvrir l'enquête depuis un autre pays ;</li>
     <li>le <b>sélecteur de départ</b> : le pseudo, l'e-mail ou le domaine à partir duquel vous commencez ;</li>
     <li><b>Chiffrer cette enquête</b> (recommandé) : choisissez un mot de passe, voir <a href="#chiffrement">Enquêtes chiffrées</a>.</li>
@@ -197,6 +199,34 @@ enquete rapport --ouvrir</code></pre>
   <h3>8. Archiver</h3>
 <pre><code>enquete archiver mon-enquete --chiffrer</code></pre>
   <p>L'enquête est compressée et chiffrée par un mot de passe. Conservez-le dans votre coffre.</p>
+</section>
+
+<section id="personas">
+  <h2>Les personas</h2>
+  <p>Une <b>persona</b> (ou « sock puppet ») est une identité fictive utilisée pour consulter des contenus réservés aux membres
+  d'une plateforme, sans exposer votre identité. La plupart des erreurs d'OPSEC viennent de personas mal cloisonnées :
+  Kitsune les centralise et les surveille. Bouton <b>Personas</b> de l'interface, ou <code>enquete persona</code>.</p>
+  <ul>
+    <li><b>Répertoire chiffré</b> : à la première ouverture, créez-le avec un mot de passe. Comme une enquête, il est verrouillé par le bouton panique.</li>
+    <li><b>Fiche</b> : nom, date de naissance et ville fictives, pays et sortie VPN, e-mail, téléphone, origine de la photo, récit de couverture.</li>
+    <li><b>Comptes</b> : plateforme, identifiant, date de création (l'âge s'affiche), statut (actif, à réchauffer, suspendu, grillé),
+      <b>nom de l'entrée KeePassXC</b> (jamais le mot de passe). Le bouton « Utilisé » note une utilisation.</li>
+    <li><b>Alertes de cloisonnement</b>, à la fois dans le répertoire et à l'ouverture de chaque session :
+      <ul>
+        <li>la même persona sert dans deux enquêtes en cours ;</li>
+        <li>deux personas partagent un e-mail, un téléphone ou une photo ;</li>
+        <li>le pays de la persona diffère de la sortie VPN de l'enquête ;</li>
+        <li>un compte est inactif depuis plus de 30 jours (à « réchauffer » par une activité banale) ;</li>
+        <li>la photo n'a pas encore été vérifiée par recherche inversée.</li>
+      </ul></li>
+    <li><b>À l'ouverture d'une session</b>, Kitsune rappelle la persona et ses comptes, les affiche dans le tableau de bord du navigateur,
+      et note l'usage dans l'historique.</li>
+    <li><b>Griller</b> une persona dès qu'elle a pu être repérée (compte bloqué, interaction accidentelle, demande de vérification).
+      Elle ne pourra plus ouvrir de session, et Kitsune liste les enquêtes exposées, que la cible a pu relier entre elles.</li>
+  </ul>
+  <p class="astuce"><b>Cadre :</b> les personas servent à la <b>consultation passive</b>. Jamais l'identité ni la photo d'une personne réelle
+  (utilisez un visage généré, puis vérifiez-le par recherche inversée), aucune interaction avec la cible, aucune création automatisée de comptes.
+  Les plateformes interdisent souvent les faux comptes dans leurs conditions d'utilisation : à vous d'en mesurer les conséquences dans votre cadre légal.</p>
 </section>
 
 <section id="chiffrement">
@@ -295,6 +325,9 @@ enquete rapport --ouvrir</code></pre>
     <tr><td><code>enquete deverrouiller NOM</code> / <code>verrouiller NOM</code></td><td>ouvrir / refermer le coffre d'une enquête chiffrée</td></tr>
     <tr><td><code>enquete chiffrer NOM</code></td><td>chiffrer une enquête existante</td></tr>
     <tr><td><code>enquete outils</code></td><td>santé des outils</td></tr>
+    <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
+    <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
+    <tr><td><code>enquete persona griller P001</code></td><td>griller une persona repérée</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>panique</td></tr>
     <tr><td><code>enquete checklist</code></td><td>checklist de sécurité complète</td></tr>
     <tr><td><code>enquete guide</code></td><td>tous les guides de méthode</td></tr>
@@ -313,6 +346,9 @@ enquete rapport --ouvrir</code></pre>
   <h3>Où sont mes fichiers ?</h3>
   <p>Dans <b>Mes enquêtes</b>. Chaque enquête a ses dossiers <code>notes</code>, <code>preuves</code>,
   <code>captures</code>, <code>exports</code> (scans, rapports) et <code>navigateur/Downloads</code>.</p>
+  <h3>« La persona est GRILLÉE » à l'ouverture d'une session.</h3>
+  <p>Cette identité a pu être repérée. Créez une nouvelle persona, puis modifiez l'enquête pour l'utiliser, ou ouvrez une nouvelle enquête.
+  Ne réutilisez jamais une persona grillée, même pour une autre cible.</p>
   <h3>J'ai oublié le mot de passe d'une enquête chiffrée.</h3>
   <p>Sans la clé de secours affichée à la création, l'enquête est irrécupérable. Avec elle, un utilisateur avancé peut réinitialiser le mot de passe
   (<code>gocryptfs -passwd -masterkey=CLÉ ~/Enquetes/.coffres/NOM</code>).</p>

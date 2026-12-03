@@ -24,6 +24,12 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Une seule enquête ouverte à la fois.
 - Kill-switch nftables : rien ne sort hors VPN.
 
+**Personas (sock puppets)**
+- Répertoire central chiffrable (`enquete persona`, bouton « Personas » de l'interface) : fiche d'identité fictive, comptes par plateforme (âge, statut, entrée KeePassXC, jamais de mot de passe), historique d'usage.
+- Alertes de cloisonnement : persona partagée entre enquêtes, e-mail, téléphone ou photo commun, pays différent de la sortie VPN, compte dormant à réchauffer, photo non vérifiée.
+- Intégration aux enquêtes : choix dans une liste à la création (pays et VPN repris), contrôles et rappel des comptes à l'ouverture, persona **grillée** bloquée, enquêtes exposées listées.
+- Volontairement exclus : la création automatisée de comptes et le contournement des vérifications. Le guide rappelle le cadre (consultation passive, aucune personne réelle).
+
 **Sécurité des données**
 - **Enquêtes chiffrées** (gocryptfs, AES-256) : chaque enquête peut être rangée dans un coffre, verrouillé à chaque fermeture de session. Une clé de secours est affichée une seule fois à la création. `enquete deverrouiller`, `verrouiller`, `chiffrer` (conversion d'une enquête existante).
 - **Bouton panique** (Ctrl+Alt+P, icône PANIQUE, bouton de l'interface) : ferme tous les navigateurs d'enquête, arrête l'interface, verrouille toutes les enquêtes chiffrées, vide le presse-papiers et verrouille l'écran.
@@ -156,6 +162,8 @@ enquete archiver dupont-fraude --chiffrer
 | `deverrouiller NOM` · `verrouiller NOM\|--tout` | ouvrir / refermer le coffre d'une enquête chiffrée |
 | `chiffrer NOM` | convertir une enquête en clair en enquête chiffrée |
 | `outils` | santé des outils OSINT |
+| `persona [liste\|ajouter\|voir\|modifier\|compte\|griller\|verifier]` | gérer les personas et leurs comptes |
+| `persona init [--chiffrer]` · `deverrouiller` · `verrouiller` · `chiffrer` | répertoire des personas |
 | `chrono [DATE "événement"]` | lister ou compléter la chronologie |
 | `graphe` · `rapport [--avec-opsec] [--ouvrir]` | graphe des liens · rapport HTML |
 | `note "texte"` | ligne de journal horodatée |
