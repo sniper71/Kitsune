@@ -55,7 +55,7 @@ suppr() {
   local p
   for p in "$@"; do
     case "$p" in
-      "$H"/?*|/root/?*|/var/?*|/tmp/?*|/etc/wireguard/?*|/etc/openvpn/client/?*|/etc/ssh/ssh_host_*|/opt/kitsune/outils/?*) ;;
+      "$H"/?*|/root/?*|/var/?*|/tmp/?*|/etc/wireguard/?*|/etc/openvpn/client/?*|/etc/kitsune/vpn-isoles/?*|/etc/ssh/ssh_host_*|/opt/kitsune/outils/?*) ;;
       *) alerte "suppression refusée (hors zone) : $p"; continue ;;
     esac
     [[ -e "$p" || -L "$p" ]] || continue
@@ -97,7 +97,7 @@ if command -v nmcli >/dev/null; then
     esac
   done < <(nmcli -t -f UUID,TYPE,NAME connection show 2>/dev/null)
 fi
-suppr /etc/wireguard/* /etc/openvpn/client/*
+suppr /etc/wireguard/* /etc/openvpn/client/* /etc/kitsune/vpn-isoles/*   # clés privées WireGuard (VPN principal et VPN isolés)
 if grep -rlsE '^\s*(private-key|psk)=' /etc/NetworkManager/system-connections/ >/dev/null 2>&1; then
   alerte "des connexions NetworkManager contiennent encore des secrets : $(grep -rlsE '^\s*(private-key|psk)=' /etc/NetworkManager/system-connections/ | xargs -n1 basename | tr '\n' ' ')"
 fi

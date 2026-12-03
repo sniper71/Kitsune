@@ -54,6 +54,10 @@ a{color:var(--rouge-doux)}
   <a href="#tracabilite">Traçabilité et preuves</a>
   <a href="#methode">Croiser, chercher, surveiller</a>
   <a href="#cles">Clés API</a>
+  <a href="#geoloc">Géolocaliser une photo</a>
+  <a href="#equipe">Sauvegarder, transmettre</a>
+  <a href="#isole">Plusieurs enquêtes à la fois</a>
+  <a href="#ia">Résumés par IA locale</a>
   <a href="#documents">Documents de la cible</a>
   <a href="#raccourcis">Raccourcis clavier</a>
   <a href="#personas">Les personas</a>
@@ -112,6 +116,8 @@ a{color:var(--rouge-doux)}
     <li><b>Chronologie</b>, <b>Graphe</b> des liens, <b>Notes</b> et <b>fiche persona</b> (Ctrl+S pour enregistrer), <b>Rapports</b>, <b>Journal</b>.</li>
     <li>À l'accueil, le panneau <b>Santé des outils</b> indique quels outils fonctionnent encore, et la carte <b>Clés API</b> gère vos clés de services.</li>
     <li>À gauche, <b>Formation</b> : les exercices guidés.</li>
+    <li>En haut d'une enquête, <b>Réglages</b> : changer son nom, sa couleur, sa persona, son pays, son VPN ou l'empreinte du navigateur. L'en-tête affiche aussi le <b>temps passé</b>.</li>
+    <li>En haut à droite, <b>EN</b> passe l'interface en anglais (bêta) ; <b>FR</b> revient au français.</li>
     <li>En haut à droite, le bouton rouge <b>PANIQUE</b> (voir plus bas).</li>
   </ul>
   <p class="astuce">L'interface fonctionne uniquement sur votre machine (adresse 127.0.0.1) et est protégée par une clé secrète :
@@ -229,6 +235,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       le destinataire pourra prouver que le rapport n'a pas été modifié. Communiquez-lui l'empreinte de votre clé par un autre canal (<code>enquete signature</code>) ;</li>
     <li><b>Horodatage certifié</b> : une autorité indépendante atteste la date du registre et du rapport (voir <a href="#tracabilite">Traçabilité</a>).</li>
   </ul>
+  <p><b>Avant de livrer</b>, regardez le <b>Contrôle qualité</b> en haut de l'onglet Rapports (<code>enquete controle</code>) : il signale ce qui affaiblit
+  le dossier (cadre non rempli, preuves sans source, pistes non cotées, registre pas horodaté depuis les derniers ajouts…) et donne une note sur 100.</p>
   <p>Pour partager vos pistes avec d'autres outils : boutons <b>Gephi / yEd</b>, <b>Maltego</b> et <b>MISP</b> en bas de l'onglet Rapports (<code>enquete exporter graphml|maltego|misp</code>).</p>
 
   <h3>8. Archiver</h3>
@@ -305,6 +313,58 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li>Dans un terminal, <code>eval "$(enquete cles env)"</code> les rend disponibles aux outils lancés à la main.</li>
     <li>Une clé est liée à un compte : créez ce compte avec une <b>persona</b>, jamais avec votre identité.</li>
   </ul>
+</section>
+
+<section id="geoloc">
+  <h2>Géolocaliser une photo</h2>
+  <p>Onglet <b>Carte</b>, rubrique « Aide à la géolocalisation » :</p>
+  <ul>
+    <li><b>Le soleil et les ombres</b> : indiquez un lieu supposé et une date. Kitsune calcule, sur votre machine, la position du soleil et la direction
+      et la longueur des ombres heure par heure. Comparez avec les ombres de la photo (sur une vue satellite orientée nord) pour confirmer un lieu ou estimer l'heure.
+      En ligne de commande : <code>enquete soleil 48.69 6.18 2024-07-14 --ombre 90</code> donne les heures où les ombres pointent vers l'est.</li>
+    <li><b>Overpass Turbo</b> : des requêtes prêtes à l'emploi pour trouver une combinaison d'éléments (une église près d'un pont, une enseigne lue sur la photo…).
+      <b>Copiez le lien et ouvrez-le dans le navigateur de l'enquête</b>, placez la carte sur la zone suspectée : la recherche porte sur la vue affichée.</li>
+    <li><b>Recherche inversée</b> : bouton à côté de chaque image de l'onglet Preuves. L'image est copiée dans les Téléchargements du navigateur de l'enquête,
+      prête à être déposée dans Google Lens, Yandex, Bing et TinEye. Yandex excelle sur les lieux et les visages, TinEye retrouve la première apparition.</li>
+  </ul>
+</section>
+
+<section id="equipe">
+  <h2>Sauvegarder, transmettre</h2>
+  <ul>
+    <li><b>Sauvegarde</b> (carte de l'accueil, <code>enquete sauvegarder</code>) : branchez une clé USB (dans VirtualBox : <i>Périphériques → USB</i>), choisissez un mot de passe :
+      toutes vos enquêtes, vos personas et vos clés API sont copiées dans une archive chiffrée. Les enquêtes chiffrées y restent chiffrées.
+      Kitsune vous rappelle de sauvegarder si la dernière date de plus de 7 jours. Restauration : <code>enquete restaurer FICHIER</code>.</li>
+    <li><b>Transmettre une enquête</b> à un collègue qui utilise Kitsune : il vous envoie sa clé publique (<code>enquete signature exporter</code>),
+      vous choisissez ce fichier dans l'onglet Rapports, « Transmettre l'enquête à un collègue ». Le paquet <code>.kitsune</code> est chiffré pour lui seul et signé par vous.
+      Il le reçoit par la carte « Sauvegarde » de l'accueil (« Recevoir une enquête ») : Kitsune vérifie votre signature et que le registre des preuves est identique.
+      Pour que la signature soit reconnue, il importe une fois votre clé publique : <code>enquete signature importer VOTRE-CLE.asc</code>.
+      Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.</li>
+  </ul>
+</section>
+
+<section id="isole">
+  <h2>Plusieurs enquêtes à la fois (VPN isolé, expérimental)</h2>
+  <p>Normalement, une seule enquête est ouverte à la fois, car toutes passent par le même VPN. Avec un <b>VPN isolé</b>, une enquête reçoit son propre tunnel WireGuard,
+  dans un espace réseau séparé : son navigateur ne peut sortir que par ce tunnel (si le tunnel tombe, il n'a plus Internet, sans fuite possible),
+  et vous pouvez ouvrir en même temps d'autres enquêtes avec d'autres sorties.</p>
+  <ol class="etapes">
+    <li>Téléchargez chez votre fournisseur un fichier WireGuard supplémentaire (avec une ligne <code>DNS</code>) et rangez-le :
+      <code>sudo kitsune-netns importer ~/Téléchargements/de-berlin.conf vpn-de</code></li>
+    <li>Dans les <b>Réglages</b> de l'enquête, choisissez <b>VPN isolé : vpn-de</b> (ou <code>enquete modifier -e NOM --vpn-isole vpn-de</code>).</li>
+    <li>Ouvrez la session : Kitsune monte le tunnel, vérifie l'IP et le pays de sortie, puis lance le navigateur dedans. Fermez avec « Fermer la session »
+      (<code>enquete fermer -e NOM</code>) : le tunnel est détruit.</li>
+  </ol>
+  <p class="astuce">Seul le navigateur de l'enquête passe par le tunnel isolé : les scans en ligne de commande utilisent toujours le VPN principal.</p>
+</section>
+
+<section id="ia">
+  <h2>Résumés par IA locale (option)</h2>
+  <p>Si Kitsune a été installé avec <code>sudo bash install.sh --avec-ia</code> (environ 2 Go), un bouton <b>Résumer</b> apparaît à côté des fichiers texte
+  (pages capturées, résultats de scans), et l'onglet Notes propose un <b>brouillon de synthèse</b> de toute l'enquête. Le modèle d'IA tourne sur votre machine :
+  rien n'est envoyé en ligne. Comptez une à quelques minutes par résumé.</p>
+  <p class="astuce">Une IA peut se tromper ou oublier : ses brouillons sont rangés à part (<code>exports/resumes</code>), ne sont jamais des preuves,
+  et chaque affirmation doit être vérifiée dans les sources.</p>
 </section>
 
 <section id="raccourcis">
@@ -456,6 +516,12 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><code>enquete traduire FICHIER</code></td><td>traduction locale</td></tr>
     <tr><td><code>enquete cles</code></td><td>coffre des clés API</td></tr>
     <tr><td><code>enquete formation</code></td><td>exercices guidés</td></tr>
+    <tr><td><code>enquete modifier --empreinte pays</code></td><td>changer les réglages d'une enquête</td></tr>
+    <tr><td><code>enquete controle</code></td><td>contrôle qualité avant le rapport</td></tr>
+    <tr><td><code>enquete sauvegarder</code> · <code>enquete restaurer FICHIER</code></td><td>sauvegarde chiffrée</td></tr>
+    <tr><td><code>enquete transmettre --pour CLE.asc</code> · <code>enquete recevoir FICHIER</code></td><td>envoyer / recevoir une enquête</td></tr>
+    <tr><td><code>enquete soleil LAT LON DATE</code> · <code>enquete overpass</code></td><td>géolocalisation</td></tr>
+    <tr><td><code>enquete resumer</code></td><td>brouillon de synthèse par IA locale</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
     <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
     <tr><td><code>enquete persona griller P001</code></td><td>griller une persona repérée</td></tr>
@@ -508,6 +574,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <p>Il faut Internet (par le VPN) pour joindre l'autorité d'horodatage. Vérifiez le VPN et réessayez ; rien n'est perdu, le registre reste vérifiable.</p>
   <h3>La veille ne signale jamais rien.</h3>
   <p>Elle ne tourne que si le VPN est actif et l'enquête déverrouillée, à l'intervalle choisi. « Contrôler maintenant » (onglet Pistes) force un contrôle.</p>
+  <h3>Le navigateur de l'enquête s'ouvre puis se ferme aussitôt.</h3>
+  <p>Kitsune affiche maintenant les derniers messages de Firefox, et garde le détail dans <code>~/.local/state/kitsune/navigateur-NOM.log</code>.
+  Envoyez ce fichier à la personne qui maintient votre Kitsune.</p>
+  <h3>Ma clé USB n'apparaît pas dans « Sauvegarde ».</h3>
+  <p>Dans VirtualBox, menu <i>Périphériques → USB</i>, cochez la clé pour la donner à la VM. Elle apparaît alors dans la liste ; sinon, tapez son dossier (souvent <code>/media/osint/NOM</code>).</p>
+  <h3>« Signature NON VÉRIFIÉE » à la réception d'une enquête.</h3>
+  <p>Vous n'avez pas encore la clé publique de l'expéditeur : <code>enquete signature importer SA-CLE.asc</code>, vérifiez son empreinte avec lui par téléphone, puis recevez à nouveau le paquet.</p>
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>

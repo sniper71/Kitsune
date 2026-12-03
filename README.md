@@ -22,7 +22,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Chaque enquête a son propre profil Firefox, enfermé par firejail : le navigateur ne voit que le dossier de l'enquête.
 - **Navigateur cohérent avec le pays de sortie** (mode d'empreinte « pays », par défaut) : fuseau horaire et langue suivent le pays du VPN, pour ne pas trahir une IP allemande par une horloge et une langue françaises. La protection anti-empreinte de Firefox reste active pour tout le reste. Modes « uniforme » (UTC, anglais, protection maximale) et « persona » toujours disponibles.
 - Une persona et une sortie VPN (pays, interface) par enquête, contrôlées à chaque ouverture.
-- Une seule enquête ouverte à la fois.
+- Une seule enquête ouverte à la fois… sauf avec un **VPN isolé** (expérimental) : l'enquête reçoit son propre tunnel WireGuard dans un espace réseau séparé (netns). Son navigateur ne peut sortir que par ce tunnel, sans fuite possible s'il tombe, et plusieurs enquêtes peuvent être ouvertes en même temps avec des sorties différentes.
 - Kill-switch nftables : rien ne sort hors VPN.
 
 **Traçabilité**
@@ -55,6 +55,25 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - **Exports** vers Gephi et yEd (GraphML), Maltego (table CSV) et MISP (événement JSON avec marquage TLP).
 - **Traduction locale hors ligne** (Argos Translate) des scans, captures et e-mails : rien n'est envoyé en ligne.
 - **Coffre chiffré des clés API** (Shodan, Hunter, Censys, Numverify, IntelX…) : les clés sont transmises aux seuls outils lancés par Kitsune et n'apparaissent jamais dans les preuves.
+
+**Organisation et qualité**
+- **Réglages modifiables** à tout moment (bouton « Réglages » ou `enquete modifier`) : nom, couleur, persona, pays, VPN, VPN isolé, empreinte.
+- **Temps passé** compté à chaque session, affiché et repris dans le rapport.
+- **Contrôle qualité** avant le rapport : cadre vide, preuves sans source, pistes non cotées, registre non horodaté, téléchargements non versés… avec une note sur 100.
+
+**Sauvegarde et travail en équipe**
+- **Sauvegarde chiffrée** (AES-256) de tout (enquêtes, personas, clés API) vers une clé USB ou un disque externe, restaurable sur un autre poste. Les enquêtes chiffrées restent chiffrées dans la sauvegarde. Rappel sur l'accueil au-delà de 7 jours.
+- **Transmettre une enquête** à un collègue : paquet chiffré pour sa clé, signé par la vôtre ; à la réception, Kitsune vérifie la signature et que le registre des preuves est identique à celui de l'expéditeur. Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.
+
+**Géolocalisation**
+- **Soleil et ombres** : azimut, hauteur et direction des ombres heure par heure, calculés hors ligne, pour dater ou situer une photo.
+- **Overpass Turbo** : requêtes prêtes à l'emploi (église près d'un pont, enseigne lue sur la photo…) à ouvrir dans le navigateur de l'enquête.
+- **Recherche inversée d'image** en un clic depuis une preuve (Google Lens, Yandex, Bing, TinEye, dans le navigateur de l'enquête).
+
+**IA locale (option)**
+- Résumé d'un fichier, ou brouillon de synthèse de l'enquête, par un modèle qui tourne sur la machine (Ollama) : rien n'est envoyé en ligne. `sudo bash install.sh --avec-ia` (~2 Go). Un brouillon d'IA se vérifie point par point.
+
+**Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
 
 **Formation**
 - **Mode formation** : 3 exercices guidés (e-mail d'hameçonnage, photo à géolocaliser, pivot à partir d'un pseudo) sur des cibles entièrement fictives, hors ligne, avec indices et corrigé. Idéal pour débuter, ou pour une école.
@@ -139,7 +158,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 2. Dans les réglages de la VM, **désactivez** le presse-papiers partagé, le glisser-déposer et les dossiers partagés.
 3. Copiez ce dossier dans la VM, puis :
    ```bash
-   sudo bash install.sh              # options : --avec-go  --sans-durcissement  --sans-outils
+   sudo bash install.sh              # options : --avec-ia  --avec-go  --sans-durcissement  --sans-outils
    ```
 4. Redémarrez. **L'assistant de premier démarrage** s'ouvre et vous guide : nouveau mot de passe, import de votre VPN WireGuard, kill-switch, mise à jour, diagnostic, démo.
 
@@ -154,8 +173,8 @@ sudo /opt/kitsune/preparer-image.sh              # pour de vrai (confirmations �
 ```
 
 Le script retire tout ce qui est personnel ou propre à la machine :
-- VPN, clés WireGuard, Wi-Fi enregistrés ;
-- enquêtes, Téléchargements, bases KeePassXC ;
+- VPN, clés WireGuard (y compris celles des VPN isolés), Wi-Fi enregistrés ;
+- enquêtes (y compris les coffres chiffrés), personas, clés API, clé de signature des rapports, Téléchargements, bases KeePassXC ;
 - historiques, caches, profils de navigateur, trousseaux, clés SSH et GPG ;
 - journaux, baux DHCP, identifiant machine (`machine-id`), clés d'hôte SSH (régénérées au démarrage) ;
 - votre nom complet dans le compte et le mot de passe root.
@@ -197,7 +216,7 @@ enquete archiver dupont-fraude --chiffrer
 |---|---|
 | `nouvelle NOM` | créer une enquête (assistant interactif si options absentes ; `--modele tracelabs\|entreprise\|hameconnage\|image`) |
 | `ouvrir NOM` | contrôles puis navigateur isolé (`--essai`, `--forcer`, `--sans-vpn`, `--sans-capture-auto`, `-y`) |
-| `fermer` | clore la session, verser l'historique de navigation aux preuves, signaler les téléchargements non versés |
+| `fermer [-e NOM]` | clore la session (celle de NOM si plusieurs sont ouvertes), verser pages et historique aux preuves |
 | `liste` · `statut` | vue d'ensemble · enquête active, VPN et IP |
 | `ajouter TYPE VALEUR [--lien ID]` | ajouter une piste (pseudo, email, domaine, ip, url…) |
 | `pistes [--tout]` · `marquer ID STATUT` | suivre les pistes (à explorer, en cours, exploré, écarté) |
@@ -218,6 +237,15 @@ enquete archiver dupont-fraude --chiffrer
 | `signature [init\|exporter]` | clé de signature des rapports |
 | `cles [init\|ajouter NOM\|deverrouiller\|verrouiller\|env]` | coffre des clés API |
 | `formation [commencer 1\|repondre 1 q1 "…"\|indice\|corrige]` | exercices guidés |
+| `modifier [--pays DE] [--empreinte pays] [--vpn-isole NOM]…` | réglages d'une enquête existante |
+| `controle` | contrôle qualité du dossier |
+| `sauvegarder [--vers DOSSIER]` · `restaurer FICHIER` | sauvegarde chiffrée · restauration |
+| `transmettre --pour CLE.asc` · `recevoir FICHIER.kitsune` | envoyer / recevoir une enquête |
+| `signature importer CLE.asc` | importer la clé publique d'un collègue |
+| `soleil LAT LON AAAA-MM-JJ [--heure HH:MM] [--ombre 90]` | soleil et ombres |
+| `overpass [MODELE] [--texte X]` | requêtes Overpass Turbo |
+| `recherche-image FICHIER` | recherche inversée dans le navigateur de l'enquête |
+| `resumer [FICHIER]` | résumé / brouillon de synthèse par IA locale |
 | `jetable` | navigateur jetable hors enquête |
 | `rapport --pdf [--signer] [--horodater]` | rapport HTML + PDF, signé, horodaté |
 | `persona [liste\|ajouter\|voir\|modifier\|compte\|griller\|verifier]` | gérer les personas et leurs comptes |
@@ -234,7 +262,7 @@ enquete archiver dupont-fraude --chiffrer
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 
-Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
+Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`, `sudo kitsune-netns importer FICHIER.conf NOM` (VPN isolé).
 
 ## Structure d'une enquête
 
@@ -250,8 +278,9 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 │   └── horodatages/    copies figées du registre et jetons RFC 3161 (.tsr)
 ├── cotations-preuves.csv  cotation A1–F6 des preuves
 ├── surveillance.json   pistes sous veille
+├── temps.csv           durée de chaque session
 ├── captures/           captures de pages (HTML, en-têtes, archive.warc.gz) ; auto/ = navigation enregistrée
-├── exports/            scans/, graphe, rapports (HTML, PDF, .asc), securises/, surveillance/, echanges/, traductions/
+├── exports/            scans/, graphe, rapports (HTML, PDF, .asc), securises/, surveillance/, echanges/, traductions/, resumes/, transmissions/
 └── navigateur/         « $HOME » du navigateur isolé (profil + Downloads)
 ```
 
@@ -270,7 +299,7 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 | `bin/kitsune-ui` · `ui/index.html` | l'interface graphique locale |
 | `systeme/` | scripts du poste : assistant, mises à jour, panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
-| `reseau/` | kill-switch nftables (service systemd + exemple de configuration) |
+| `reseau/` | kill-switch nftables (service systemd + exemple de configuration) ; `kitsune-netns` : VPN isolé par enquête |
 | `firefox/` | durcissement du navigateur, lanceur de recherches, tableau de bord ; `capture/` : extension de capture automatique |
 | `guides/` | guide utilisateur (HTML), méthodologie, OPSEC, fiches par type de cible, boîte à outils |
 | `guides/modeles/` | checklists des modèles d'enquête (Trace Labs, entreprise, hameçonnage, image) |
@@ -286,6 +315,9 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 - `~/.config/kitsune/config.json` : dossier des enquêtes, service de vérification d'IP, noms d'interfaces VPN, VPN obligatoire ou non, firejail.
 
 ## Limites à connaître
+- **VPN isolé** : expérimental. Il demande firejail et une configuration WireGuard complète (avec une ligne `DNS`). Les outils lancés par `enquete scan` passent toujours par le VPN principal ; seul le navigateur de l'enquête utilise le tunnel isolé. La capture d'écran (Impr. écran) et la note rapide (Ctrl+Alt+N) visent l'enquête ouverte sans VPN isolé.
+- **Interface en anglais** : bêta. Les messages renvoyés par les commandes et les guides restent en français.
+- **IA locale** : sur processeur, un résumé prend une à quelques minutes ; donnez 8 Go de mémoire à la VM. Une IA peut se tromper : ses brouillons ne sont jamais des preuves.
 - **Capture automatique** : elle enregistre la page telle qu'elle est affichée au chargement ; pour un fil qui se charge en défilant, faites défiler puis Alt+Maj+K. L'extension est propre à Kitsune et non publiée sur le site de Mozilla : elle n'est installée que dans les profils d'enquête, où la vérification de signature des extensions est désactivée.
 - **Empreinte « pays »** : le fuseau et la langue suivent la sortie VPN, mais la langue de l'interface de Firefox reste celle du système. Pour les sites les plus exigeants, le mode « uniforme » reste le plus discret.
 - **Horodatage** et **veille** passent par Internet (via le VPN) ; la veille ne touche que les enquêtes déverrouillées. Les **traductions** automatiques sont à faire vérifier avant tout usage probant.

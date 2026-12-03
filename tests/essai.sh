@@ -48,6 +48,31 @@ E scan -e formation-01-hameconnage eml "$T/Enquetes/formation-01-hameconnage/mat
 grep -q "203.0.113.45" "$T"/Enquetes/formation-01-hameconnage/exports/scans/*/analyse-eml.txt
 E formation repondre 1 q5 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2 | attendu "Bonne réponse"
 
+etape "Réglages, contrôle qualité, temps passé"
+E modifier -e essai-a --empreinte uniforme --pays FR | attendu "empreinte : pays → uniforme"
+E controle -e essai-a | attendu "Contrôle qualité"
+
+etape "Sauvegarde chiffrée et restauration sur un poste vierge"
+mkdir -p "$T/usb"
+printf 'phrase-de-passe-essai\n' | E sauvegarder --toutes --vers "$T/usb" --mdp-stdin | attendu "Sauvegarde chiffrée"
+V="$T/vierge"; mkdir -p "$V"
+printf 'phrase-de-passe-essai\n' | HOME="$V" XDG_STATE_HOME="$V/etat" XDG_CONFIG_HOME="$V/config" E restaurer "$T"/usb/*.tar.gpg --mdp-stdin | attendu "Restaurée : essai-a"
+
+etape "Transmission chiffrée et signée à un collègue"
+C="$T/collegue"; mkdir -p "$C/config/kitsune"; cp "$XDG_CONFIG_HOME/kitsune/config.json" "$C/config/kitsune/"
+HOME="$C" XDG_STATE_HOME="$C/etat" XDG_CONFIG_HOME="$C/config" E signature init --nom "Collegue" >/dev/null
+( cd "$T" && HOME="$C" XDG_STATE_HOME="$C/etat" XDG_CONFIG_HOME="$C/config" E signature exporter >/dev/null && mv cle-publique-*.asc collegue.asc )
+( cd "$T" && E signature exporter >/dev/null && mv cle-publique-*.asc moi.asc )
+E transmettre -e essai-a --pour "$T/collegue.asc" | attendu "Paquet prêt"
+HOME="$C" XDG_STATE_HOME="$C/etat" XDG_CONFIG_HOME="$C/config" E signature importer "$T/moi.asc" >/dev/null
+HOME="$C" XDG_STATE_HOME="$C/etat" XDG_CONFIG_HOME="$C/config" E recevoir "$T"/Enquetes/essai-a/exports/transmissions/*.kitsune | attendu "Signature valide"
+
+etape "Géolocalisation : soleil, Overpass, recherche inversée"
+E soleil 48.8566 2.3522 2024-06-21 --heure 13:50 | attendu "178"
+E overpass enseigne --texte "Boulangerie" | attendu "overpass-turbo.eu/?Q="
+E formation commencer 2 >/dev/null
+E recherche-image -e formation-02-photo materiel/photo-vacances.jpg | attendu "recherche-inversee"
+
 etape "Interface : démarrage, jeton, accès refusé sans jeton"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null
 read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")

@@ -36,3 +36,5 @@
 - [ ] Avant livraison : registre horodaté et rapport signé (`enquete rapport --signer --horodater`)
 - [ ] Les données personnelles hors périmètre ne sont pas conservées
 - [ ] L'archive finale sera chiffrée
+- [ ] Une sauvegarde chiffrée récente existe (`enquete sauvegarder`), hors de la VM
+- [ ] Toute transmission à un collègue passe par `enquete transmettre` (chiffré pour sa clé, empreinte vérifiée par un autre canal)

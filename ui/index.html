@@ -70,7 +70,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
 .champ{display:flex;flex-direction:column;gap:3px;flex:1;min-width:140px}
 .champ label{font-size:11.5px;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
-input[type=text],input[type=url],input[type=date],input[type=password],select,textarea{background:#0e1014;border:1px solid #2f323b;border-radius:7px;padding:7px 10px;width:100%}
+input[type=text],input[type=url],input[type=date],input[type=time],input[type=number],input[type=password],select,textarea{background:#0e1014;border:1px solid #2f323b;border-radius:7px;padding:7px 10px;width:100%}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--rouge);box-shadow:0 0 0 2px rgba(224,38,58,.2)}
 textarea{font-family:"DejaVu Sans Mono",monospace;font-size:13px;min-height:420px;resize:vertical;line-height:1.5}
 input[type=checkbox]{accent-color:var(--rouge);width:16px;height:16px}
@@ -119,6 +119,8 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 .attrib{position:absolute;right:4px;bottom:2px;font-size:10.5px;background:rgba(255,255,255,.8);color:#333;padding:0 4px;border-radius:3px}
 .alerte-veille{background:#3d2a00;border:1px solid #8a6100;border-radius:10px;padding:12px 16px;margin-bottom:16px}
 .alerte-veille div{margin-top:6px} .veille-on{border-color:#8a6100!important;color:#ffc66d!important}
+ul.cq{list-style:none;padding:0;margin:6px 0} ul.cq li{padding:6px 10px;border-left:3px solid var(--gris);margin:5px 0;background:#ffffff08;border-radius:4px}
+ul.cq li.alerte{border-color:var(--rouge2)} ul.cq li .meta{display:block}
 select.cot{width:auto;min-width:62px;padding:3px 6px;font-family:ui-monospace,monospace}
 .croise{font-size:11.5px;background:#4a2a00;color:#ffc66d;border-radius:8px;padding:1px 7px;margin-left:6px;white-space:nowrap}
 .croise a{color:#ffd690} mark{background:#6b4b00;color:#fff;border-radius:3px;padding:0 2px}
@@ -133,6 +135,7 @@ select.cot{width:auto;min-width:62px;padding:3px 6px;font-family:ui-monospace,mo
   <button class="panique" onclick="panique()" title="Ferme tout, verrouille les enquêtes et l'écran (Ctrl+Alt+P)">PANIQUE</button>
   <button class="btn" onclick="jetable()" title="Vérification rapide hors enquête, tout est effacé à la fermeture">Navigateur jetable</button>
   <button class="btn" onclick="diagnostic()">Diagnostic d'anonymat</button>
+  <button class="btn" id="btn-langue" onclick="changerLangue()" title="English interface (beta) / interface en français">EN</button>
   <button class="btn" onclick="quitter()" title="Arrêter l'interface">Quitter</button>
 </div>
 <div class="corps">
@@ -147,6 +150,10 @@ select.cot{width:auto;min-width:62px;padding:3px 6px;font-family:ui-monospace,mo
 </div>
 <div class="toasts" id="toasts"></div>
 
+<script>
+/* Interface en anglais (bêta) : traduction des textes affichés, appliquée à chaque rendu. Les messages renvoyés par les commandes restent en français. */
+const I18N_EN = {"+ Nouvelle enquête":"+ New investigation","+ Nouvelle persona":"+ New persona","Adresse":"Address","Adresse du profil":"Profile URL","Afficher la carte":"Show map","Afficher la carte télécharge les fonds de carte depuis OpenStreetMap, via votre VPN : le serveur de cartes voit la zone affichée. Les liens ci-dessus s'ouvrent dans ce navigateur, hors du profil d'enquête.":"Showing the map downloads tiles from OpenStreetMap through your VPN: the tile server sees the area displayed. The links above open in this browser, outside the investigation profile.","Aide à la géolocalisation":"Geolocation help","Ajouter":"Add","Ajouter la piste":"Add lead","Ajouter la sélection":"Add selection","Ajouter le compte":"Add account","Ajouter le lieu":"Add place","Ajouter une ligne au journal":"Add a log entry","Analyse du dossier…":"Analysing the case…","Annuler":"Cancel","Archiver":"Archive","Archiver aussi sur la Wayback Machine":"Also archive on the Wayback Machine","Archiver «":"Archive «","Arrêter l'interface":"Stop the interface","Aucun compte.":"No account.","Aucun lieu. Les coordonnées GPS trouvées dans les photos (scan d'image) s'ajoutent automatiquement. Vous pouvez aussi les saisir ci-dessus.":"No place yet. GPS coordinates found in photos (image scan) are added automatically. You can also enter them above.","Aucun rapport généré.":"No report yet.","Aucun résultat.":"No result.","Aucun scan pour l'instant.":"No scan yet.","Aucune alerte de cloisonnement.":"No compartmentation alert.","Aucune clé enregistrée.":"No key stored.","Aucune enquête":"No investigation","Aucune enquête liée.":"No linked investigation.","Aucune fiche : ajoutez une piste de départ dans l'onglet Pistes.":"No target sheet: add a starting lead in the Leads tab.","Aucune nouvelle piste détectée dans ce dossier.":"No new lead detected in this folder.","Aucune persona pour l'instant.":"No persona yet.","Aucune piste. Ajoutez votre point de départ (pseudo, e-mail, domaine…) ci-dessus.":"No lead. Add your starting point (username, e-mail, domain…) above.","Aucune preuve versée.":"No evidence yet.","Brouillon de synthèse de l'enquête":"Draft case summary","Brouillons de l'IA locale":"Local AI drafts","Calculer":"Compute","Capture d'écran":"Screenshot","Capturer":"Capture","Capturer une page":"Capture a page","Carte":"Map","Ce qui s'est passé":"What happened","Cette enquête est chiffrée et verrouillée. Son contenu est illisible sans son mot de passe.":"This investigation is encrypted and locked. Its content cannot be read without its password.","Chaque enquête a son propre navigateur, sa persona, sa sortie VPN, son journal et ses preuves. Rien ne fuit de l'une à l'autre.":"Each investigation has its own browser, persona, VPN exit, log and evidence. Nothing leaks from one to another.","Chargement…":"Loading…","Chiffrer":"Encrypt","Chiffrer cette enquête":"Encrypt this investigation","Chiffrer le répertoire":"Encrypt the directory","Chiffrer le répertoire des personas":"Encrypt the persona directory","Chiffrer «":"Encrypt «","Choisissez la clé publique du collègue, ou un mot de passe de 10 caractères minimum.":"Choose your colleague's public key, or a password of at least 10 characters.","Chronologie":"Timeline","Chronologie vide.":"Empty timeline.","Clé":"Key","Clé de secours de l'enquête":"Investigation recovery key","Clés API":"API keys","Comptes":"Accounts","Confirmation":"Confirmation","Contrôle qualité":"Quality check","Contrôler maintenant":"Check now","Contrôler régulièrement cette piste et signaler ce qui change":"Check this lead regularly and report changes","Contrôles de cloisonnement":"Compartmentation checks","Coordonnées":"Coordinates","Coordonnées (latitude, longitude":"Coordinates (latitude, longitude","Copier":"Copy","Copier le lien":"Copy link","Copiez le lien et ouvrez-le dans le navigateur de l'enquête":"Copy the link and open it in the investigation browser","Cotation":"Grading","Couleur":"Colour","Créer":"Create","Créer le coffre":"Create the vault","Créer le répertoire":"Create the directory","Créer ma première enquête":"Create my first investigation","Créer une version inoffensive (PDF en images) avant toute lecture":"Create a harmless version (PDF made of images) before reading","Créé le":"Created","Date":"Date","Date (AAAA-MM-JJ":"Date (YYYY-MM-DD","Des exercices guidés sur des cibles":"Guided exercises on","Destination":"Destination","Diagnostic d'anonymat":"Anonymity check","Direction et longueur des ombres heure par heure, calculées sur votre machine. Comparez avec les ombres de la photo (vue satellite orientée nord).":"Shadow direction and length hour by hour, computed on your machine. Compare with the shadows in the photo (north-up satellite view).","Documents sécurisés":"Safe documents","Découle de":"Derived from","Déverrouiller":"Unlock","E-mail dédié":"Dedicated e-mail","Empreinte du navigateur":"Browser fingerprint","En cours…":"Running…","Enquête":"Investigation","Enquête créée.":"Investigation created.","Enquête déverrouillée.":"Investigation unlocked.","Enquête reçue":"Investigation received","Enquêtes":"Investigations","Enquêtes chiffrées verrouillées non incluses":"Locked encrypted investigations not included","Enquêtes et historique":"Investigations and history","Enregistrer":"Save","Enregistré.":"Saved.","Entrée KeePassXC (jamais le mot de passe":"KeePassXC entry (never the password","Essayer l'enquête de démonstration":"Try the demo investigation","Exercice":"Exercise","Expression régulière":"Regular expression","Extrait":"Excerpt","Ferme tout, verrouille les enquêtes et l'écran (Ctrl+Alt+P)":"Closes everything, locks investigations and the screen (Ctrl+Alt+P)","Fermer":"Close","Fermer la session":"Close session","Fiabilité de la source (A–F) et crédibilité de l'information (1–6)":"Source reliability (A–F) and information credibility (1–6)","Fiche persona":"Persona sheet","Fiches cibles":"Target sheets","Fichier":"File","Formation":"Training","Fuseau":"Time zone","Gephi / yEd (GraphML":"Gephi / yEd (GraphML","Glissez ici un fichier (capture, page enregistrée, document…":"Drop a file here (screenshot, saved page, document…","Graphe":"Graph","Graphe des pistes pour Gephi ou yEd":"Lead graph for Gephi or yEd","Graphviz n'est pas installé : graphe indisponible.":"Graphviz is not installed: graph unavailable.","Griller":"Burn","Griller la persona":"Burn the persona","Générer un rapport":"Generate report","Hauteur":"Elevation","Heure":"Time","Heure (option":"Time (optional","Horodatage UTC":"UTC timestamp","Horodatage certifié":"Trusted timestamp","IA locale non installée (optionnelle, ~2 Go":"Local AI not installed (optional, ~2 GB","Identifiant":"Username","Identité":"Identity","Inclure l'annexe confidentielle (persona, journal de collecte), pour un usage interne uniquement":"Include the confidential appendix (persona, collection log), for internal use only","Indice":"Hint","Indice : ":"Hint: ","Interface VPN":"VPN interface","Interface arrêtée. Relancez-la depuis l'icône Kitsune du bureau.":"Interface stopped. Restart it from the Kitsune desktop icon.","Jamais de mot de passe ici : utilisez le coffre KeePassXC.":"Never put a password here: use the KeePassXC vault.","Jamais vérifiée.":"Never checked.","Je l'ai rangée dans mon coffre":"I stored it in my vault","Journal":"Log","Kitsune a été mis à jour : la liste des outils a changé. Vérification en cours…":"Kitsune was updated: the tool list changed. Checking…","L'enquête est compressée dans":"The investigation is compressed into","L'image est prête dans le navigateur de l'enquête":"The image is ready in the investigation browser","La même valeur apparaît dans une autre enquête":"The same value appears in another investigation","Lancer le scan":"Run scan","Lancer les contrôles et ouvrir":"Run checks and open","Langue":"Language","Latitude":"Latitude","Le PDF est produit avec le rapport (case « PDF »). Sinon : ouvrez le rapport, puis Fichier → Imprimer → Enregistrer en PDF.":"The PDF is produced with the report (\"PDF\" box). Otherwise: open the report, then File → Print → Save as PDF.","Le contenu de l'enquête est copié dans un coffre chiffré (gocryptfs), puis l'ancienne copie en clair est supprimée. L'enquête sera verrouillée à chaque fermeture de session.":"The investigation is copied into an encrypted vault (gocryptfs), then the plaintext copy is deleted. It will be locked every time the session closes.","Le matériel est dans l'onglet Preuves (dossier":"The material is in the Evidence tab (folder","Le répertoire des personas centralise vos identités fictives : comptes par plateforme, âge, statut, et alertes de cloisonnement (persona partagée entre enquêtes, e-mail commun, pays incohérent, compte dormant…). Les mots de passe restent dans KeePassXC.":"The persona directory centralises your fictitious identities: accounts per platform, age, status, and compartmentation alerts (persona shared between investigations, common e-mail, inconsistent country, dormant account…). Passwords stay in KeePassXC.","Le répertoire des personas est chiffré et verrouillé.":"The persona directory is encrypted and locked.","Le site visé verra votre adresse de sortie VPN.":"The target site will see your VPN exit address.","Les changements s'appliquent à la prochaine ouverture de session et sont notés au journal.":"Changes apply at the next session and are logged.","Les deux mots de passe diffèrent.":"The two passwords differ.","Les outils interrogent les plateformes depuis votre sortie VPN. Les résultats sont rangés, hachés et versés aux preuves automatiquement.":"Tools query platforms from your VPN exit. Results are filed, hashed and added to the evidence automatically.","Les verser":"Add them","Lien copié : collez-le dans le navigateur de l'enquête.":"Link copied: paste it into the investigation browser.","Lié à":"Linked to","Longitude":"Longitude","MISP (JSON":"MISP (JSON","Maltego (CSV":"Maltego (CSV","Marquage TLP":"TLP marking","Marquer comme lu":"Mark as read","Mes enquêtes":"My investigations","Mode panique : navigateurs fermés, enquêtes verrouillées, écran verrouillé.":"Panic mode: browsers closed, investigations locked, screen locked.","Modèle (facultatif":"Template (optional","Mot de passe (10 caractères min.":"Password (10 characters min.","Mot de passe (seulement s'il en a mis un)":"Password (only if one was set)","Mot de passe de l'enquête":"Investigation password","Mot de passe de l'enquête (10 caractères min.":"Investigation password (10 characters min.","Mot de passe de la sauvegarde":"Backup password","Mot de passe des personas":"Persona password","Mot de passe du coffre":"Vault password","Mot de passe du coffre (10 caractères minimum":"Vault password (10 characters minimum","Mot de passe trop court (10 caractères minimum).":"Password too short (10 characters minimum).","Mot de passe trop court.":"Password too short.","Méthode suggérée":"Suggested method","Navigateur jetable":"Disposable browser","Navigateur jetable en cours d'ouverture (contrôle du VPN d'abord). Tout sera effacé à sa fermeture.":"Opening the disposable browser (VPN check first). Everything will be erased when it closes.","Ne pas exiger de VPN (déconseillé, noté au journal":"Do not require a VPN (not recommended, logged","Nom affiché":"Display name","Nom de l'enquête":"Investigation name","Noter":"Log","Noter une utilisation aujourd'hui":"Record a use today","Notes":"Notes","Notes de l'enquête":"Investigation notes","Notes, pistes et chronologie sont confiées à un modèle d'IA qui tourne sur cette machine : rien n'est envoyé en ligne. Un brouillon d'IA se vérifie point par point.":"Notes, leads and timeline are given to an AI model running on this machine: nothing is sent online. An AI draft must be checked point by point.","Nouvelle enquête":"New investigation","Nouvelle persona":"New persona","OUVERTE":"OPEN","Objet de l'enquête":"Purpose of the investigation","Ombre d'un objet de 1 m":"Shadow of a 1 m object","Ombre vers":"Shadow towards","Options avancées":"Advanced options","Orange : à explorer · bleu : en cours · vert : exploré · pointillés : écarté. Les liens se créent avec « Découle de » dans l'onglet Pistes.":"Orange: to explore · blue: in progress · green: explored · dotted: discarded. Links are created with \"Derived from\" in the Leads tab.","Ouvrir":"Open","Ouvrir la session":"Open session","Où et quand ? Le soleil et les ombres":"Where and when? Sun and shadows","PANIQUE":"PANIC","Pages capturées":"Captured pages","Partager avec d'autres outils":"Share with other tools","Passer outre les contrôles bloquants (noté au journal":"Override blocking checks (logged","Pays":"Country","Pays de sortie":"Exit country","Pays de sortie (fuseau et langue du VPN)":"Exit country (VPN time zone and language)","Pays de sortie : fuseau et langue du pays du VPN, cohérents avec l'adresse IP (recommandé":"Exit country: time zone and language of the VPN country, consistent with the IP address (recommended","Persona":"Persona","Persona (identité fictive dédiée":"Persona (dedicated fictitious identity","Persona (langue et fuseau choisis)":"Persona (chosen language and time zone)","Persona : langue et fuseau français (comptes qui doivent « vivre »":"Persona: French language and time zone (accounts that must look alive","Personas":"Personas","Pistes":"Leads","Pistes détectées":"Detected leads","Pièces jointes en quarantaine":"Quarantined attachments","Plateforme":"Platform","Pour qu'un collègue puisse vous envoyer une enquête chiffrée pour vous seul, donnez-lui votre clé publique":"So that a colleague can send you an investigation encrypted for you only, give them your public key","Preuves":"Evidence","Préparer l'image pour Google Lens, Yandex, Bing et TinEye dans le navigateur de l'enquête":"Prepare the image for Google Lens, Yandex, Bing and TinEye in the investigation browser","Préparer le paquet":"Prepare package","Quitter":"Quit","Rapport":"Report","Rapports":"Reports","Recevoir":"Receive","Recevoir une enquête d'un collègue (fichier .kitsune":"Receive an investigation from a colleague (.kitsune file","Recherche":"Search","Recherche inversée":"Reverse search","Rechercher":"Search","Rechercher dans les notes, le journal, les pistes, les scans, les captures et les preuves textuelles":"Search notes, log, leads, scans, captures and text evidence","Recherche…":"Searching…","Registre des preuves":"Evidence register","Repérées automatiquement dans":"Detected automatically in","Requêtes prêtes à l'emploi (ex. « une église à moins de 200 m d'un pont »).":"Ready-made queries (e.g. \"a church less than 200 m from a bridge\").","Retirer":"Remove","Rien de coché.":"Nothing selected.","Rien à signaler : le dossier est prêt.":"Nothing to report: the case is ready.","Réception et vérification…":"Receiving and verifying…","Récit de couverture":"Cover story","Réglages":"Settings","Réglages de «":"Settings of «","Réparer : icône « Mettre à jour Kitsune » (outils en erreur) ou réinstallation (outils absents).":"Fix: \"Update Kitsune\" icon (failing tools) or reinstall (missing tools).","Réponse":"Answer","Résumer":"Summarise","Résumé et entités par l'IA locale (rien ne quitte la machine)":"Summary and entities by the local AI (nothing leaves the machine)","SESSION OUVERTE":"SESSION OPEN","Saisissez d'abord le texte lu sur la photo.":"First type the text read on the photo.","Santé des outils":"Tool health","Sauvegarde":"Backup","Sauvegarder":"Back up","Scanner":"Scan","Scans":"Scans","Service":"Service","Session ouverte":"Session open","Shodan, Hunter, Censys, Numverify… Les clés restent dans un coffre chiffré et ne sont transmises qu'aux outils lancés par Kitsune (jamais écrites dans les preuves).":"Shodan, Hunter, Censys, Numverify… Keys stay in an encrypted vault and are only passed to tools launched by Kitsune (never written to the evidence).","Si vous perdez le mot de passe, cette clé est le":"If you lose the password, this key is the","Signature numérique (GnuPG) + clé publique jointe : le destinataire peut prouver que le rapport n'a pas été modifié":"Digital signature (GnuPG) + attached public key: the recipient can prove the report was not altered","Signer":"Sign","Soleil (azimut":"Sun (azimuth","Soleil sous l'horizon.":"Sun below the horizon.","Source":"Source","Source (URL)":"Source (URL)","Source des fichiers déposés":"Source of dropped files","Statut":"Status","Sélecteur de départ":"Starting selector","Table de liens à importer dans Maltego (Import a 3rd Party Table)":"Link table to import into Maltego (Import a 3rd Party Table)","Taille":"Size","Texte lu sur la photo (enseigne, arrêt…":"Text read on the photo (shop sign, bus stop…","Tous les outils":"All tools","Tout cocher":"Select all","Tout décocher":"Select none","Toutes les enquêtes":"All investigations","Toutes les enquêtes, les personas et les clés API, dans une archive chiffrée (AES-256) sur une clé USB ou un disque externe. Les enquêtes chiffrées y restent chiffrées.":"All investigations, personas and API keys, in an encrypted archive (AES-256) on a USB stick or external drive. Encrypted investigations stay encrypted.","Traduction locale, hors ligne (Argos Translate)":"Local offline translation (Argos Translate)","Traductions":"Translations","Traductions automatiques, faites hors ligne : à faire vérifier avant tout usage probant.":"Machine translations, made offline: have them checked before any evidential use.","Traduire":"Translate","Transmettre l'enquête à un collègue":"Send the investigation to a colleague","Trouver un lieu par ce qu'on voit : Overpass Turbo":"Find a place from what you see: Overpass Turbo","Tunnel WireGuard propre à l'enquête : plusieurs enquêtes peuvent être ouvertes en même temps":"WireGuard tunnel dedicated to the investigation: several investigations can be open at once","Type":"Type","Type de cible":"Target type","Téléchargements /":"Downloads /","Téléchargements à verser":"Downloads to add","URL d'origine (recommandé)":"Source URL (recommended)","URL ou origine":"URL or origin","Une autorité d'horodatage indépendante atteste la date du registre et du rapport":"An independent timestamping authority certifies the date of the register and the report","Une autorité indépendante atteste la date du registre (seule son empreinte est envoyée)":"An independent authority certifies the register's date (only its hash is sent)","Une fiche par piste de départ : tout ce qui en découle (via « Découle de »), regroupé par type, avec la chronologie et les preuves qui le mentionnent.":"One sheet per starting lead: everything derived from it (via \"Derived from\"), grouped by type, with the timeline and evidence that mention it.","Uniforme (UTC, anglais)":"Uniform (UTC, English)","Uniforme : anti-pistage maximal, fuseau UTC, langue anglaise":"Uniform: maximum anti-tracking, UTC time zone, English language","Utilisé":"Used","VPN isolé (expérimental":"Isolated VPN (experimental","Valeur":"Value","Valeur (pour un fichier : chemin, ex. navigateur/Downloads/photo.jpg ou message.eml":"Value (for a file: path, e.g. navigateur/Downloads/photo.jpg or message.eml","Veille : changements détectés":"Watch: changes detected","Veille ✓":"Watching ✓","Veiller":"Watch","Verrouiller":"Lock","Verser":"Add","Version sûre":"Safe version","Versions inoffensives (images) des documents de la cible : lisez celles-ci, jamais les originaux.":"Harmless versions (images) of the target's documents: read these, never the originals.","Ville":"City","Voir":"View","Voir le corrigé":"Show answers","Voir les changements":"View changes","Votre réponse":"Your answer","Vu":"Seen","Vérification rapide hors enquête, tout est effacé à la fermeture":"Quick check outside any investigation, everything is erased on close","Vérifier":"Check","Vérifier les preuves":"Verify evidence","Vérifier maintenant":"Check now","Vérifier à nouveau":"Check again","Yandex est le plus fort sur les visages et les lieux, TinEye retrouve la première apparition, Lens reconnaît objets et textes. Versez aux preuves les résultats utiles.":"Yandex is strongest on faces and places, TinEye finds the first appearance, Lens recognises objects and text. Add useful results to the evidence.","absents":"missing","archivée":"archived","aucun":"none","aucune":"none","autre(s) : voir « Tous les outils ».":"more: see \"All tools\".","autre(s), onglet Preuves":"more, Evidence tab","chiffrée":"encrypted","chiffrée, verrouillée":"encrypted, locked","choisissez-le":"choose it","coffre":"vault","comptes":"accounts","créée le":"created","en erreur":"failing","enquête(s":"investigation(s","entièrement fictives":"entirely fictitious targets","essai(s":"attempt(s","et marquée comme archivée. Le dossier de travail est conservé.":"and marked as archived. The working folder is kept.","ex. Julie Martin":"e.g. Julie Martin","ex. Profil LinkedIn trouvé, cohérent avec la ville":"e.g. LinkedIn profile found, consistent with the city","ex. dupont-fraude":"e.g. smith-fraud","ex. jdupont75, j.dupont@exemple.fr…":"e.g. jsmith75, j.smith@example.com…","ex. un pseudo, un numéro, un nom de rue…":"e.g. a username, a number, a street name…","fichier(s":"file(s","fichier(s) téléchargé(s) dans le navigateur de l'enquête ne sont pas encore dans les preuves.":"file(s) downloaded in the investigation browser are not in the evidence yet.","fictive":"fictitious","gocryptfs n'est pas installé.":"gocryptfs is not installed.","il sera horodaté, haché et versé aux preuves.":"it will be timestamped, hashed and added to the evidence.","moyen de récupérer l'enquête. Copiez-la maintenant dans votre coffre KeePassXC : elle ne sera plus jamais affichée.":"way to recover the investigation. Copy it now into your KeePassXC vault: it will never be shown again.","navigateur de l'enquête":"investigation browser","opérationnels":"working","ou":"or","ouvrez chaque moteur et déposez-y l'image (icône appareil photo":"open each engine and drop the image there (camera icon","pas dans cette interface), puis placez la carte sur la zone suspectée : la recherche porte sur la vue affichée.":"not in this interface), then move the map to the suspected area: the query searches the visible area.","persona":"persona","piste(s) sous veille : contrôle automatique chaque heure quand le VPN est actif et l'enquête déverrouillée.":"lead(s) watched: automatic check every hour when the VPN is up and the investigation unlocked.","piste(s) écartée(s":"discarded lead(s","pistes ouvertes":"open leads","point de départ":"starting point","pour la consultation passive. Jamais l'identité ni la photo d'une personne réelle. Une persona ne sert qu'à une enquête.":"for passive browsing. Never the identity or photo of a real person. One persona serves one investigation only.","preuve(s":"evidence item(s","preuves":"evidence items","pseudo, e-mail, domaine…":"username, e-mail, domain…","recommandé":"recommended","réponse(s) trouvée(s":"answer(s) found","seul":"only","sortie":"exit","sortie attendue":"expected exit","terminé":"done","utilisé":"used","vérifiée le":"checked on","wg-fr (option)":"wg-fr (optional)","© contributeurs OpenStreetMap":"© OpenStreetMap contributors","À faire dès qu'une persona a pu être repérée (compte bloqué, interaction accidentelle, vérification demandée…). Elle ne pourra plus ouvrir de session. Les enquêtes où elle a servi sont listées : la cible a pu les relier entre elles.":"Do this as soon as a persona may have been spotted (account blocked, accidental interaction, verification requested…). It will no longer be able to open a session. The investigations where it was used are listed: the target may have linked them.","Âge":"Age","Événement":"Event","Événement MISP : partage d'indicateurs entre équipes":"MISP event: sharing indicators between teams","élément(s) relié(s":"linked item(s","événement(s":"event(s","… et":"… and","… ou un mot de passe convenu":"… or an agreed password","← Toutes les personas":"← All personas","✓ trouvé":"✓ found","Personne physique (nom, prénom, entourage)":"Person (name, relatives)","Pseudonyme / nom d'utilisateur":"Username / handle","Adresse e-mail":"E-mail address","Numéro de téléphone":"Phone number","Nom de domaine, site web, infrastructure":"Domain, website, infrastructure","Image ou vidéo (géolocalisation, vérification)":"Image or video (geolocation, verification)","Entreprise, association, organisation":"Company, association, organisation","à explorer":"to explore","en cours":"in progress","exploré":"explored","écarté":"discarded","Persona :":"Persona:","sortie :":"exit:","À corriger":"To fix","Conseil":"Tip","temps passé":"time spent","empreinte":"fingerprint","Pseudo":"Username","E-mail":"E-mail","Téléphone":"Phone","Domaine":"Domain","Image (fichier)":"Image (file)","Organisation":"Organisation","Adresse crypto":"Crypto address","E-mail reçu (fichier .eml)":"Received e-mail (.eml file)","Audio / vidéo (fichier)":"Audio / video (file)","Navigation enregistrée automatiquement":"Automatically recorded browsing","Horodatages certifiés (RFC 3161)":"Trusted timestamps (RFC 3161)","Formation —":"Training —","Exercice réussi !":"Exercise completed!","Corrigé":"Answers","jamais sauvegardé":"never backed up","dernière :":"last:","Le PDF est produit avec le rapport":"The PDF is produced with the report","Recherche inversée d'image":"Reverse image search","aussi dans":"also in","— (point de départ)":"— (starting point)","point de départ)":"starting point)","empreinte pays":"fingerprint: country","empreinte uniforme":"fingerprint: uniform","empreinte persona":"fingerprint: persona"};
+</script>
 <script>
 "use strict";
 const JETON = "{{JETON}}";
@@ -261,7 +268,7 @@ function rendreAccueil() {
       <p>Chaque enquête a son propre navigateur, sa persona, sa sortie VPN, son journal et ses preuves. Rien ne fuit de l'une à l'autre.</p>
       <button class="btn p" onclick="fenetreNouvelle()">Créer ma première enquête</button>
       <button class="btn" onclick="tache(poste('/api/demo'))">Essayer l'enquête de démonstration</button></div>
-      <div style="max-width:820px;margin:auto">${blocSante()}${blocCles()}</div>`;
+      <div style="max-width:820px;margin:auto">${blocSante()}${blocCles()}${blocSauvegarde()}</div>`;
     return;
   }
   $("contenu").innerHTML = `<h2 style="margin-top:0">Mes enquêtes</h2>
@@ -271,7 +278,7 @@ function rendreAccueil() {
         <div class="meta">${h(S.etat.types[e.type] || e.type || "")}</div>
         <div class="meta">Persona : ${h(e.persona || "aucune")} · sortie : ${h(e.pays || "libre")}${e.statut === "archivee" ? " · <b>archivée</b>" : ""}</div>
         <div class="chiffres">${e.verrouillee ? `<span>${CADENAS} chiffrée, verrouillée</span>` : `<span><b>${e.pistes}</b> pistes ouvertes</span><span><b>${e.preuves}</b> preuves</span>${e.chiffree ? `<span>${CADENAS} chiffrée</span>` : ""}`}</div>
-      </div>`).join("")}</div>${blocSante()}${blocCles()}`;
+      </div>`).join("")}</div>${blocSauvegarde()}${blocSante()}${blocCles()}`;
 }
 
 /* ------------------------------------------------------------------ enquête verrouillée */
@@ -411,6 +418,44 @@ function fenetreChiffrerPersonas() {
     v.remove(); tache(posteP("chiffrer", { mdp: a })); };
 }
 
+/* ------------------------------------------------------------------ sauvegarde et réception */
+function blocSauvegarde() {
+  const s = S.etat.sauvegarde || {}, der = s.derniere;
+  const jours = der ? Math.floor((Date.now() - Date.parse(der.date.replace(" UTC", "Z").replace(" ", "T"))) / 864e5) : null;
+  const alerte = !der || jours > 7;
+  return `<div class="carte" style="margin-top:22px${alerte ? ";border-color:#8a6100" : ""}"><h3>Sauvegarde
+      <span style="margin-left:auto;font-size:12.5px;font-weight:400;color:${alerte ? "#ffc66d" : "var(--gris)"}">${der ? `dernière : ${h(der.date)}${jours > 7 ? ` (il y a ${jours} jours)` : ""}` : "jamais sauvegardé"}</span></h3>
+    <p class="meta">Toutes les enquêtes, les personas et les clés API, dans une archive chiffrée (AES-256) sur une clé USB ou un disque externe. Les enquêtes chiffrées y restent chiffrées.</p>
+    <form class="form" id="f-sauv"><div class="champ" style="flex:2"><label>Destination</label><input type="text" name="vers" list="dl-supports" required
+        value="${h((s.supports || [])[0] || "")}" placeholder="${(s.supports || []).length ? "" : "Branchez une clé USB (Périphériques → USB dans VirtualBox)"}">
+      <datalist id="dl-supports">${(s.supports || []).map(x => `<option value="${h(x)}">`).join("")}</datalist></div>
+      <div class="champ"><label>Mot de passe de la sauvegarde</label><input type="password" name="mdp" minlength="10" required autocomplete="new-password"></div>
+      <div class="champ"><label>Confirmation</label><input type="password" name="mdp2" required autocomplete="new-password"></div>
+      <button class="btn p">Sauvegarder</button></form>
+    <details style="margin-top:10px"><summary>Recevoir une enquête d'un collègue (fichier .kitsune)</summary>
+      <form class="form" id="f-recv" style="margin-top:8px"><div class="champ" style="flex:2"><input type="file" name="f" accept=".kitsune" required></div>
+        <div class="champ"><input type="password" name="mdp" placeholder="Mot de passe (seulement s'il en a mis un)"></div>
+        <button class="btn">Recevoir</button></form>
+      <p class="meta">Pour qu'un collègue puisse vous envoyer une enquête chiffrée pour vous seul, donnez-lui votre clé publique : <code>enquete signature exporter</code>.
+      Restaurer une sauvegarde : <code>enquete restaurer FICHIER</code>.</p></details></div>`;
+}
+document.addEventListener("submit", async e => {
+  if (e.target.id === "f-sauv") {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    if (f.mdp !== f.mdp2) return toast("Les deux mots de passe diffèrent.", true);
+    tache(poste("/api/sauvegarde", { vers: f.vers, mdp: f.mdp }));
+  } else if (e.target.id === "f-recv") {
+    e.preventDefault(); const fic = e.target.f.files[0], mdp = e.target.mdp.value; if (!fic) return;
+    const ent = { "X-Kitsune": JETON }; if (mdp) ent["X-Kitsune-Mdp"] = encodeURIComponent(mdp);
+    toast("Réception et vérification…");
+    try { const r = await fetch("/api/recevoir", { method: "POST", headers: ent, credentials: "same-origin", body: fic });
+      const j = await r.json(); if (!r.ok) throw new Error(nettoyer(j.sortie || j.erreur || "échec"));
+      fenetre(`<h3>Enquête reçue</h3><pre class="sortie">${h(nettoyer(j.sortie))}</pre><div class="pied"><button class="btn p" onclick="this.closest('.voile').remove()">Fermer</button></div>`);
+      await rafraichir(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+
 /* ------------------------------------------------------------------ coffre des clés API */
 const posteC = (c, corps) => poste("/api/cles/" + c, corps);
 async function actC(c, corps) {
@@ -479,13 +524,14 @@ function rendreEnquete() {
     <div class="tete"><div class="bande" style="background:${h(m.couleur_hex)}"></div>
       <div><h2>${h(m.nom)} ${d.active ? '<span class="badge-act">SESSION OUVERTE</span>' : ""}</h2>
         <div class="meta">${h(S.etat.types[m.type] || m.type)} · persona <b>${h(m.persona || "aucune")}</b> · sortie <b>${h(m.pays || "libre")}</b>
-        ${m.vpn ? ` · VPN <b>${h(m.vpn)}</b>` : ""} · empreinte ${h(m.empreinte)}${archivee ? " · <b>archivée</b>" : ""}${d.chiffree ? ` · ${CADENAS} chiffrée` : ""}</div>
+        ${m.vpn ? ` · VPN <b>${h(m.vpn)}</b>` : ""} · empreinte ${h(m.empreinte)}${archivee ? " · <b>archivée</b>" : ""}${d.chiffree ? ` · ${CADENAS} chiffrée` : ""}${d.temps.sessions ? ` · temps passé <b>${h(d.temps.lisible)}</b>` : ""}</div>
         ${m.description ? `<div class="meta">${h(m.description)}</div>` : ""}</div>
       <div class="actions">${boutonSession}
         <button class="btn" onclick="tache(poste(urlE('rapport'),{}), ()=>{S.onglet='rapports';rendreContenu()})">Rapport</button>
         <button class="btn" onclick="tache(poste(urlE('verifier')))">Vérifier les preuves</button>
         ${d.chiffree ? (d.active ? "" : `<button class="btn" onclick="act('verrouiller',{},'Enquête verrouillée.')">${CADENAS} Verrouiller</button>`)
           : (S.etat.chiffrement_disponible && !d.active ? `<button class="btn" onclick="fenetreChiffrer()">Chiffrer</button>` : "")}
+        <button class="btn" onclick="fenetreReglages()">Réglages</button>
         <button class="btn d" onclick="archiver()">Archiver</button></div></div>
     ${d.telechargements.length ? `<div class="alerte">${d.telechargements.length} fichier(s) téléchargé(s) dans le navigateur de l'enquête ne sont pas encore dans les preuves. <a href="#" onclick="S.onglet='preuves';rendreContenu();return false">Les verser</a></div>` : ""}
     <div class="onglets">${(d.formation ? [["exercice", "Exercice"], ...ONGLETS] : ONGLETS).map(([k, l]) => `<div class="onglet ${S.onglet === k ? "sel" : ""}" onclick="S.onglet='${k}';history.replaceState(null,'','#/'+S.slug+'/${k}');rendreContenu()">${l}${cpt[k] ? `<span class="cpt">${cpt[k]}</span>` : ""}</div>`).join("")}</div>
@@ -614,6 +660,10 @@ function btnTraduire(chemin) {
   return S.d.traduction_disponible && TRADUISIBLE.test(chemin)
     ? ` <button class="btn s" title="Traduction locale, hors ligne (Argos Translate)" onclick="event.preventDefault();traduire(${h(JSON.stringify(chemin))})">Traduire</button>` : "";
 }
+function btnResumer(chemin) {
+  return S.d.ia_disponible && TRADUISIBLE.test(chemin)
+    ? ` <button class="btn s" title="Résumé et entités par l'IA locale (rien ne quitte la machine)" onclick="event.preventDefault();tache(poste(urlE('resumer'),{fichier:${h(JSON.stringify(chemin))}}),()=>{S.onglet='notes';rendreContenu()})">Résumer</button>` : "";
+}
 function traduire(f) { tache(poste(urlE("traduire"), { fichier: f }), () => { S.onglet = "preuves"; rendreContenu(); }); }
 function pjScan(s) {
   const pj = (S.d.preuves || []).filter(p => p.fichier.startsWith(`exports/scans/${s.nom}/pieces-jointes/`));
@@ -634,7 +684,7 @@ function oScans() {
     <p class="meta" style="color:var(--gris)">Les outils interrogent les plateformes depuis votre sortie VPN. Les résultats sont rangés, hachés et versés aux preuves automatiquement.</p>
     ${d.scans.length ? d.scans.map(s => `<details><summary><b>${h(s.nom.replace(/^(\d{8})T(\d{2})(\d{2})\d{2}Z_/, (_, a, b, c) => `${a.slice(6)}/${a.slice(4, 6)} ${b}:${c} · `).replace(/_/, " · "))}</b> <span style="color:var(--gris)">${s.fichiers.length} fichier(s)</span>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('exports/scans/${h(s.nom)}')">Pistes détectées</button></summary>
-      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}</li>`).join("")}</ul>
+      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}${btnResumer(f.chemin)}</li>`).join("")}</ul>
       ${pjScan(s)}</details>`).join("")
       : `<div class="vide">Aucun scan pour l'instant.</div>`}`;
   $("f-scan").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); tache(poste(urlE("scan"), f), () => rendreContenu()); };
@@ -660,7 +710,7 @@ function oPreuves() {
       <td style="width:1%"><button class="btn s p" onclick="verserTelechargement(${h(JSON.stringify(f))})">Verser</button></td></tr>`).join("")}</table>` : ""}
     ${d.captures.length ? `<h3 style="margin-top:22px">Pages capturées</h3>${d.captures.map(c => `<details><summary><b>${c.nom === "auto" ? `Navigation enregistrée automatiquement (${c.fichiers.filter(f => f.nom.endsWith(".html")).length} page(s))` : h(c.nom)}</b>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('captures/${h(c.nom)}')">Pistes détectées</button></summary>
-      <ul>${(c.nom === "auto" ? c.fichiers.slice().reverse() : c.fichiers).map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}</li>`).join("")}</ul></details>`).join("")}` : ""}
+      <ul>${(c.nom === "auto" ? c.fichiers.slice().reverse() : c.fichiers).map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span>${btnTraduire(f.chemin)}${btnResumer(f.chemin)}</li>`).join("")}</ul></details>`).join("")}` : ""}
     ${d.traductions.length ? `<h3 style="margin-top:22px">Traductions</h3><p class="meta">Traductions automatiques, faites hors ligne : à faire vérifier avant tout usage probant.</p>
       <ul>${d.traductions.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}
     ${d.securises.length ? `<h3 style="margin-top:22px">Documents sécurisés</h3><p class="meta">Versions inoffensives (images) des documents de la cible : lisez celles-ci, jamais les originaux.</p>
@@ -672,6 +722,7 @@ function oPreuves() {
       ${d.preuves.slice().reverse().map((p, i) => `<tr><td class="mono">${d.preuves.length - i}</td><td style="white-space:nowrap">${h(dateCourte(p.horodatage_utc))}</td>
         <td><a target="_blank" href="${fichierUrl(p.fichier)}">${h(p.fichier.split("/").slice(-2).join("/"))}</a>${p.note ? `<div style="color:var(--gris);font-size:12px">${h(p.note)}</div>` : ""}</td>
         <td class="mono" title="${h(p.sha256)}">${h(p.sha256.slice(0, 16))}…</td><td style="max-width:240px;word-break:break-word">${h(p.source)}
+          ${/\.(jpe?g|png|webp|gif|bmp)$/i.test(p.fichier) ? `<div><button class="btn s" title="Préparer l'image pour Google Lens, Yandex, Bing et TinEye dans le navigateur de l'enquête" onclick="rechercheImage(${h(JSON.stringify(p.fichier))})">Recherche inversée</button></div>` : ""}
           ${DOC_SUR.test(p.fichier) ? `<div><button class="btn s" title="Créer une version inoffensive (PDF en images) avant toute lecture" onclick="securiser(${h(JSON.stringify(p.fichier))})">Version sûre</button></div>` : ""}</td>
           <td>${selCotation("P" + (d.preuves.length - i), d.cotations_preuves[String(d.preuves.length - i)] || "")}</td></tr>`).join("")}</table>`
       : `<div class="vide">Aucune preuve versée.</div>`}`;
@@ -755,8 +806,51 @@ function oCarte() {
       <div class="alerte" style="margin-top:14px">Afficher la carte télécharge les fonds de carte depuis OpenStreetMap, via votre VPN : le serveur de cartes voit la zone affichée.
         Les liens ci-dessus s'ouvrent dans ce navigateur, hors du profil d'enquête. <button class="btn s p" onclick="dessinerCarte()" style="margin-left:8px">Afficher la carte</button></div>
       <div class="carte-geo" id="carte" style="display:none"></div>`
-    : `<div class="vide">Aucun lieu. Les coordonnées GPS trouvées dans les photos (scan d'image) s'ajoutent automatiquement. Vous pouvez aussi les saisir ci-dessus.</div>`}`;
+    : `<div class="vide">Aucun lieu. Les coordonnées GPS trouvées dans les photos (scan d'image) s'ajoutent automatiquement. Vous pouvez aussi les saisir ci-dessus.</div>`}
+    <h3 style="margin-top:26px">Aide à la géolocalisation</h3>
+    <div class="carte"><b>Où et quand ? Le soleil et les ombres</b>
+      <p class="meta">Direction et longueur des ombres heure par heure, calculées sur votre machine. Comparez avec les ombres de la photo (vue satellite orientée nord).</p>
+      <form class="form" id="f-sol"><div class="champ" style="max-width:120px"><label>Latitude</label><input type="text" name="lat" required value="${P[0] ? P[0].lat : ""}"></div>
+        <div class="champ" style="max-width:120px"><label>Longitude</label><input type="text" name="lon" required value="${P[0] ? P[0].lon : ""}"></div>
+        <div class="champ" style="max-width:160px"><label>Date</label><input type="date" name="date" required></div>
+        <div class="champ" style="max-width:110px"><label>Heure (option)</label><input type="time" name="heure"></div>
+        <div class="champ" style="max-width:180px"><label>Fuseau</label><input type="text" name="fuseau" value="Europe/Paris"></div>
+        <button class="btn p">Calculer</button></form><div id="res-sol"></div></div>
+    <div class="carte" style="margin-top:12px"><b>Trouver un lieu par ce qu'on voit : Overpass Turbo</b>
+      <p class="meta">Requêtes prêtes à l'emploi (ex. « une église à moins de 200 m d'un pont »). <b>Copiez le lien et ouvrez-le dans le navigateur de l'enquête</b>
+      (pas dans cette interface), puis placez la carte sur la zone suspectée : la recherche porte sur la vue affichée.</p>
+      <div class="form"><div class="champ" style="max-width:260px"><label>Texte lu sur la photo (enseigne, arrêt…)</label><input type="text" id="ov-texte"></div></div>
+      <div id="ov-liste" class="meta">Chargement…</div></div>`;
+  chargerOverpass();
+  $("f-sol").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    try { const r = await api("/api/soleil?" + new URLSearchParams(f));
+      $("res-sol").innerHTML = r.table.length ? `<table class="sante"><tr><th>Heure</th><th>Soleil (azimut)</th><th>Hauteur</th><th>Ombre vers</th><th>Ombre d'un objet de 1 m</th></tr>
+        ${r.table.map(l => `<tr><td><b>${l.heure}</b></td><td>${l.azimut}° ${l.az_card}</td><td>${l.elevation}°</td><td>${l.ombre_dir}° ${l.ombre_card}</td><td>${l.ombre_1m ? l.ombre_1m + " m" : "—"}</td></tr>`).join("")}</table>`
+        : `<p class="meta">Soleil sous l'horizon.</p>`; }
+    catch (err) { toast(err.message, true); } };
   $("f-pt").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.type = "coordonnees"; act("ajouter", f, "Lieu ajouté."); };
+}
+async function chargerOverpass() {
+  try { const r = await api("/api/overpass");
+    $("ov-liste").innerHTML = r.modeles.map(m => `<div style="margin:5px 0">${h(m.libelle)}
+      <button class="btn s" onclick="copierOverpass('${h(m.cle)}')">Copier le lien</button></div>`).join("");
+    S.overpass = r.modeles; } catch (e) { }
+}
+function copierOverpass(cle) {
+  const m = S.overpass.find(x => x.cle === cle), t = ($("ov-texte").value || "").replace(/["\\]/g, "");
+  if (m.texte && !t) return toast("Saisissez d'abord le texte lu sur la photo.", true);
+  const P = S.d.points, url = "https://overpass-turbo.eu/?Q=" + encodeURIComponent(m.requete.replaceAll("{texte}", t)) + "&R"
+    + (P[0] ? `&C=${P[0].lat};${P[0].lon};14` : "");
+  navigator.clipboard.writeText(url).then(() => toast("Lien copié : collez-le dans le navigateur de l'enquête."), () => prompt("Copiez ce lien :", url));
+}
+async function rechercheImage(f) {
+  try { const r = await poste(urlE("recherche-image"), { fichier: f });
+    fenetre(`<h3>Recherche inversée</h3><p>L'image est prête dans le navigateur de l'enquête : <b>Téléchargements / ${h(r.fichier)}</b>.</p>
+      <p>Dans le <b>navigateur de l'enquête</b>, ouvrez chaque moteur et déposez-y l'image (icône appareil photo) :</p>
+      <ul>${r.moteurs.map(([n, u]) => `<li><b>${h(n)}</b> — <code>${h(u)}</code> <button class="btn s" onclick="navigator.clipboard.writeText('${h(u)}');toast('Adresse copiée.')">Copier</button></li>`).join("")}</ul>
+      <p class="meta">Yandex est le plus fort sur les visages et les lieux, TinEye retrouve la première apparition, Lens reconnaît objets et textes. Versez aux preuves les résultats utiles.</p>
+      <div class="pied"><button class="btn p" onclick="this.closest('.voile').remove()">Fermer</button></div>`); }
+  catch (e) { toast(e.message, true); }
 }
 function dessinerCarte() {
   const el = $("carte"); el.style.display = "block";
@@ -812,7 +906,12 @@ function oNotes() {
     <div><div style="display:flex;align-items:center;margin-bottom:8px"><b>Fiche persona</b><span style="flex:1"></span>
       <button class="btn p s" onclick="enregistrer('persona','t-persona')">Enregistrer</button></div>
       <textarea id="t-persona">${h(S.d.persona)}</textarea>
-      <p style="color:var(--gris);font-size:12.5px">Jamais de mot de passe ici : utilisez le coffre KeePassXC.</p></div></div>`;
+      <p style="color:var(--gris);font-size:12.5px">Jamais de mot de passe ici : utilisez le coffre KeePassXC.</p></div></div>
+    <div class="carte" style="margin-top:16px"><b>Brouillons de l'IA locale</b>
+      ${S.d.ia_disponible ? `<button class="btn s p" style="margin-left:10px" onclick="tache(poste(urlE('resumer'),{}),()=>rendreContenu())">Brouillon de synthèse de l'enquête</button>
+        <p class="meta">Notes, pistes et chronologie sont confiées à un modèle d'IA qui tourne sur cette machine : rien n'est envoyé en ligne. Un brouillon d'IA se vérifie point par point.</p>`
+        : `<p class="meta">IA locale non installée (optionnelle, ~2 Go) : <code>sudo bash install.sh --avec-ia</code>.</p>`}
+      ${S.d.resumes.length ? `<ul>${S.d.resumes.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a></li>`).join("")}</ul>` : ""}</div>`;
   for (const id of ["t-notes", "t-persona"]) $(id).addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); enregistrer(id === "t-notes" ? "notes" : "persona", id); } });
 }
@@ -822,8 +921,25 @@ async function enregistrer(quoi, id) {
 }
 
 /* ---- Rapports */
+async function transmettre() {
+  const f = $("cle-coll").files[0], mdp = $("mdp-coll").value;
+  if (!f && mdp.length < 10) return toast("Choisissez la clé publique du collègue, ou un mot de passe de 10 caractères minimum.", true);
+  const corps = f ? { cle: await f.text() } : { mdp };
+  await act("transmettre", corps);
+}
+async function chargerControle() {
+  const z = $("controle"); if (!z) return;
+  try {
+    const c = await api(urlE("controle"));
+    z.innerHTML = `<h3 style="display:flex;align-items:center;gap:10px">Contrôle qualité <span class="${c.score >= 80 ? "ok" : c.score >= 50 ? "" : "ko"}">${c.score}/100</span></h3>
+      ${c.points.length ? `<ul class="cq">${c.points.map(x => `<li class="${x.niveau}"><b>${x.niveau === "alerte" ? "À corriger" : "Conseil"}</b> — ${h(x.message)}
+        ${x.conseil ? `<span class="meta">${h(x.conseil)}</span>` : ""}</li>`).join("")}</ul>` : `<p class="ok">Rien à signaler : le dossier est prêt.</p>`}`;
+  } catch (e) { z.innerHTML = `<p class="ko">${h(e.message)}</p>`; }
+}
 function oRapports() {
-  $("onglet").innerHTML = `<div class="form">
+  setTimeout(chargerControle, 0);
+  $("onglet").innerHTML = `<div class="carte" id="controle" style="margin-bottom:18px"><h3>Contrôle qualité</h3><p class="meta">Analyse du dossier…</p></div>
+    <div class="form">
       <label class="coche" style="flex:1"><input type="checkbox" id="opsec"> Inclure l'annexe confidentielle (persona, journal de collecte), pour un usage interne uniquement</label>
       <label class="coche"><input type="checkbox" id="pdf" checked> PDF</label>
       <label class="coche" title="Signature numérique (GnuPG) + clé publique jointe : le destinataire peut prouver que le rapport n'a pas été modifié"><input type="checkbox" id="signer" checked> Signer</label>
@@ -838,6 +954,12 @@ function oRapports() {
       <button class="btn" onclick="act('exporter',{format:'maltego'})" title="Table de liens à importer dans Maltego (Import a 3rd Party Table)">Maltego (CSV)</button>
       <button class="btn" onclick="act('exporter',{format:'misp',tlp:$('tlp').value})" title="Événement MISP : partage d'indicateurs entre équipes">MISP (JSON)</button>
       <div class="champ" style="max-width:130px"><label>Marquage TLP</label><select id="tlp"><option value="clear">CLEAR</option><option value="green">GREEN</option><option value="amber" selected>AMBER</option><option value="red">RED</option></select></div></div>
+    <h3 style="margin-top:26px">Transmettre l'enquête à un collègue</h3>
+    <p class="meta">Paquet chiffré pour lui seul et signé par vous ; il vérifie à l'arrivée que rien n'a été modifié. Le profil du navigateur (cookies, sessions de la persona) n'est jamais inclus.</p>
+    <div class="form"><div class="champ" style="flex:2"><label>Clé publique du collègue (.asc, obtenue par « enquete signature exporter »)</label><input type="file" id="cle-coll" accept=".asc,.gpg,.pub"></div>
+      <div class="champ"><label>… ou un mot de passe convenu</label><input type="password" id="mdp-coll" autocomplete="new-password"></div>
+      <button class="btn p" onclick="transmettre()">Préparer le paquet</button></div>
+    ${S.d.transmissions.length ? `<ul>${S.d.transmissions.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}" download>${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}
     ${S.d.echanges.length ? `<ul>${S.d.echanges.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}`;
 }
 
@@ -899,6 +1021,33 @@ function montrerCle(sortie) {
     elle ne sera plus jamais affichée.</p><div class="cle">${h(m[0])}</div>
     <div class="pied"><button class="btn p" onclick="this.closest('.voile').remove()">Je l'ai rangée dans mon coffre</button></div>`, { fermable: false });
 }
+function fenetreReglages() {
+  const m = S.d.meta;
+  const v = fenetre(`<h3>Réglages de « ${h(m.nom)} »</h3>
+    <div class="form"><div class="champ"><label>Nom affiché</label><input type="text" name="nom" value="${h(m.nom)}"></div>
+      <div class="champ" style="max-width:150px"><label>Couleur</label><select name="couleur">${S.d.couleurs.map(c => `<option ${c === m.couleur ? "selected" : ""}>${c}</option>`).join("")}</select></div></div>
+    <div class="champ"><label>Objet de l'enquête</label><input type="text" name="description" value="${h(m.description || "")}"></div><br>
+    <div class="form"><div class="champ"><label>Persona</label><input type="text" name="persona" list="dl-personas2" value="${h(m.persona || "")}">
+      <datalist id="dl-personas2">${(S.etat.personas || []).map(n => `<option value="${h(n)}">`).join("")}</datalist></div>
+      <div class="champ" style="max-width:130px"><label>Pays de sortie</label><input type="text" name="pays" maxlength="2" value="${h(m.pays || "")}"></div>
+      <div class="champ" style="max-width:150px"><label>Interface VPN</label><input type="text" name="vpn" value="${h(m.vpn || "")}"></div>
+      <div class="champ" style="max-width:200px"><label title="Tunnel WireGuard propre à l'enquête : plusieurs enquêtes peuvent être ouvertes en même temps">VPN isolé (expérimental)</label>
+        <select name="vpn_isole"><option value="">— aucun —</option>${(S.d.vpn_isoles || []).map(x => `<option ${x === m.vpn_isole ? "selected" : ""}>${h(x)}</option>`).join("")}</select></div></div>
+    <div class="form"><div class="champ"><label>Empreinte du navigateur</label><select name="empreinte" id="r-emp">
+      ${[["pays", "Pays de sortie (fuseau et langue du VPN)"], ["uniforme", "Uniforme (UTC, anglais)"], ["persona", "Persona (langue et fuseau choisis)"]]
+        .map(([k, l]) => `<option value="${k}" ${k === m.empreinte ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="champ r-pers" style="max-width:120px"><label>Langue</label><input type="text" name="langue" value="${h(m.langue || "fr-FR")}"></div>
+      <div class="champ r-pers" style="max-width:170px"><label>Fuseau</label><input type="text" name="fuseau" value="${h(m.fuseau || "Europe/Paris")}"></div></div>
+    <p class="meta">Les changements s'appliquent à la prochaine ouverture de session et sont notés au journal.</p>
+    <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Enregistrer</button></div>`);
+  const maj = () => v.querySelectorAll(".r-pers").forEach(x => x.style.display = v.querySelector("#r-emp").value === "persona" ? "" : "none");
+  v.querySelector("#r-emp").onchange = maj; maj();
+  v.querySelector("#go").onclick = async () => {
+    const f = {}; v.querySelectorAll("[name]").forEach(x => { f[x.name] = x.value; });
+    if (f.empreinte !== "persona") { delete f.langue; delete f.fuseau; }
+    v.remove(); await act("modifier", f);
+  };
+}
 function fenetreChiffrer() {
   const v = fenetre(`<h3>Chiffrer « ${h(S.d.meta.nom)} »</h3>
     <p>Le contenu de l'enquête est copié dans un coffre chiffré (gocryptfs), puis l'ancienne copie en clair est supprimée.
@@ -931,7 +1080,7 @@ function fenetreOuvrir() {
     v.remove(); tache(poste(urlE("ouvrir"), corps)); };
 }
 async function fermerSession() {
-  try { const r = await poste("/api/fermer"); toast(nettoyer(r.sortie || "Session fermée.")); } catch (e) { toast(e.message, true); }
+  try { const r = await poste("/api/fermer", { slug: S.slug }); toast(nettoyer(r.sortie || "Session fermée.")); } catch (e) { toast(e.message, true); }
   rafraichir();
 }
 function archiver() {
@@ -953,6 +1102,40 @@ async function quitter() {
   if (m && m[1] === "personas") { S.vue = "personas"; S.persona = m[2] || null; }
   else if (m && m[1] === "formation") { S.vue = "formation"; }
   else if (m) { S.slug = m[1]; if (m[2]) S.onglet = m[2]; } }
+/* ------------------------------------------------------------------ langue de l'interface */
+const LANGUE = (() => { try { return localStorage.getItem("kitsune-langue") || "fr"; } catch (e) { return "fr"; } })();
+function changerLangue() { try { localStorage.setItem("kitsune-langue", LANGUE === "en" ? "fr" : "en"); } catch (e) { } location.reload(); }
+function traduireMorceau(v) {
+  const entier = v.replace(/\s+/g, " ").trim();
+  if (I18N_EN[entier] !== undefined) return v.replace(entier.length ? v.trim() : "", I18N_EN[entier]);
+  const m = v.match(/^(\s*[·—:,(«]?\s*)([\s\S]*?)(\s*[·—:,)»…]?\s*)$/);
+  if (!m) return null;
+  const t = I18N_EN[m[2].replace(/\s+/g, " ").trim()];
+  return t === undefined ? null : m[1] + t + m[3];
+}
+function traduireTexte(v) {
+  const t = traduireMorceau(v);
+  if (t !== null || !v.includes(" · ")) return t;
+  let change = false;
+  const r = v.split(" · ").map(x => { const y = traduireMorceau(x); if (y !== null) { change = true; return y; } return x; }).join(" · ");
+  return change ? r : null;
+}
+function traduireNoeud(racine) {
+  if (LANGUE !== "en" || !racine) return;
+  const w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT, { acceptNode: n =>
+    n.parentNode && ["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"].includes(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n;
+  while ((n = w.nextNode())) { if (!n.nodeValue.trim()) continue; const t = traduireTexte(n.nodeValue); if (t !== null && t !== n.nodeValue) n.nodeValue = t; }
+  if (racine.querySelectorAll) racine.querySelectorAll("[placeholder],[title]").forEach(el => { for (const at of ["placeholder", "title"]) {
+    const v = el.getAttribute(at); if (v) { const t = traduireTexte(v); if (t !== null && t !== v) el.setAttribute(at, t); } } });
+}
+if (LANGUE === "en") {
+  document.documentElement.lang = "en"; $("btn-langue").textContent = "FR";
+  traduireNoeud(document.body);
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) traduireNoeud(n.nodeType === 1 ? n : n.parentNode); })
+    .observe(document.body, { childList: true, subtree: true });
+}
+
 rafraichir();
 setInterval(async () => { if (document.querySelector(".voile")) return;
   try { const e = await api("/api/etat"); const chg = JSON.stringify(e.vpn) !== JSON.stringify(S.etat.vpn) || e.active !== S.etat.active;

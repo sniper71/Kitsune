@@ -2,6 +2,27 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.4] — 2026-12-03
+
+**Organisation**
+- **Réglages d'une enquête existante** (bouton « Réglages », `enquete modifier`) : nom, couleur, persona, pays, VPN, empreinte du navigateur.
+- **Temps passé** par enquête, compté à chaque session, affiché dans l'en-tête et repris dans le rapport.
+- **Contrôle qualité** avant le rapport (onglet Rapports, `enquete controle`) : cadre vide, preuves sans source, pistes non cotées, registre non horodaté…
+
+**Données**
+- **Sauvegarde chiffrée** (AES-256) de toutes les enquêtes, des personas et des clés API vers une clé USB ou un disque externe ; les enquêtes chiffrées y restent chiffrées. `enquete sauvegarder` / `restaurer`, carte « Sauvegarde » de l'accueil, rappel au-delà de 7 jours.
+- **Transmettre une enquête à un collègue** : paquet chiffré pour lui seul et signé (`enquete transmettre --pour CLE.asc`), vérifié à l'arrivée (`enquete recevoir`) : signature, registre identique. Le profil du navigateur n'est jamais inclus.
+
+**Terrain**
+- **Aide à la géolocalisation** (onglet Carte) : position du soleil et direction des ombres heure par heure, hors ligne (`enquete soleil`) ; requêtes Overpass Turbo prêtes à l'emploi (`enquete overpass`).
+- **Recherche inversée d'image** en un clic depuis une preuve : l'image est préparée dans le navigateur de l'enquête pour Google Lens, Yandex, Bing et TinEye.
+- **VPN isolé par enquête** (expérimental) : chaque enquête peut avoir son propre tunnel WireGuard dans un espace réseau séparé ; plusieurs enquêtes peuvent alors être ouvertes en même temps (`sudo kitsune-netns importer`, `enquete modifier --vpn-isole`).
+
+**Confort**
+- **Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
+- **Résumé par IA locale** (option `install.sh --avec-ia`, Ollama) : résumé d'un fichier ou brouillon de synthèse de l'enquête, sans rien envoyer en ligne.
+- Si le navigateur d'une enquête se ferme aussitôt, ses messages d'erreur sont affichés et gardés dans `~/.local/state/kitsune/navigateur-NOM.log`.
+
 ## [1.3] — 2026-12-03
 
 **Preuves et traçabilité**

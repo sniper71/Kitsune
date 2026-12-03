@@ -96,6 +96,7 @@ def executer(args, delai=120, entree=None):
 # --------------------------------------------------------------------------- lectures
 def liste_enquetes():
     act = (E.active() or {}).get("slug")
+    isolees = E.sessions_isolees()
     res = []
     for f in sorted(E.racine().glob("*/enquete.json")):
         try:
@@ -109,7 +110,8 @@ def liste_enquetes():
             "persona": m.get("persona"), "pays": m.get("pays"), "couleur": m.get("couleur_hex", "#888"),
             "cree_le": m.get("cree_le"), "description": m.get("description"),
             "pistes": sum(1 for s in sels if s["statut"] in ("a_explorer", "en_cours")),
-            "preuves": len(E.registre_lignes(d)), "active": m["slug"] == act,
+            "preuves": len(E.registre_lignes(d)), "active": m["slug"] == act or m["slug"] in isolees,
+            "isolee": m["slug"] in isolees,
             "chiffree": E.est_chiffree(m["slug"]), "verrouillee": False,
         })
     for c in E.index_coffres():
@@ -135,7 +137,7 @@ def detail_enquete(slug):
                                               "couleur_hex": E.COULEURS.get(c.get("couleur") or "", "#666")}}
     d = E.racine() / slug
     meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
-    if (E.active() or {}).get("slug") == slug:
+    if E.session_ouverte(slug):
         try:
             E.verser_captures_auto(d)   # pages capturées automatiquement pendant la session en cours
         except Exception:  # noqa: BLE001
@@ -158,7 +160,8 @@ def detail_enquete(slug):
     lire = lambda p: p.read_text(encoding="utf-8") if p.is_file() else ""  # noqa: E731
     return {
         "meta": meta,
-        "active": (E.active() or {}).get("slug") == slug,
+        "active": E.session_ouverte(slug),
+        "vpn_isoles": vpn_isoles_disponibles(),
         "selecteurs": E.selecteurs(d),
         "chronologie": E.lire_csv(d / "chronologie.csv"),
         "preuves": E.registre_lignes(d),
@@ -171,12 +174,17 @@ def detail_enquete(slug):
         "verrouillee": False, "chiffree": E.est_chiffree(slug),
         "fiches": E.fiches_cibles(d), "points": E.points_carte(d),
         "croises": E.croisements(d),
+        "temps": (lambda m_, n_: {"minutes": m_, "sessions": n_, "lisible": E.duree_lisible(m_)})(*E.temps_passe(d)),
+        "couleurs": list(E.COULEURS),
         "cotations_preuves": {k: v["cotation"] for k, v in E.cotations_preuves(d).items()},
         "surveillance": surveillance_ui(d),
         "types_surveillables": list(E.TYPES_SURVEILLABLES),
         "echanges": list(reversed(fichiers(d / "exports" / "echanges", d))),
+        "transmissions": list(reversed(fichiers(d / "exports" / "transmissions", d))),
         "traductions": list(reversed(fichiers(d / "exports" / "traductions", d))),
         "traduction_disponible": shutil.which("argos-translate") is not None,
+        "ia_disponible": shutil.which("ollama") is not None and E.ia_disponible() is not None,
+        "resumes": list(reversed(fichiers(d / "exports" / "resumes", d))),
         "horodatages": E.liste_horodatages(d),
         "fiabilite": E.FIABILITE, "credibilite": E.CREDIBILITE,
         "dossier": str(d),
@@ -207,6 +215,13 @@ def etat_cles():
             "connues": {k: v[1] for k, v in E.CLES_CONNUES.items()}}
 
 
+def vpn_isoles_disponibles():
+    try:
+        return sorted(p.stem for p in Path("/etc/kitsune/vpn-isoles").glob("*.conf"))
+    except OSError:
+        return []
+
+
 def etat_general():
     return {
         "enquetes": liste_enquetes(),
@@ -222,6 +237,7 @@ def etat_general():
         "personas": noms_personas(),
         "modeles": {k: v[1] for k, v in E.MODELES.items()},
         "cles": etat_cles(),
+        "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None)},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
 
@@ -371,6 +387,23 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 d = E.racine() / s
                 svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
                 return self._json({"svg": svg})
+            if chemin == "/api/soleil":
+                try:
+                    lat, lon = float(q["lat"][0]), float(q["lon"][0])
+                    jour = E.dt.date.fromisoformat(q["date"][0])
+                    heure = E.dt.time.fromisoformat(q["heure"][0]) if (q.get("heure") or [""])[0] else None
+                    table = E.table_soleil(lat, lon, jour, (q.get("fuseau") or ["Europe/Paris"])[0], pas_min=15, heure=heure)
+                except (KeyError, ValueError, IndexError) as err:
+                    return self._erreur(f"paramètres invalides : {err}")
+                for l in table:
+                    l["az_card"], l["ombre_card"] = E.cardinal(l["azimut"]), E.cardinal(l["ombre_dir"])
+                return self._json({"table": table})
+            if chemin == "/api/overpass":
+                return self._json({"modeles": [{"cle": k, "libelle": v[0], "requete": v[1], "texte": "{texte}" in v[1]}
+                                               for k, v in E.OVERPASS_MODELES.items()]})
+            m = re.match(r"^/api/enquete/([^/]+)/controle$", chemin)
+            if m:
+                return self._json(E.controle_qualite(E.racine() / self._slug(m.group(1))))
             m = re.match(r"^/api/enquete/([^/]+)/chercher$", chemin)
             if m:
                 s_ = self._slug(m.group(1))
@@ -484,11 +517,43 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if chemin == "/api/diagnostic":
                 return self._json({"tache": lancer_tache(["diagnostic"], "Diagnostic d'anonymat")})
             if chemin == "/api/fermer":
-                code, sortie = executer(["fermer"])
+                b = self._corps_json()
+                code, sortie = executer(["fermer"] + (["-e", self._slug(b["slug"])] if b.get("slug") else []))
                 return self._json({"code": code, "sortie": sortie})
 
             if chemin.startswith("/api/personas/"):
                 return self._personas(chemin[len("/api/personas/"):], self._corps_json())
+            if chemin == "/api/sauvegarde":
+                b = self._corps_json()
+                vers = (b.get("vers") or "").strip()
+                if not vers or not Path(vers).expanduser().is_dir():
+                    return self._erreur("dossier de destination introuvable")
+                if len(b.get("mdp") or "") < 10:
+                    return self._erreur("mot de passe trop court (10 caractères minimum)")
+                return self._json({"tache": lancer_tache(["sauvegarder", "--toutes", "--vers", vers, "--mdp-stdin"],
+                                                         "Sauvegarde chiffrée", entree=b["mdp"] + "\n")})
+            if chemin == "/api/recevoir":
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > MAX_DEPOT:
+                    return self._erreur("fichier vide ou trop volumineux")
+                tmp = E.STATE_DIR / f"recu-{secrets.token_hex(4)}"
+                tmp.mkdir(parents=True)
+                try:
+                    f = tmp / "paquet.kitsune"
+                    with open(f, "wb") as h_:
+                        reste = n
+                        while reste > 0:
+                            bloc = self.rfile.read(min(1 << 20, reste))
+                            if not bloc:
+                                break
+                            h_.write(bloc)
+                            reste -= len(bloc)
+                    mdp = self.headers.get("X-Kitsune-Mdp") or ""
+                    args = ["recevoir", str(f)] + (["--avec-mdp", "--mdp-stdin"] if mdp else [])
+                    code, sortie = executer(args, delai=900, entree=(urllib.parse.unquote(mdp) + "\n") if mdp else None)
+                finally:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if chemin.startswith("/api/formation/"):
                 b = self._corps_json()
                 action = chemin[len("/api/formation/"):]
@@ -596,6 +661,41 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("fichier invalide")
                 return self._json({"tache": lancer_tache(["traduire", f] + e + (["--de", b["de"]] if re.fullmatch(r"[a-z]{2}", b.get("de") or "") else []),
                                                          "Traduction locale")})
+            if action == "resumer":
+                f = (b.get("fichier") or "").strip()
+                if ".." in Path(f).parts:
+                    return self._erreur("fichier invalide")
+                return self._json({"tache": lancer_tache(["resumer"] + ([f] if f else []) + e,
+                                                         "Résumé par IA locale" if f else "Brouillon de synthèse (IA locale)")})
+            if action == "recherche-image":
+                try:
+                    cible = E.preparer_recherche_image(E.racine() / slug, (b.get("fichier") or "").strip())
+                except RuntimeError as err:
+                    return self._erreur(str(err))
+                return self._json({"fichier": f"recherche-inversee/{cible.name}", "moteurs": E.MOTEURS_IMAGE})
+            if action == "transmettre":
+                tmp = E.STATE_DIR / f"cle-{secrets.token_hex(4)}.asc"
+                try:
+                    if b.get("cle"):
+                        if "BEGIN PGP PUBLIC KEY BLOCK" not in b["cle"]:
+                            return self._erreur("ce fichier n'est pas une clé publique (.asc)")
+                        tmp.write_text(b["cle"], encoding="utf-8")
+                        code, sortie = executer(["transmettre", "--pour", str(tmp)] + e + (["--avec-persona"] if b.get("avec_persona") else []), delai=600)
+                    elif len(b.get("mdp") or "") >= 10:
+                        code, sortie = executer(["transmettre", "--mdp-stdin"] + e, delai=600, entree=b["mdp"] + "\n")
+                    else:
+                        return self._erreur("clé publique du destinataire, ou mot de passe de 10 caractères minimum")
+                finally:
+                    tmp.unlink(missing_ok=True)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "modifier":
+                args = ["modifier"] + e
+                for cle, opt in (("nom", "--nom"), ("description", "-d"), ("pays", "--pays"), ("vpn", "--vpn"), ("vpn_isole", "--vpn-isole"), ("persona", "-p"),
+                                 ("empreinte", "--empreinte"), ("langue", "--langue"), ("fuseau", "--fuseau"), ("couleur", "--couleur")):
+                    if cle in b and b[cle] is not None:
+                        args += [opt, str(b[cle])]
+                code, sortie = executer(args)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if action == "horodater":
                 return self._json({"tache": lancer_tache(["horodater"] + e, "Horodatage certifié du registre")})
             if action == "coter":

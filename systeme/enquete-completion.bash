@@ -5,13 +5,14 @@ _enquete() {
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
         ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes
-        croiser chercher horodater signature coter surveiller exporter cles traduire formation"
+        croiser chercher horodater signature coter surveiller exporter cles traduire formation
+        modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
   fi
   case "$prev" in
-    ouvrir|archiver|deverrouiller|verrouiller|chiffrer|-e|--enquete)
+    ouvrir|archiver|deverrouiller|verrouiller|chiffrer|transmettre|-e|--enquete)
       mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
     persona|personas)
       mapfile -t COMPREPLY < <(compgen -W "liste ajouter voir modifier compte griller verifier init chiffrer deverrouiller verrouiller" -- "$cur"); return ;;
@@ -22,7 +23,11 @@ _enquete() {
     cles)
       mapfile -t COMPREPLY < <(compgen -W "liste init ajouter retirer deverrouiller verrouiller env" -- "$cur"); return ;;
     signature)
-      mapfile -t COMPREPLY < <(compgen -W "voir init exporter" -- "$cur"); return ;;
+      mapfile -t COMPREPLY < <(compgen -W "voir init exporter importer" -- "$cur"); return ;;
+    overpass)
+      mapfile -t COMPREPLY < <(compgen -W "eglise-pont station-rondpoint pharmacie-ecole eolienne-rail chateau-eau-stade enseigne arret-bus" -- "$cur"); return ;;
+    --vpn-isole)
+      mapfile -t COMPREPLY < <(compgen -W "$(find /etc/kitsune/vpn-isoles -name '*.conf' -printf '%f\n' 2>/dev/null | sed 's/\.conf$//')" -- "$cur"); return ;;
     formation)
       mapfile -t COMPREPLY < <(compgen -W "liste commencer repondre indice corrige" -- "$cur"); return ;;
     --de|--vers)

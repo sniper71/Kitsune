@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Kitsune — VPN isolé par enquête : un espace réseau (netns) dont la seule sortie est un tunnel WireGuard dédié.
+# Le navigateur de l'enquête y est enfermé (firejail --netns) : il ne peut sortir QUE par ce tunnel, même si
+# le VPN principal tombe, et plusieurs enquêtes peuvent être ouvertes en même temps avec des sorties différentes.
+#
+#   sudo kitsune-netns importer FICHIER.conf NOM   range une configuration WireGuard (root uniquement)
+#   sudo kitsune-netns liste                       configurations disponibles et tunnels montés
+#   sudo kitsune-netns monter NOM                  crée l'espace kit-NOM et son tunnel
+#   sudo kitsune-netns etat NOM                    IP et pays de sortie vus depuis l'espace (JSON)
+#   sudo kitsune-netns demonter NOM                détruit l'espace et le tunnel
+#
+# Appelé par `enquete ouvrir` via sudo sans mot de passe : chaque argument est strictement contrôlé.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DOSSIER=/etc/kitsune/vpn-isoles
+TABLE=kitsune_killswitch
+
+erreur() { echo "kitsune-netns : $*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || erreur "à lancer avec sudo."
+action="${1:-}"; nom="${2:-}"
+valider_nom() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] || erreur "nom invalide (minuscules, chiffres, tirets ; 20 caractères max)."; }
+ns() { echo "kit-$nom"; }
+iface() { echo "kw$(printf '%s' "$nom" | md5sum | cut -c1-8)"; }
+conf() { echo "$DOSSIER/$nom.conf"; }
+champ() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//Ip" "$(conf)" | tr ',' '\n' | sed 's/[[:space:]]//g' | grep -v '^$' || true; }
+
+point_entree() {   # IP:PORT du serveur (résolu si c'est un nom)
+  local ep hote port ip
+  ep="$(champ Endpoint | head -1)"; [[ -n "$ep" ]] || erreur "Endpoint absent de la configuration."
+  hote="${ep%:*}"; port="${ep##*:}"; hote="${hote#[}"; hote="${hote%]}"
+  [[ "$port" =~ ^[0-9]+$ ]] || erreur "port invalide dans Endpoint."
+  if [[ "$hote" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then ip="$hote"; else
+    ip="$(getent ahostsv4 "$hote" | awk 'NR==1{print $1}')"
+    [[ -n "$ip" ]] || erreur "impossible de résoudre $hote (le VPN principal ou Internet est-il disponible ?). Mettez plutôt l'adresse IP dans Endpoint."
+  fi
+  echo "$ip $port"
+}
+
+case "$action" in
+  importer)
+    src="${2:-}"; nom="${3:-}"; valider_nom "$nom"
+    [[ -f "$src" ]] || erreur "fichier introuvable : $src"
+    grep -qi '^\[Interface\]' "$src" && grep -qi '^\[Peer\]' "$src" || erreur "ce n'est pas une configuration WireGuard."
+    install -d -m 755 "$DOSSIER"
+    install -m 600 -o root -g root "$src" "$(conf)"
+    echo "Configuration « $nom » rangée dans $(conf). Utilisez-la : enquete modifier -e ENQUETE --vpn-isole $nom"
+    ;;
+  liste)
+    for f in "$DOSSIER"/*.conf; do [[ -e "$f" ]] || continue; n="$(basename "$f" .conf)"
+      if ip netns list 2>/dev/null | grep -qw "kit-$n"; then echo "$n monté"; else echo "$n"; fi; done
+    ;;
+  monter)
+    valider_nom "$nom"; [[ -f "$(conf)" ]] || erreur "configuration « $nom » inconnue (sudo kitsune-netns importer FICHIER.conf $nom)."
+    command -v wg >/dev/null || erreur "wireguard-tools absent."
+    if ip netns list | grep -qw "$(ns)"; then echo "déjà monté"; exit 0; fi
+    read -r ip_ep port_ep < <(point_entree)
+    i="$(iface)"
+    ip netns add "$(ns)"
+    trap 'ip netns del "$(ns)" 2>/dev/null; ip link del "$i" 2>/dev/null; true' ERR
+    ip -n "$(ns)" link set lo up
+    ip link add "$i" type wireguard                       # créée ici : son socket UDP reste dans l'espace principal
+    wg setconf "$i" <(wg-quick strip "$(conf)")
+    ip link set "$i" netns "$(ns)"                        # … mais l'interface ne vit plus que dans l'espace isolé
+    for a in $(champ Address); do ip -n "$(ns)" addr add "$a" dev "$i"; done
+    ip -n "$(ns)" link set "$i" up
+    ip -n "$(ns)" route add default dev "$i"
+    if champ Address | grep -q ':'; then ip -6 -n "$(ns)" route add default dev "$i" 2>/dev/null || true; fi
+    install -d -m 755 "/etc/netns/$(ns)"
+    dns="$(champ DNS | grep -E '^[0-9.]+$' | head -1)"; [[ -n "$dns" ]] || dns="$(champ DNS | head -1)"
+    [[ -n "$dns" ]] || erreur "DNS absent de la configuration : ajoutez une ligne « DNS = … » dans [Interface]."
+    echo "nameserver $dns" > "/etc/netns/$(ns)/resolv.conf"
+    # Kill-switch actif : on autorise le point d'entrée de CE tunnel, le temps de la session
+    if nft list table inet "$TABLE" >/dev/null 2>&1; then
+      nft add element inet "$TABLE" vpn_isoles "{ $ip_ep . $port_ep }" 2>/dev/null \
+        || echo "kitsune-netns : kill-switch d'une version ancienne, relancez : sudo kitsune-killswitch on" >&2
+    fi
+    echo "$ip_ep $port_ep" > "/run/kitsune-netns-$nom"
+    trap - ERR
+    echo "monté : espace $(ns), interface $i, DNS $dns"
+    ;;
+  etat)
+    valider_nom "$nom"
+    ip netns list | grep -qw "$(ns)" || { echo '{"monte": false}'; exit 3; }
+    dns="$(awk '/^nameserver/{print $2; exit}' "/etc/netns/$(ns)/resolv.conf" 2>/dev/null)"
+    poignee="$(ip netns exec "$(ns)" wg show all latest-handshakes 2>/dev/null | awk '{print $3}' | head -1)"
+    info="$(ip netns exec "$(ns)" curl -s --max-time 10 https://ipinfo.io/json 2>/dev/null || true)"
+    python3 - "$dns" "${poignee:-0}" "$info" <<'PY'
+import json, sys
+dns, poignee, brut = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    i = json.loads(brut)
+except ValueError:
+    i = {}
+print(json.dumps({"monte": True, "dns": dns, "poignee": int(poignee or 0), "ip": i.get("ip"),
+                  "pays": (i.get("country") or "").upper() or None, "fuseau": i.get("timezone")}))
+PY
+    ;;
+  demonter)
+    valider_nom "$nom"
+    ip netns del "$(ns)" 2>/dev/null || true             # détruit aussi l'interface WireGuard qu'il contient
+    rm -rf "/etc/netns/$(ns)"
+    if [[ -f "/run/kitsune-netns-$nom" ]]; then
+      read -r ip_ep port_ep < "/run/kitsune-netns-$nom"
+      nft delete element inet "$TABLE" vpn_isoles "{ $ip_ep . $port_ep }" 2>/dev/null || true
+      rm -f "/run/kitsune-netns-$nom"
+    fi
+    echo "démonté"
+    ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
+esac

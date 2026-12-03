@@ -17,11 +17,15 @@ generer() {
   [[ "${AUTORISER_LAN:-0}" == 1 ]] && lan="    ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } accept"
 
   echo "table inet $TABLE {"
+  echo "  set vpn_isoles {"
+  echo "    type ipv4_addr . inet_service"
+  echo "  }"
   echo "  chain sortie {"
   echo "    type filter hook output priority 0; policy drop;"
   echo "    oifname \"lo\" accept"
   echo "    ct state established,related accept"
   echo "    oifname { $ifaces } accept"
+  echo "    ip daddr . udp dport @vpn_isoles accept   # tunnels des enquêtes à VPN isolé (kitsune-netns)"
   for ep in $VPN_ENDPOINTS; do
     ip="${ep%%:*}"; reste="${ep#*:}"; port="${reste%%/*}"; proto="${reste#*/}"
     [[ "$ip" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "IPv4 attendue (pas de nom de domaine) : $ep" >&2; exit 1; }

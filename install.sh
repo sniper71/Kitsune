@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =====================================================================
 #  Poste de travail OSINT — installation sur Debian 12/13 (amd64)
-#  Usage : sudo ./install.sh [--avec-go] [--sans-durcissement] [--sans-outils]
+#  Usage : sudo bash install.sh [--avec-go] [--avec-ia] [--sans-durcissement] [--sans-outils]
 # =====================================================================
 set -uo pipefail
 
@@ -9,15 +9,17 @@ usage() {
   cat <<'EOF'
 sudo ./install.sh [options]
   --avec-go            installe aussi Go + subfinder (plus long)
+  --avec-ia            installe l'IA locale (Ollama + modèle qwen2.5:3b, ~2 Go) pour les résumés
   --sans-durcissement  ne touche pas au système (fuseau, nom d'hôte, MAC, IPv6, services)
   --sans-outils        n'installe que l'outil `enquete`, Firefox et le kill-switch
 EOF
 }
 
-AVEC_GO=0; DURCIR=1; OUTILS=1
+AVEC_GO=0; AVEC_IA=0; DURCIR=1; OUTILS=1
 for arg in "$@"; do
   case "$arg" in
     --avec-go) AVEC_GO=1 ;;
+    --avec-ia) AVEC_IA=1 ;;
     --sans-durcissement) DURCIR=0 ;;
     --sans-outils) OUTILS=0 ;;
     -h|--help) usage; exit 0 ;;
@@ -261,6 +263,19 @@ if [[ $OUTILS == 1 ]]; then
     command -v dangerzone-cli >/dev/null || { rm -f /etc/apt/sources.list.d/fpf-apt-tools.list; echo "  --     Dangerzone indisponible : repli « PDF uniquement » utilisé par enquete securiser"; }
   fi
 
+  if [[ $AVEC_IA == 1 ]]; then
+    etape "IA locale (Ollama, écoute sur 127.0.0.1 uniquement) + modèle de résumé"
+    if ! command -v ollama >/dev/null; then
+      apt-get install -y -q zstd >/dev/null
+      essayer ollama bash -c 'curl -fsSL https://ollama.com/install.sh | sh'
+    fi
+    if command -v ollama >/dev/null; then
+      systemctl enable --now ollama >>"$LOG" 2>&1 || true
+      sleep 3
+      essayer "modèle qwen2.5:3b" ollama pull qwen2.5:3b
+    fi
+  fi
+
   etape "SpiderFoot"
   essayer spiderfoot bash -c "set -e; rm -rf '$DEST/outils/spiderfoot'
     git clone --depth 1 https://github.com/smicallef/spiderfoot.git '$DEST/outils/spiderfoot'
@@ -289,6 +304,13 @@ fi
 # ---------------------------------------------------------------- kill-switch
 etape "Kill-switch VPN (installé, NON activé)"
 install -Dm755 "$DEST/reseau/killswitch.sh" /usr/local/sbin/kitsune-killswitch
+# VPN isolé par enquête (expérimental) : utilitaire root, appelé sans mot de passe pour monter/contrôler/démonter seulement
+install -Dm755 "$DEST/reseau/kitsune-netns" /usr/local/sbin/kitsune-netns
+install -d -m 755 /etc/kitsune/vpn-isoles
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/kitsune-netns monter *, /usr/local/sbin/kitsune-netns etat *, /usr/local/sbin/kitsune-netns demonter *, /usr/local/sbin/kitsune-netns liste\n' \
+  "$REAL_USER" >/etc/sudoers.d/kitsune-netns
+chmod 440 /etc/sudoers.d/kitsune-netns
+visudo -cf /etc/sudoers.d/kitsune-netns >/dev/null || rm -f /etc/sudoers.d/kitsune-netns
 [[ -f /etc/kitsune/killswitch.conf ]] || install -Dm600 "$DEST/reseau/killswitch.conf.exemple" /etc/kitsune/killswitch.conf
 install -Dm644 "$DEST/reseau/kitsune-killswitch.service" /etc/systemd/system/kitsune-killswitch.service
 systemctl daemon-reload >>"$LOG" 2>&1 || true

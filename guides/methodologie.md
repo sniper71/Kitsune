@@ -39,10 +39,13 @@
 - Séparer clairement faits confirmés, hypothèses et pistes abandonnées
 - Chaque fait du rapport renvoie à une preuve du registre (nom de fichier + SHA-256)
 - Les « Fiches cibles » du rapport regroupent tout ce qui se rattache à chaque point de départ : relisez-les, elles révèlent les rattachements fragiles
+- `enquete controle` (ou le panneau Contrôle qualité de l'onglet Rapports) : corrigez ce qui est signalé
 - `enquete verifier` avant de livrer : le registre doit être intègre
 - `enquete rapport --pdf --signer --horodater` : rapport signé (clé publique jointe) et date certifiée par une autorité indépendante
 - Partage avec d'autres équipes ou outils : `enquete exporter graphml|maltego|misp`
-- `enquete archiver NOM --chiffrer` en fin d'enquête
+- `enquete archiver NOM --chiffrer` en fin d'enquête, et une sauvegarde chiffrée régulière (`enquete sauvegarder`)
+- Passage de relais à un collègue : `enquete transmettre --pour SA-CLE.asc` (chiffré, signé, registre vérifié à l'arrivée)
+- Brouillon de synthèse : `enquete resumer` (IA locale, option) ; chaque affirmation se vérifie dans les sources
 
 ## Pièges classiques
 - Ouvrir un compte personnel « juste deux minutes » dans le navigateur d'enquête

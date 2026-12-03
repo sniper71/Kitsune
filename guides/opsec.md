@@ -12,10 +12,20 @@
 - Jamais d'ouverture d'un document de la cible : `enquete securiser` d'abord.
 - Vérification rapide sans enquête : `enquete jetable` (jamais votre navigateur personnel).
 
+## VPN isolé (expérimental)
+- Une enquête peut avoir son propre tunnel WireGuard dans un espace réseau séparé : son navigateur n'a aucune autre sortie, même si le VPN principal tombe.
+- Utile pour mener deux enquêtes en parallèle avec deux sorties différentes. Les outils en ligne de commande passent toujours par le VPN principal.
+
+## Sauvegardes et transmissions
+- Une sauvegarde non chiffrée sur une clé USB annule tout le reste : `enquete sauvegarder` chiffre toujours (AES-256), et les coffres restent chiffrés.
+- Ne transmettez jamais une enquête par un service en ligne non chiffré : `enquete transmettre --pour CLE.asc` produit un paquet que seul votre collègue peut ouvrir.
+- Vérifiez l'empreinte de la clé d'un collègue par un autre canal (téléphone, en personne) avant de lui faire confiance.
+
 ## Ce que Kitsune envoie en ligne (et ce qu'il n'envoie pas)
 - Horodatage certifié : uniquement l'empreinte SHA-256 du registre, à l'autorité d'horodatage (via le VPN).
 - Veille : les mêmes requêtes que vos scans, à intervalle régulier, seulement si le VPN est actif. Un intervalle très court finit par se remarquer.
-- Traduction, transcription, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.
+- Traduction, transcription, résumés par IA, calcul du soleil, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.
+- L'interface Kitsune n'ouvre jamais elle-même les sites des cibles ni les moteurs : liens Overpass et recherche inversée sont à ouvrir dans le navigateur de l'enquête.
 - Clés API : transmises aux seuls outils lancés par Kitsune, jamais écrites dans les preuves.
 
 ## En cas d'urgence

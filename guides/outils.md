@@ -74,6 +74,11 @@
 - `enquete surveiller ajouter S001` : veille sur une piste (P)
 - `enquete exporter graphml|maltego|misp` : vers Gephi/yEd, Maltego, MISP (local)
 - `enquete horodater` : horodatage certifié RFC 3161 (seule l'empreinte part en ligne)
+- `enquete soleil LAT LON DATE` : position du soleil et des ombres (local)
+- `enquete overpass [MODELE]` : requêtes Overpass Turbo prêtes à l'emploi
+- `enquete recherche-image FICHIER` : recherche inversée préparée dans le navigateur de l'enquête
+- `enquete resumer [FICHIER]` : résumé / brouillon de synthèse par IA locale (Ollama, option `--avec-ia`) (local)
+- `enquete sauvegarder` · `transmettre` · `recevoir` : sauvegarde chiffrée, échange chiffré et signé entre analystes (local)
 - `enquete cles` : coffre des clés API (Shodan, Hunter, Censys, Numverify…), transmises automatiquement à subfinder, h8mail et aux outils lancés par Kitsune
 
 ## Données et recherche
