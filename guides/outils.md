@@ -72,7 +72,12 @@
 - GIMP, VLC : examen visuel des images et des vidéos
 
 ## Fonctions intégrées à Kitsune
+- `enquete analyser VALEUR` : recherche universelle, reconnaît le type et lance les outils adaptés (P)
 - `enquete chercher TEXTE [--toutes]` : recherche plein texte dans les enquêtes (local)
+- `enquete variantes` : variantes des pseudos suivis dans les fichiers de l'enquête (local)
+- `enquete similaires [--toutes]` : photos semblables par empreinte perceptuelle (local)
+- `enquete profil-horaire` : heures et jours d'activité d'après la chronologie (local)
+- `enquete tache` : tâches à faire avec échéance (local)
 - `enquete croiser [--toutes]` : pistes communes entre enquêtes (local)
 - `enquete traduire FICHIER` : traduction hors ligne, Argos Translate (local ; modèle téléchargé au premier usage)
 - `enquete surveiller ajouter S001` : veille sur une piste (P)

@@ -41,7 +41,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.5"
+VERSION = "1.6"
 
 # Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
 # depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
@@ -76,6 +76,7 @@ DEFAULT_CONFIG = {
     "fuseau_par_defaut": "UTC",
     "empreinte_defaut": "pays",
     "capture_auto": True,
+    "rappel_pause_min": 90,
 }
 
 TYPES = {
@@ -600,6 +601,8 @@ PAYS_LOCALE = {
 def locale_navigateur(meta, reseau=None):
     """(fuseau, langues acceptées, explication) selon le mode d'empreinte de l'enquête."""
     mode = meta.get("empreinte") or "uniforme"
+    if meta.get("sortie") == "tor":
+        return "UTC", "en-US, en", "uniforme (sortie Tor : ne pas se distinguer des autres utilisateurs de Tor)"
     if mode == "persona":
         return meta.get("fuseau") or "UTC", meta.get("langue") or "en-US", "langue et fuseau de la persona"
     if mode == "pays":
@@ -637,6 +640,63 @@ def installer_extension_capture(profil, active_):
     return True
 
 
+PORT_TOR = 9050
+
+# Mode flou : images et vidéos floutées (contenus choquants), révélées au survol de la souris.
+# Alt+Maj+F (extension de capture) lève ou remet le flou pour toutes les pages.
+CSS_FLOU = """/* Kitsune — mode flou (généré, ne pas modifier) */
+:root:not([data-kitsune-net]) img, :root:not([data-kitsune-net]) video, :root:not([data-kitsune-net]) picture,
+:root:not([data-kitsune-net]) canvas, :root:not([data-kitsune-net]) svg image,
+:root:not([data-kitsune-net]) [style*="background-image"] {
+  filter: blur(22px) grayscale(60%) !important; transition: filter .25s ease !important;
+}
+:root:not([data-kitsune-net]) img:hover, :root:not([data-kitsune-net]) video:hover, :root:not([data-kitsune-net]) picture:hover,
+:root:not([data-kitsune-net]) canvas:hover, :root:not([data-kitsune-net]) [style*="background-image"]:hover {
+  filter: none !important;
+}
+"""
+
+
+def tor_pret(attente=0):
+    """Vrai si le proxy SOCKS de Tor répond sur 127.0.0.1 (attend jusqu'à « attente » secondes)."""
+    import socket
+    fin = time.time() + attente
+    while True:
+        try:
+            with socket.create_connection(("127.0.0.1", PORT_TOR), timeout=2):
+                return True
+        except OSError:
+            if time.time() >= fin:
+                return False
+            time.sleep(1)
+
+
+def demarrer_tor():
+    if tor_pret():
+        return True
+    if not shutil.which("tor") and not Path("/usr/sbin/tor").exists():
+        raise RuntimeError("Tor n'est pas installé (relancez sudo bash install.sh)")
+    subprocess.run(["sudo", "-n", "/usr/bin/systemctl", "start", "tor"], capture_output=True, timeout=30)
+    if not tor_pret(attente=30):
+        raise RuntimeError("Tor ne répond pas sur 127.0.0.1:9050 (sudo systemctl status tor)")
+    return True
+
+
+def arreter_tor():
+    subprocess.run(["sudo", "-n", "/usr/bin/systemctl", "stop", "tor"], capture_output=True, timeout=30)
+
+
+def verifier_tor():
+    """Interroge check.torproject.org à travers Tor : (sortie par Tor ?, IP de sortie Tor)."""
+    try:
+        r = subprocess.run(["curl", "-s", "--max-time", "40", "--socks5-hostname", f"127.0.0.1:{PORT_TOR}",
+                            "https://check.torproject.org/api/ip"], capture_output=True, text=True, timeout=50)
+        j = json.loads(r.stdout or "{}")
+        return bool(j.get("IsTor")), j.get("IP")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False, None
+
+
 def preparer_profil(d, meta, sandbox, reseau=None, capture=False):
     nav = d / "navigateur"
     profil = nav / PROFILE_REL
@@ -659,7 +719,14 @@ def preparer_profil(d, meta, sandbox, reseau=None, capture=False):
     pref("browser.download.folderList", 2)
     pref("browser.download.useDownloadDir", True)
     fuseau, langues, _expl = locale_navigateur(meta, reseau)
-    if meta.get("empreinte") in ("persona", "pays"):
+    if meta.get("sortie") == "tor":
+        # Navigation par Tor (lui-même derrière le VPN) : proxy SOCKS local, résolution DNS par Tor, pas de WebRTC.
+        for k, v in (("network.proxy.type", 1), ("network.proxy.socks", "127.0.0.1"), ("network.proxy.socks_port", PORT_TOR),
+                     ("network.proxy.socks_version", 5), ("network.proxy.socks_remote_dns", True),
+                     ("network.proxy.no_proxies_on", ""), ("network.proxy.allow_hijacking_localhost", True),
+                     ("network.dns.disablePrefetch", True), ("media.peerconnection.enabled", False)):
+            pref(k, v)
+    if meta.get("empreinte") in ("persona", "pays") and meta.get("sortie") != "tor":
         # Pas de « resistFingerprinting » (qui impose UTC et l'anglais), mais la protection anti-empreinte
         # de Firefox reste active pour tout le reste : seuls le fuseau et la langue sont laissés « naturels ».
         pref("privacy.resistFingerprinting", False)
@@ -684,6 +751,11 @@ def preparer_profil(d, meta, sandbox, reseau=None, capture=False):
                      "__PAYS__": meta.get("pays") or "non contrôlée", "__COULEUR__": meta["couleur_hex"]}.items():
             t = t.replace(k, v.replace('"', "'"))
         (profil / "chrome" / "userChrome.css").write_text(t, encoding="utf-8")
+    contenu = profil / "chrome" / "userContent.css"
+    if meta.get("flou"):
+        contenu.write_text(CSS_FLOU, encoding="utf-8")
+    else:
+        contenu.unlink(missing_ok=True)
     (profil / "tableau-de-bord.html").write_text(tableau_de_bord(d, meta), encoding="utf-8")
     return profil_vu
 
@@ -915,6 +987,23 @@ def cmd_ouvrir(a):
             if not oui_non(r, defaut=True):
                 erreur("Session annulée. Réglez ce point avant de commencer.")
 
+    tor_ip = None
+    if meta.get("sortie") == "tor":
+        if isole:
+            erreur("Sortie Tor et VPN isolé ne se combinent pas : retirez l'un des deux (enquete modifier).")
+        if not a.essai:
+            info("Sortie Tor : démarrage de Tor et vérification (peut prendre jusqu'à une minute)…")
+            try:
+                demarrer_tor()
+            except RuntimeError as e:
+                erreur(str(e))
+            est_tor, tor_ip = verifier_tor()
+            if not est_tor:
+                if not a.forcer:
+                    erreur("Tor démarré, mais check.torproject.org ne confirme pas une sortie Tor. (--forcer pour passer outre)")
+                avert("Sortie Tor non confirmée (ouverture forcée).")
+            else:
+                ok(f"Sortie Tor confirmée (nœud de sortie {tor_ip}). Le navigateur passe par Tor, lui-même derrière le VPN.")
     fx = binaire_firefox()
     if not fx and not a.essai:
         erreur("Firefox introuvable (firefox-esr ou firefox).")
@@ -952,7 +1041,9 @@ def cmd_ouvrir(a):
     forcage = " — CONTRÔLES FORCÉS : " + " ; ".join(res["problemes"]) if res["problemes"] else ""
     journal(d, f"Session ouverte — IP {res['ip'] or '?'} ({res['pays'] or '?'}), VPN {', '.join(res['vpn']) or 'aucun'}, "
                f"bac à sable {'oui' if sandbox else 'non'}, navigateur {fuseau} / {langues.split(',')[0]} ({expl_locale}), "
-               f"capture automatique {'oui' if capture else 'non'}{forcage}")
+               f"capture automatique {'oui' if capture else 'non'}"
+               + (f", sortie Tor (nœud {tor_ip or '?'})" if meta.get("sortie") == "tor" else "")
+               + (", mode flou" if meta.get("flou") else "") + forcage)
     jnav = STATE_DIR / f"navigateur-{meta['slug']}.log"
     with open(jnav, "w", encoding="utf-8") as sortie_nav:
         sortie_nav.write(f"# {horodatage()} — {' '.join(cmd)}\n")
@@ -1048,6 +1139,11 @@ def cmd_fermer(a):
             avert(f"Tunnel isolé : {e}")
     else:
         ACTIVE_FILE.unlink(missing_ok=True)
+    if meta.get("sortie") == "tor" and not any(
+            json.loads((racine() / s_ / "enquete.json").read_text(encoding="utf-8")).get("sortie") == "tor"
+            for s_ in sessions_isolees() if (racine() / s_ / "enquete.json").is_file()):
+        arreter_tor()
+        info("Tor arrêté.")
     journal(d, "Session fermée.")
     ok(f"Enquête « {meta['nom']} » fermée.")
     if verrouiller:
@@ -1852,6 +1948,8 @@ SCANS = {
               ("gps", interne_gps),
               ("ocr", ["tesseract", "{q}", "stdout", "-l", "fra+eng"])],
     "organisation": [("recherche-entreprises", interne_entreprises)],
+    "ip": [("whois", ["whois", "{q}"]), ("dns-inverse", ["dig", "+short", "-x", "{q}"]),
+           ("ipinfo", lambda q, d_: json.dumps(_http_json(f"https://ipinfo.io/{urllib.parse.quote(q)}/json", timeout=30), indent=1, ensure_ascii=False))],
     "crypto": [("blockchair", lambda q, d_: interne_crypto(q, d_))],
     "eml": [("analyse-eml", lambda q, d_: interne_eml(q, d_))],
     "media": [("mediainfo", ["mediainfo", "{q}"]),
@@ -3029,6 +3127,56 @@ def notifier(titre, message, urgent=False):
             pass
 
 
+FICHIER_PAUSE = STATE_DIR / "pause.json"
+
+
+def verifier_pause(notifier_=True):
+    """Sessions ouvertes depuis plus que le rappel de pause ; notifie une fois par palier (90, 180 min…)."""
+    periode = int(CFG.get("rappel_pause_min") or 0)
+    if periode <= 0:
+        return []
+    sessions = dict(sessions_isolees())
+    act = active()
+    if act:
+        sessions[act["slug"]] = act
+    deja = charger_json(FICHIER_PAUSE, {})
+    dus, change = [], False
+    for s_, x in sessions.items():
+        minutes = int((time.time() - float(x.get("debut_epoch") or time.time())) // 60)
+        palier = minutes // periode
+        if palier < 1:
+            continue
+        cle = f"{s_}:{x.get('debut_epoch')}"
+        dus.append({"enquete": s_, "minutes": minutes})
+        if deja.get(cle, 0) < palier:
+            deja[cle], change = palier, True
+            if notifier_:
+                notifier("Kitsune : faites une pause",
+                         f"Session « {s_} » ouverte depuis {minutes // 60} h {minutes % 60:02d}. "
+                         "Quelques minutes loin de l'écran : yeux, dos, et recul sur ce que vous voyez.")
+    if change:
+        FICHIER_PAUSE.parent.mkdir(parents=True, exist_ok=True)
+        FICHIER_PAUSE.write_text(json.dumps({k: v for k, v in deja.items() if k.split(":")[0] in sessions}), encoding="utf-8")
+    return dus
+
+
+def cmd_pause(a):
+    if a.minutes is None:
+        p_ = int(CFG.get("rappel_pause_min") or 0)
+        print(f"Rappel de pause : {'toutes les ' + str(p_) + ' min de session' if p_ else 'désactivé'}")
+        for x in verifier_pause(notifier_=False):
+            print(f"  · {x['enquete']} : session ouverte depuis {x['minutes']} min")
+        return
+    if a.minutes < 0 or a.minutes > 600:
+        erreur("Durée entre 0 (désactivé) et 600 minutes.")
+    cfg = charger_json(FICHIER_CONFIG_UTIL, {})
+    cfg["rappel_pause_min"] = a.minutes
+    FICHIER_CONFIG_UTIL.parent.mkdir(parents=True, exist_ok=True)
+    FICHIER_CONFIG_UTIL.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    CFG["rappel_pause_min"] = a.minutes
+    ok(f"Rappel de pause : {'toutes les ' + str(a.minutes) + ' min' if a.minutes else 'désactivé'}.")
+
+
 def fermer_navigateur(slug_):
     if shutil.which("firejail"):
         subprocess.run(["firejail", f"--shutdown=kitsune-{slug_}"], capture_output=True, timeout=15)
@@ -3058,6 +3206,7 @@ def cmd_veille(_a):
             meta = json.loads(f.read_text(encoding="utf-8"))
             if time.time() - dernier_versement > 30:
                 dernier_versement = time.time()
+                verifier_pause()
                 try:
                     verser_captures_auto(f.parent)
                 except Exception:  # noqa: BLE001 — la surveillance du VPN ne doit jamais s'arrêter
@@ -3889,6 +4038,12 @@ def cmd_modifier(a):
         meta["vpn_isole"] = v_ or None
     if a.empreinte:
         meta["empreinte"] = a.empreinte
+    if a.sortie:
+        meta["sortie"] = "tor" if a.sortie == "tor" else None
+        if meta["sortie"] == "tor" and meta.get("vpn_isole"):
+            erreur("Sortie Tor et VPN isolé ne se combinent pas : retirez d'abord le VPN isolé (--vpn-isole \"\").")
+    if a.flou:
+        meta["flou"] = a.flou == "oui"
     if a.langue:
         meta["langue"] = a.langue
     if a.fuseau:
@@ -3906,9 +4061,11 @@ def cmd_modifier(a):
                     avert(f"La persona {p_['nom']} est grillée : l'ouverture de session sera refusée.")
     if meta.get("empreinte") == "persona" and avant.get("empreinte") != "persona" and not (a.langue and a.fuseau):
         avert("Mode « persona » : précisez aussi --langue (ex. fr-FR) et --fuseau (ex. Europe/Paris).")
-    changes = [f"{k} : {avant.get(k) or '—'} → {meta.get(k) or '—'}"
-               for k in ("nom", "description", "pays", "vpn", "vpn_isole", "empreinte", "langue", "fuseau", "couleur", "persona")
-               if avant.get(k) != meta.get(k)]
+    def fmt(v):
+        return "oui" if v is True else ("—" if v in (None, False, "") else str(v))
+    changes = [f"{k} : {fmt(avant.get(k))} → {fmt(meta.get(k))}"
+               for k in ("nom", "description", "pays", "vpn", "vpn_isole", "sortie", "flou", "empreinte", "langue", "fuseau", "couleur", "persona")
+               if fmt(avant.get(k)) != fmt(meta.get(k))]
     if not changes:
         return info("Aucun changement.")
     sauver_meta(d, meta)
@@ -4539,6 +4696,285 @@ def cmd_style_rapport(a):
     ok("Style des rapports : " + (", ".join(f"{k} = {v}" for k, v in r.items()) or "par défaut (Kitsune)"))
 
 
+# --------------------------------------------------------------------------- recherche universelle
+TLD_COURANTS = {"com", "net", "org", "info", "biz", "edu", "gov", "mil", "int", "xyz", "app", "dev", "io", "tech", "online", "site",
+                "store", "shop", "cloud", "live", "blog", "news", "agency", "email", "pro", "name", "mobi", "top", "club", "art",
+                "media", "group", "company", "solutions", "services", "network", "digital", "world", "today", "space", "website",
+                "link", "click", "icu", "vip", "work", "life", "page", "one", "global", "studio", "design", "academy", "paris", "bzh",
+                "alsace", "corsica", "eus", "cat", "museum", "travel", "aero", "coop", "jobs", "tel", "asia", "onion", "example", "test"}
+RE_DOMAINE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$", re.I)
+
+
+def detecter_type(valeur):
+    """Devine le type d'une valeur collée : (type, valeur normalisée, explication)."""
+    v = (valeur or "").strip().strip("<>\"'")
+    if not v:
+        return None, v, "valeur vide"
+    if re.fullmatch(r"https?://\S+", v, re.I):
+        return "url", v, "adresse web"
+    if RE_EMAIL.fullmatch(v):
+        return "email", v, "adresse e-mail"
+    try:
+        ipaddress.ip_address(v)
+        return "ip", v, "adresse IP"
+    except ValueError:
+        pass
+    if adresses_crypto(v) == [v]:
+        return "crypto", v, "adresse de cryptomonnaie (somme de contrôle valide)"
+    chiffres = re.sub(r"\D", "", v)
+    if re.fullmatch(r"\+?[\d .()-]{8,22}", v) and 9 <= len(chiffres) <= 15:
+        return "telephone", v, "numéro de téléphone"
+    if RE_DOMAINE.fullmatch(v.removeprefix("www.")) and (len(v.rsplit(".", 1)[-1]) == 2 or v.rsplit(".", 1)[-1].lower() in TLD_COURANTS):
+        return "domaine", v.lower().removeprefix("www."), "nom de domaine"
+    if re.fullmatch(r"@?[A-Za-z0-9_.-]{2,40}", v):
+        return "pseudo", v.lstrip("@"), "pseudonyme"
+    if re.fullmatch(r"[A-Za-zÀ-ÿ'’ -]{3,80}", v) and " " in v.strip():
+        return "personne", v, "nom de personne"
+    return "autre", v, "type non reconnu"
+
+
+def cmd_analyser(a):
+    type_, valeur, expl = detecter_type(a.valeur)
+    if a.type:
+        type_ = a.type
+    info(f"« {valeur} » : {expl} → type {type_}")
+    d, meta = resoudre(a.enquete)
+    sel, nouveau = ajouter_selecteur(d, type_ if type_ in SEL_TYPES else "autre", valeur, source=a.source or "recherche universelle")
+    if not nouveau:
+        info(f"Déjà présente dans « {meta['nom']} » : {sel['id']}")
+    if a.sans_scan:
+        return
+    if type_ in SCANS and type_ not in SCAN_FICHIER:
+        cmd_scan(argparse.Namespace(enquete=meta["slug"], type=type_, valeur=valeur, source=None, sans_vpn=False,
+                                    forcer=False, delai=a.delai))
+    elif type_ == "url":
+        info(f"Pour une page web : enquete capture {valeur} --ecran   (ou onglet Preuves → Capturer une page)")
+    else:
+        info(f"Pas d'outil automatique pour le type « {type_} » : suivez « enquete guide {type_} ».")
+
+
+# --------------------------------------------------------------------------- tâches à faire
+TACHES_CHAMPS = ["id", "texte", "echeance", "fait", "cree_le"]
+
+
+def taches(d):
+    return lire_csv(d / "taches.csv")
+
+
+def cmd_tache(a):
+    d, meta = resoudre(a.enquete)
+    lignes = taches(d)
+    if a.action == "ajouter":
+        if not a.texte:
+            erreur("Usage : enquete tache ajouter \"texte\" [--pour AAAA-MM-JJ]")
+        if a.pour:
+            try:
+                dt.date.fromisoformat(a.pour)
+            except ValueError:
+                erreur("Échéance : AAAA-MM-JJ")
+        nid = f"T{max([int(l['id'][1:]) for l in lignes if l['id'][1:].isdigit()] or [0]) + 1:03d}"
+        lignes.append({"id": nid, "texte": a.texte.strip(), "echeance": a.pour or "", "fait": "", "cree_le": horodatage()})
+        ecrire_csv(d / "taches.csv", TACHES_CHAMPS, lignes)
+        journal(d, f"Tâche {nid} : {a.texte.strip()}" + (f" (pour le {a.pour})" if a.pour else ""))
+        return ok(f"{nid} ajoutée.")
+    if a.action in ("fait", "refaire", "retirer"):
+        x = next((l for l in lignes if l["id"] == (a.texte or "").upper()), None)
+        if not x:
+            erreur("Tâche inconnue (ex. T001).")
+        if a.action == "retirer":
+            lignes.remove(x)
+        else:
+            x["fait"] = horodatage() if a.action == "fait" else ""
+        ecrire_csv(d / "taches.csv", TACHES_CHAMPS, lignes)
+        if a.action == "fait":
+            journal(d, f"Tâche {x['id']} terminée : {x['texte']}")
+        return ok(f"{x['id']} : {'terminée' if a.action == 'fait' else 'à faire' if a.action == 'refaire' else 'retirée'}.")
+    aujourd = maintenant().date().isoformat()
+    for l in lignes:
+        retard = l["echeance"] and not l["fait"] and l["echeance"] < aujourd
+        print(f"  {'✓' if l['fait'] else '·'} {l['id']} {l['texte']}" + (f"  — pour le {l['echeance']}" if l["echeance"] else "")
+              + (coul("  EN RETARD", "1;31") if retard else ""))
+    if not lignes:
+        info("Aucune tâche. Ajouter : enquete tache ajouter \"Vérifier le registre\" --pour 2026-12-10")
+
+
+def taches_proches(jours=7):
+    """Tâches non faites, en retard ou dues dans les prochains jours, toutes enquêtes lisibles confondues."""
+    limite = (maintenant().date() + dt.timedelta(days=jours)).isoformat()
+    aujourd = maintenant().date().isoformat()
+    res = []
+    for f in racine().glob("*/taches.csv"):
+        for l in lire_csv(f):
+            if not l["fait"] and l["echeance"] and l["echeance"] <= limite:
+                res.append({**l, "enquete": f.parent.name, "retard": l["echeance"] < aujourd})
+    return sorted(res, key=lambda x: x["echeance"])
+
+
+# --------------------------------------------------------------------------- profil horaire
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+
+def profil_horaire(d):
+    heures, jours, n = [0] * 24, [0] * 7, 0
+    for c in lire_csv(d / "chronologie.csv"):
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})", c.get("date", ""))
+        if not m:
+            continue
+        try:
+            jours[dt.date.fromisoformat(m.group(1)).weekday()] += 1
+        except ValueError:
+            continue
+        heures[int(m.group(2)) % 24] += 1
+        n += 1
+    return {"heures": heures, "jours": jours, "n": n}
+
+
+def cmd_profil_horaire(a):
+    d, _ = resoudre(a.enquete)
+    p = profil_horaire(d)
+    if p["n"] < 3:
+        erreur("Pas assez d'événements datés avec une heure (enquete chrono \"2024-05-26 09:12\" \"Publication…\").")
+    m = max(p["heures"]) or 1
+    print(coul(f"Heures d'activité ({p['n']} événements, heures telles que saisies dans la chronologie)", "1"))
+    for h_, c in enumerate(p["heures"]):
+        print(f"  {h_:02d} h {'█' * round(c / m * 30)} {c or ''}")
+    print("  " + " · ".join(f"{j[:3]} {c}" for j, c in zip(JOURS, p["jours"])))
+    calme = min(range(24), key=lambda h_: sum(p["heures"][(h_ + k) % 24] for k in range(6)))
+    info(f"Période la plus calme sur 6 h : {calme:02d} h – {(calme + 6) % 24:02d} h (probablement la nuit de la cible : "
+         "comparez avec le fuseau horaire supposé). Notez toujours dans quel fuseau vous saisissez les heures.")
+
+
+# --------------------------------------------------------------------------- variantes de pseudos
+RE_JETON = re.compile(r"(?<![\w@.])[A-Za-z][A-Za-z0-9_.-]{3,29}(?![\w@])")
+
+
+def _levenshtein(a_, b_):
+    if abs(len(a_) - len(b_)) > 2:
+        return 9
+    prec = list(range(len(b_) + 1))
+    for i, ca in enumerate(a_, 1):
+        cour = [i]
+        for j, cb in enumerate(b_, 1):
+            cour.append(min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (ca != cb)))
+        prec = cour
+    return prec[-1]
+
+
+def variantes_pseudos(d):
+    sels = selecteurs(d)
+    connus = {s["valeur"].lstrip("@"): s["id"] for s in sels if s["type"] == "pseudo" and s["statut"] != "ecarte"}
+    deja = {s["valeur"].lower().lstrip("@") for s in sels}
+    if not connus:
+        return []
+    base = lambda x: re.sub(r"[\d_.-]", "", x.lower())  # noqa: E731
+    jetons = {}
+    for f in sorted(d.rglob("*")):
+        rel = f.relative_to(d)
+        if not f.is_file() or rel.parts[0] == "navigateur" or f.suffix.lower() not in TEXTE_EXT or f.stat().st_size > 5_000_000:
+            continue
+        for t in set(RE_JETON.findall(_texte_de(f))):
+            t = t.strip(".-_")
+            if len(t) >= 4 and t.lower() not in deja:
+                jetons.setdefault(t, set()).add(rel.as_posix())
+        if len(jetons) > 50000:
+            break
+    res = []
+    for t, fichiers in jetons.items():
+        tl = t.lower()
+        for p_, sid in connus.items():
+            pl = p_.lower()
+            meme_base = len(base(pl)) >= 4 and base(tl) == base(pl)
+            if meme_base or (len(pl) >= 6 and _levenshtein(tl, pl) <= 2):
+                res.append({"variante": t, "de": p_, "piste": sid, "raison": "même racine" if meme_base else "orthographe proche",
+                            "fichiers": sorted(fichiers)[:5], "occurrences": len(fichiers)})
+                break
+    return sorted(res, key=lambda x: (-x["occurrences"], x["variante"].lower()))[:200]
+
+
+def cmd_variantes(a):
+    d, _ = resoudre(a.enquete)
+    res = variantes_pseudos(d)
+    if not res:
+        return ok("Aucune variante des pseudos suivis dans les fichiers de l'enquête.")
+    for x in res:
+        print(f"  {coul(x['variante'], '1'):<32} proche de {x['de']} ({x['piste']}, {x['raison']}) — {x['occurrences']} fichier(s) : {', '.join(x['fichiers'][:2])}")
+    info("Ajouter : enquete ajouter pseudo VARIANTE --lien S00X  (vérifiez d'abord : une variante peut appartenir à quelqu'un d'autre)")
+
+
+# --------------------------------------------------------------------------- photos similaires (empreinte perceptuelle)
+EXT_IMAGES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+
+
+def empreinte_image(f):
+    from PIL import Image
+    with Image.open(f) as im:
+        if min(im.size) < 48:
+            return None
+        g = im.convert("L").resize((9, 8))
+        px = list(g.tobytes())
+    bits = 0
+    for r_ in range(8):
+        for c_ in range(8):
+            bits = (bits << 1) | (px[r_ * 9 + c_] > px[r_ * 9 + c_ + 1])
+    return bits
+
+
+def empreintes_images(d):
+    cache_f = d / ".empreintes-images.json"
+    cache = charger_json(cache_f, {})
+    res, change = [], False
+    for f in sorted(d.rglob("*")):
+        rel = f.relative_to(d)
+        if not f.is_file() or f.suffix.lower() not in EXT_IMAGES or rel.parts[:2] == ("captures", "auto") \
+                or (rel.parts[0] == "navigateur" and "Downloads" not in rel.parts):
+            continue
+        cle = f"{rel.as_posix()}|{f.stat().st_size}|{int(f.stat().st_mtime)}"
+        if cle not in cache:
+            try:
+                h_ = empreinte_image(f)
+            except Exception:  # noqa: BLE001 — fichier illisible ou PIL absente
+                h_ = None
+            cache[cle], change = h_, True
+        if cache[cle] is not None:
+            res.append((d.name, rel.as_posix(), cache[cle]))
+    if change:
+        cache_f.write_text(json.dumps(cache), encoding="utf-8")
+    return res
+
+
+def photos_similaires(dossiers, seuil=10):
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        raise RuntimeError("bibliothèque Pillow absente (sudo apt install python3-pil)")
+    imgs = [x for d in dossiers for x in empreintes_images(d)]
+    paires = []
+    for i in range(len(imgs)):
+        for j in range(i + 1, len(imgs)):
+            dist = bin(imgs[i][2] ^ imgs[j][2]).count("1")
+            if dist == 0 and imgs[i][0] == imgs[j][0] and sha256_fichier(racine() / imgs[i][0] / imgs[i][1]) == \
+                    sha256_fichier(racine() / imgs[j][0] / imgs[j][1]):
+                continue   # simple copie du même fichier dans la même enquête : rien à apprendre
+            if dist <= seuil:
+                paires.append({"a": {"enquete": imgs[i][0], "fichier": imgs[i][1]}, "b": {"enquete": imgs[j][0], "fichier": imgs[j][1]},
+                               "distance": dist, "identiques": dist == 0})
+    return sorted(paires, key=lambda x: x["distance"])[:300], len(imgs)
+
+
+def cmd_similaires(a):
+    dossiers = sorted(f.parent for f in racine().glob("*/enquete.json")) if a.toutes else [resoudre(a.enquete)[0]]
+    try:
+        paires, n = photos_similaires(dossiers, a.seuil)
+    except RuntimeError as e:
+        erreur(str(e))
+    print(coul(f"Photos similaires : {n} image(s) comparée(s)", "1"))
+    for p in paires:
+        print(f"  {'identiques' if p['identiques'] else 'distance ' + str(p['distance']):<12} {p['a']['enquete']}/{p['a']['fichier']}  ↔  {p['b']['enquete']}/{p['b']['fichier']}")
+    if not paires:
+        ok("Aucune paire d'images semblables.")
+    info("Distance 0 = même image ; 1 à 10 = très ressemblante (recadrée, recompressée, légèrement retouchée). Vérifiez toujours à l'œil.")
+
+
 def cmd_rapport(a):
     d, meta = resoudre(a.enquete)
     e = html.escape
@@ -4573,13 +5009,15 @@ def cmd_rapport(a):
 
     cot_p = cotations_preuves(d)
     cot = lambda c: f"<b title='{e(libelle_cotation(c))}'>{e(c)}</b>" if c else "—"  # noqa: E731
+    notes_html = re.sub(r"\b(S\d{3,})\b", r'<a href="#\1">\1</a>', notes_html)
+    notes_html = re.sub(r"\bP(\d{1,5})\b", r'<a href="#preuve-\1">P\1</a>', notes_html)
     t_sel = tableau(["ID", "Type", "Valeur", "Statut", "Cotation", "Lié à", "Source"],
-                    [[e(s["id"]), e(s["type"]), f"<b>{e(s['valeur'])}</b>", e(STATUTS.get(s["statut"], s["statut"])),
+                    [[f'<span id="{e(s["id"])}">{e(s["id"])}</span>', e(s["type"]), f"<b>{e(s['valeur'])}</b>", e(STATUTS.get(s["statut"], s["statut"])),
                       cot(s.get("cotation")), e(s["lie_a"] or "—"), e(s["source"])] for s in sels])
     t_chr = tableau(["Date", "Événement", "Source"],
                     [[e(x["date"]), e(x["evenement"]), e(x["source"])] for x in chrono])
     t_pre = tableau(["#", "Horodatage (UTC)", "Fichier", "SHA-256", "Source", "Cotation", "Note"],
-                    [[str(i), e(p["horodatage_utc"]), e(p["fichier"]), f"<code>{e(p['sha256'])}</code>",
+                    [[f'<span id="preuve-{i}">{i}</span>', e(p["horodatage_utc"]), e(p["fichier"]), f"<code>{e(p['sha256'])}</code>",
                       e(p["source"]), cot(cot_p.get(str(i), {}).get("cotation")), e(p["note"])] for i, p in enumerate(preuves, 1)])
     codes = sorted({s.get("cotation") for s in sels if s.get("cotation")} | {c["cotation"] for c in cot_p.values() if c["cotation"]})
     legende = ("<p class='meta'><b>Cotation des sources</b> (lettre = fiabilité de la source, chiffre = crédibilité de l'information) : "
@@ -5370,10 +5808,14 @@ def main():
     s.add_argument("--vpn-isole", help="tunnel WireGuard propre à l'enquête (vide pour retirer) : sessions simultanées")
     s.add_argument("-p", "--persona")
     s.add_argument("--empreinte", choices=["pays", "uniforme", "persona"])
+    s.add_argument("--sortie", choices=["vpn", "tor"], help="tor : le navigateur passe par Tor (derrière le VPN)")
+    s.add_argument("--flou", choices=["oui", "non"], help="flouter images et vidéos (révélées au survol)")
     s.add_argument("--langue")
     s.add_argument("--fuseau")
     s.add_argument("--couleur", choices=list(COULEURS))
     opt_e(s)
+    s = sub("pause", cmd_pause, "rappel de pause pendant les longues sessions (0 = désactivé)", ("break",))
+    s.add_argument("minutes", nargs="?", type=int, help="durée entre deux rappels (défaut 90)")
     s = sub("controle", cmd_controle, "contrôle qualité du dossier avant le rapport", ("check",))
     opt_e(s)
     s = sub("sauvegarder", cmd_sauvegarder, "sauvegarde chiffrée des enquêtes (clé USB, disque externe)", ("backup",))
@@ -5420,6 +5862,26 @@ def main():
     s.add_argument("--couleur", help="#RRGGBB")
     s.add_argument("--logo", help="fichier png, jpg, svg ou webp")
     s.add_argument("--reinitialiser", action="store_true", help="revenir au style Kitsune")
+    s = sub("analyser", cmd_analyser, "recherche universelle : reconnaît la valeur (e-mail, téléphone, pseudo, domaine, IP, crypto…), l'ajoute et lance les outils", ("go",))
+    s.add_argument("valeur")
+    s.add_argument("--type", help="forcer le type")
+    s.add_argument("-s", "--source")
+    s.add_argument("--sans-scan", action="store_true", help="seulement ajouter la piste")
+    s.add_argument("--delai", type=int, default=600)
+    opt_e(s)
+    s = sub("tache", cmd_tache, "tâches à faire de l'enquête, avec échéance", ("todo",))
+    s.add_argument("action", nargs="?", default="liste", choices=["liste", "ajouter", "fait", "refaire", "retirer"])
+    s.add_argument("texte", nargs="?", help="texte de la tâche (ajouter) ou identifiant T001")
+    s.add_argument("--pour", help="échéance AAAA-MM-JJ")
+    opt_e(s)
+    s = sub("profil-horaire", cmd_profil_horaire, "heures et jours d'activité de la cible, d'après la chronologie")
+    opt_e(s)
+    s = sub("variantes", cmd_variantes, "variantes des pseudos suivis trouvées dans les fichiers de l'enquête")
+    opt_e(s)
+    s = sub("similaires", cmd_similaires, "photos semblables dans l'enquête (ou --toutes), même recadrées ou recompressées")
+    s.add_argument("--toutes", action="store_true")
+    s.add_argument("--seuil", type=int, default=10, help="distance maximale (0 = identiques, défaut 10)")
+    opt_e(s)
     s = sub("horodater", cmd_horodater, "horodatage certifié (RFC 3161) du registre des preuves ou d'un fichier", ("timestamp",))
     s.add_argument("fichier", nargs="?", help="fichier à horodater (défaut : le registre des preuves)")
     opt_e(s)

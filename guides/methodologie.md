@@ -28,6 +28,9 @@
 5. Une ligne de journal pour chaque étape significative : `enquete note "…"` (ou Ctrl+Alt+N)
 6. `enquete croiser` : la cible apparaît-elle déjà dans une autre enquête ? `enquete chercher TEXTE --toutes` pour retrouver une mention.
 7. Une piste qui peut évoluer (profil, site, sous-domaines) : `enquete surveiller ajouter S00X` ; Kitsune signalera les changements.
+8. Une nouvelle valeur à explorer : `enquete analyser VALEUR` (ou la recherche universelle de l'accueil) l'ajoute et lance tous les outils adaptés.
+9. Ce qui reste à faire : `enquete tache ajouter "…" --pour AAAA-MM-JJ` ; dans les notes, citez `S002` ou `P12` pour relier une idée à sa piste ou à sa preuve.
+10. Pivots supplémentaires : `enquete variantes` (pseudos proches), `enquete similaires --toutes` (une même photo ailleurs), `enquete profil-horaire` (rythme de la cible, à prendre comme un indice).
 
 ## 4. Vérifier
 - Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »

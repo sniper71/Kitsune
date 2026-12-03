@@ -175,6 +175,8 @@ def detail_enquete(slug):
         "verrouillee": False, "chiffree": E.est_chiffree(slug),
         "fiches": E.fiches_cibles(d), "points": E.points_carte(d),
         "croises": E.croisements(d),
+        "taches": E.taches(d),
+        "profil_horaire": E.profil_horaire(d),
         "temps": (lambda m_, n_: {"minutes": m_, "sessions": n_, "lisible": E.duree_lisible(m_)})(*E.temps_passe(d)),
         "couleurs": list(E.COULEURS),
         "cotations_preuves": {k: v["cotation"] for k, v in E.cotations_preuves(d).items()},
@@ -239,6 +241,9 @@ def etat_general():
         "modeles": {k: v[1] for k, v in E.MODELES.items()},
         "cles": etat_cles(),
         "maj": E.lire_maj(),
+        "taches_proches": E.taches_proches(),
+        "pause": E.verifier_pause(notifier_=False),
+        "rappel_pause_min": int(E.CFG.get("rappel_pause_min") or 0),
         "style_rapport": {k: v for k, v in E.style_rapport().items() if k != "logo_data"} | {"logo": bool(E.style_rapport().get("logo_data"))},
         "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None)},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
@@ -390,6 +395,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 d = E.racine() / s
                 svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
                 return self._json({"svg": svg})
+            if chemin == "/api/detecter":
+                t_, v_, expl = E.detecter_type((q.get("v") or [""])[0])
+                return self._json({"type": t_, "valeur": v_, "explication": expl,
+                                   "scan": t_ in E.SCANS and t_ not in E.SCAN_FICHIER})
             if chemin == "/api/soleil":
                 try:
                     lat, lon = float(q["lat"][0]), float(q["lon"][0])
@@ -404,6 +413,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if chemin == "/api/overpass":
                 return self._json({"modeles": [{"cle": k, "libelle": v[0], "requete": v[1], "texte": "{texte}" in v[1]}
                                                for k, v in E.OVERPASS_MODELES.items()]})
+            m = re.match(r"^/api/enquete/([^/]+)/variantes$", chemin)
+            if m:
+                return self._json({"variantes": E.variantes_pseudos(E.racine() / self._slug(m.group(1)))})
+            m = re.match(r"^/api/enquete/([^/]+)/similaires$", chemin)
+            if m:
+                s_ = self._slug(m.group(1))
+                toutes = (q.get("toutes") or [""])[0] == "1"
+                dossiers = sorted(f.parent for f in E.racine().glob("*/enquete.json")) if toutes else [E.racine() / s_]
+                try:
+                    paires, n = E.photos_similaires(dossiers)
+                except RuntimeError as err:
+                    return self._erreur(str(err))
+                return self._json({"paires": paires, "images": n})
             m = re.match(r"^/api/enquete/([^/]+)/controle$", chemin)
             if m:
                 return self._json(E.controle_qualite(E.racine() / self._slug(m.group(1))))
@@ -698,6 +720,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("fichier invalide")
                 return self._json({"tache": lancer_tache(["resumer"] + ([f] if f else []) + e,
                                                          "Résumé par IA locale" if f else "Brouillon de synthèse (IA locale)")})
+            if action == "tache":
+                sous = b.get("action")
+                if sous not in ("ajouter", "fait", "refaire", "retirer"):
+                    return self._erreur("action inconnue")
+                args = ["tache", sous, str(b.get("texte") or "")] + e + (["--pour", b["pour"]] if b.get("pour") else [])
+                code, sortie = executer(args)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "analyser":
+                v_ = (b.get("valeur") or "").strip()
+                if not v_ or len(v_) > 300:
+                    return self._erreur("valeur invalide")
+                args = ["analyser", v_] + e + (["--type", b["type"]] if b.get("type") in E.SEL_TYPES + list(E.SCANS) else [])
+                return self._json({"tache": lancer_tache(args, f"Analyse de « {v_[:40]} »")})
             if action == "recherche-image":
                 try:
                     cible = E.preparer_recherche_image(E.racine() / slug, (b.get("fichier") or "").strip())
@@ -721,7 +756,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if action == "modifier":
                 args = ["modifier"] + e
-                for cle, opt in (("nom", "--nom"), ("description", "-d"), ("pays", "--pays"), ("vpn", "--vpn"), ("vpn_isole", "--vpn-isole"), ("persona", "-p"),
+                for cle, opt in (("nom", "--nom"), ("description", "-d"), ("pays", "--pays"), ("vpn", "--vpn"), ("vpn_isole", "--vpn-isole"), ("persona", "-p"), ("sortie", "--sortie"), ("flou", "--flou"),
                                  ("empreinte", "--empreinte"), ("langue", "--langue"), ("fuseau", "--fuseau"), ("couleur", "--couleur")):
                     if cle in b and b[cle] is not None:
                         args += [opt, str(b[cle])]
@@ -923,6 +958,16 @@ def veille_mises_a_jour():
         time.sleep(6 * 3600)
 
 
+def veille_pause():
+    """Rappel de pause : notification du bureau quand une session dure (réglage rappel_pause_min)."""
+    while True:
+        time.sleep(60)
+        try:
+            E.verifier_pause()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def ouvrir_terminal(titre, commande):
     for cmd in (["xfce4-terminal", "--hold", f"--title={titre}", "-x"] + commande,
                 ["x-terminal-emulator", "-e"] + commande):
@@ -942,6 +987,7 @@ def serveur():
     os.chmod(tmp, 0o600)
     tmp.replace(ETAT_UI)
     threading.Thread(target=veille_mises_a_jour, daemon=True).start()
+    threading.Thread(target=veille_pause, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # arrêt propre : la fiche est effacée
     try:
         httpd.serve_forever()

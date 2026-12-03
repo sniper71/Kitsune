@@ -58,3 +58,10 @@
 ## Tor ou VPN ?
 - VPN : rapide, accepté par la plupart des sites, mais le fournisseur voit tout.
 - Tor Browser : beaucoup plus anonyme, mais bloqué ou soumis à des captchas sur de nombreux sites. Ne jamais se connecter à un compte de persona via Tor puis via VPN (vous reliez les deux).
+- **Sortie Tor d'une enquête** (`enquete modifier --sortie tor`) : le navigateur de l'enquête passe par Tor, lui-même derrière le VPN (le fournisseur d'accès ne voit pas Tor, le site ne voit pas le VPN). Kitsune vérifie la sortie auprès de check.torproject.org, impose l'empreinte uniforme (comme tous les utilisateurs de Tor) et désactive WebRTC. Tor n'est démarré que pendant ces sessions. Le navigateur Firefox d'enquête n'est pas Tor Browser : il est moins uniforme que lui ; pour les sites .onion les plus sensibles, préférez Tor Browser dans le navigateur jetable.
+- Une enquête choisit **une** sortie et s'y tient : une persona vue tantôt par Tor, tantôt par le VPN est reliée par ces deux chemins.
+
+## Se protéger soi-même
+- **Mode flou** (`enquete modifier --flou oui`) pour les enquêtes sur des contenus violents : images floutées, révélées une à une au survol ou toutes par Alt+Maj+F.
+- **Rappel de pause** (90 min par défaut, `enquete pause`) : la fatigue fait commettre les erreurs (mauvais onglet, mauvaise persona, clic sur « suivre »).
+- L'exposition répétée à des contenus choquants a des effets réels : parlez-en, fixez-vous des limites, alternez avec des tâches moins exposantes.

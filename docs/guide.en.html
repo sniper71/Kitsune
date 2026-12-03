@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>User guide — Kitsune</title>
+<style>
+:root{--rouge:#e0263a;--rouge-doux:#ff5a6a;--fond:#0b0c10;--carte:#15171d;--bord:#23262e;--texte:#e9e6e3;--gris:#a29d99}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"DejaVu Sans",sans-serif;background:var(--fond);color:var(--texte);line-height:1.6;
+  background-image:radial-gradient(ellipse at 85% -10%,rgba(224,38,58,.16),transparent 55%)}
+header{display:flex;align-items:center;gap:18px;padding:28px 40px;border-bottom:3px solid var(--rouge);background:#101217}
+header img{height:64px}
+header h1{margin:0;font-size:28px;letter-spacing:.3em;font-weight:700}
+header p{margin:2px 0 0;color:var(--gris)}
+.page{display:grid;grid-template-columns:240px 1fr;gap:32px;max-width:1200px;margin:auto;padding:28px 40px}
+nav{position:sticky;top:20px;align-self:start;font-size:14px}
+nav a{display:block;padding:5px 10px;color:var(--gris);text-decoration:none;border-left:2px solid var(--bord)}
+nav a:hover{color:var(--rouge-doux);border-left-color:var(--rouge)}
+section{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:22px 28px;margin-bottom:22px}
+h2{margin-top:0;color:var(--rouge);text-transform:uppercase;letter-spacing:.08em;font-size:17px}
+h3{color:#fff;font-size:15px;margin-bottom:6px}
+code,kbd{background:#22252d;color:#ffb3ba;padding:1px 6px;border-radius:4px;font-size:13.5px}
+pre{background:#0f1115;border:1px solid var(--bord);border-radius:8px;padding:12px 16px;overflow-x:auto}
+pre code{background:none;padding:0;color:#f1ece8}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+th{text-align:left;color:var(--rouge-doux);font-weight:600}
+td,th{border-bottom:1px solid var(--bord);padding:7px 8px;vertical-align:top}
+.etapes{counter-reset:n;list-style:none;padding:0}
+.etapes>li{counter-increment:n;position:relative;padding:6px 0 10px 44px}
+.etapes>li::before{content:counter(n);position:absolute;left:0;top:4px;width:28px;height:28px;border-radius:50%;
+  background:var(--rouge);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+.alerte{border-left:4px solid var(--rouge);background:linear-gradient(90deg,rgba(224,38,58,.12),var(--carte) 45%)}
+.or li{margin:6px 0} .or b{color:#fff}
+.astuce{color:var(--gris);font-size:14px}
+a{color:var(--rouge-doux)}
+@media (max-width:900px){.page{grid-template-columns:1fr}nav{display:none}}
+@media print{body{background:#fff;color:#000}section{border:1px solid #ccc}nav{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-96.png" alt="">
+  <div><h1>KITSUNE</h1><p>User guide — compartmentalised, discreet open-source investigations · <a href="guide.html">version française</a></p></div>
+</header>
+
+<div class="page">
+<nav>
+  <a href="#welcome">Welcome</a>
+  <a href="#first-steps">First steps</a>
+  <a href="#interface">The Kitsune interface</a>
+  <a href="#desktop">The desktop</a>
+  <a href="#case">An investigation from A to Z</a>
+  <a href="#training">Training</a>
+  <a href="#traceability">Traceability and evidence</a>
+  <a href="#method">Cross-check, search, watch</a>
+  <a href="#organise">Organising your work</a>
+  <a href="#sensitive">Disturbing content, sensitive sites</a>
+  <a href="#keys">API keys</a>
+  <a href="#geoloc">Geolocating a photo</a>
+  <a href="#team">Back up, hand over</a>
+  <a href="#isolated">Several investigations at once</a>
+  <a href="#ai">Local AI summaries</a>
+  <a href="#maintenance">Updates and troubleshooting</a>
+  <a href="#customise">Customising</a>
+  <a href="#documents">Target documents</a>
+  <a href="#shortcuts">Keyboard shortcuts</a>
+  <a href="#personas">Personas</a>
+  <a href="#encryption">Encrypted investigations</a>
+  <a href="#panic">The panic button</a>
+  <a href="#safeguards">Safeguards</a>
+  <a href="#rules">Golden rules</a>
+  <a href="#tools">Tools and their health</a>
+  <a href="#cheatsheet">Cheat sheet</a>
+  <a href="#faq">FAQ</a>
+</nav>
+
+<main>
+<section id="welcome">
+  <h2>Welcome</h2>
+  <p>Kitsune is a workstation dedicated to <b>OSINT</b>: researching publicly available information
+  (search engines, social networks, registers, web archives…).</p>
+  <p>In Japanese folklore, the kitsune is a fox that changes its appearance. Here, its disguises are your
+  <b>personas</b> (fictitious identities) and each of its tails is a <b>compartmentalised investigation</b>. Every investigation has
+  its own browser, its own identity, its own Internet exit, its log and its evidence. Nothing leaks from one to another.</p>
+  <p class="astuce">Kitsune's commands, folders and on-screen messages are in French (<code>enquete</code> = investigation). The graphical interface can be switched to English with the <b>EN</b> button (beta).
+  This guide gives every command exactly as you type it.</p>
+</section>
+
+<section id="first-steps" class="alerte">
+  <h2>First steps (10 minutes)</h2>
+  <p>At first login, the <b>setup assistant</b> opens by itself. You can run it again at any time
+  with the <b>« Assistant de configuration »</b> desktop icon.</p>
+  <ol class="etapes">
+    <li><b>Change the password.</b> The one shipped with Kitsune (<code>osint</code>) is known to everyone.</li>
+    <li><b>Add your VPN.</b> Download a <b>WireGuard</b> configuration file (<code>.conf</code>) from your provider (Mullvad, Proton, IVPN…)
+      and give it to the assistant. Give the interface a meaningful name such as <code>wg-fr</code>.</li>
+    <li><b>Enable the kill-switch</b> when the assistant offers it: if the VPN drops, nothing leaves the machine any more.</li>
+    <li><b>Update</b> the tools.</li>
+    <li><b>Check the diagnostic</b>: everything must be <span style="color:#5fd38d">OK</span>.</li>
+    <li><b>Try the demo</b>: it creates a complete sample investigation so you can discover the tool safely.</li>
+    <li><b>Do an exercise</b>: <b>Training</b> button in the interface. Three fictitious cases, offline, with answers: the best way to learn.</li>
+  </ol>
+  <p class="astuce">Tip: if you use Kitsune in a virtual machine, take a <b>snapshot</b> once these steps are done.
+  Restore it between two sensitive investigations.</p>
+  <h3>Caged tools</h3>
+  <p>Scanning tools come from the Internet: they are code written by others. Kitsune runs them in a <b>sandbox</b>.
+  Of your home folder they only see their own files and the folder of the current scan, never your other investigations.</p>
+</section>
+
+<section id="interface">
+  <h2>The Kitsune interface</h2>
+  <p>The <b>Kitsune</b> icon (the fox, top left of the desktop) opens the graphical interface: all investigation work is done
+  without a terminal.</p>
+  <ul>
+    <li><b>My investigations</b>: the list on the left and the cards on the home page. Create one with <b>+ New investigation</b>.</li>
+    <li><b>Universal search</b> (top of the home page): paste any value, Kitsune recognises its type, adds it and runs the matching tools (see <a href="#organise">Organising your work</a>).</li>
+    <li><b>Open session</b>: tick the four reminders, Kitsune checks the VPN and the country, then opens the investigation's isolated browser.</li>
+    <li><b>Leads</b>: add each element you find, say what it derives from, change its status, <b>grade</b> its reliability, click <b>Scan</b> to run the matching tools
+      or <b>Watch</b> to be alerted when it changes. An <span style="background:#4a2a00;color:#ffc66d;border-radius:8px;padding:0 6px;font-size:12px">also in: …</span> tag flags a lead already seen in another investigation.</li>
+    <li><b>Search</b>: find a word in everything the investigation contains (or in all your investigations).</li>
+    <li><b>Scans</b>: tool output is shown live, then results are filed and can be browsed.
+      The <b>Detected leads</b> button lists what Kitsune spotted in the results: tick, add.</li>
+    <li><b>Evidence</b>: drag and drop a file to add it to the evidence, capture a page by its URL, add the browser's downloads.</li>
+    <li><b>Target sheets</b>: for each starting lead, everything derived from it (accounts, e-mails, phones, domains, places) on one sheet, with the related timeline and evidence. The sheets also appear in the report.</li>
+    <li><b>Map</b>: the investigation's places. GPS coordinates found in photos are added automatically. The base map is only loaded (from OpenStreetMap) if you click « Show map ».</li>
+    <li><b>Timeline</b> (with the activity-hours chart), link <b>Graph</b>, <b>Notes</b> (with the to-do list) and <b>persona sheet</b> (Ctrl+S to save), <b>Reports</b>, <b>Log</b>.</li>
+    <li>On the home page, the <b>Tool health</b> panel shows which tools still work, and the <b>API keys</b> card manages your service keys.</li>
+    <li>On the left, <b>Training</b>: guided exercises.</li>
+    <li>At the top of an investigation, <b>Settings</b>: change its name, colour, persona, country, VPN, browser fingerprint, Tor exit or blur mode. The header also shows the <b>time spent</b>.</li>
+    <li>Top right, <b>EN</b> switches the interface to English (beta); <b>FR</b> switches back to French.</li>
+    <li>Top right, the red <b>PANIC</b> button (see below).</li>
+  </ul>
+  <p class="astuce">The interface only runs on your machine (address 127.0.0.1) and is protected by a secret key:
+  no website can drive it. Captured pages are displayed without running their scripts.</p>
+</section>
+
+<section id="desktop">
+  <h2>The desktop</h2>
+  <table>
+    <tr><th>Icon</th><th>What it does</th></tr>
+    <tr><td><b>Kitsune</b></td><td>The graphical interface: all your investigations, no terminal needed.</td></tr>
+    <tr><td>Nouvelle enquête (new investigation)</td><td>Creates an investigation: name, target type, persona, VPN exit country.</td></tr>
+    <tr><td>Ouvrir une enquête (open)</td><td>Pick an investigation from the list. The checks (VPN, country) run, then its isolated browser opens.</td></tr>
+    <tr><td>Mes enquêtes (my investigations)</td><td>The folder where everything is stored: notes, evidence, captures, reports.</td></tr>
+    <tr><td>Diagnostic d'anonymat</td><td>Checks VPN, IP address, DNS, IPv6 and kill-switch.</td></tr>
+    <tr><td>Boîte à outils (toolbox)</td><td>The list of all installed tools, with an example for each.</td></tr>
+    <tr><td>Tor Browser</td><td>Browsing through the Tor network, for the most sensitive look-ups.</td></tr>
+    <tr><td>Password vault</td><td>KeePassXC: your personas' credentials. Never in the browser.</td></tr>
+    <tr><td>Screenshot</td><td>Select an area, annotate, confirm with <kbd>Enter</kbd>: the image is <b>added straight to the evidence</b> of the open investigation (timestamped, hashed). Also with the <kbd>Print Screen</kbd> key.</td></tr>
+    <tr><td>Assistant de configuration</td><td>Runs the setup again: password, VPN, kill-switch, update, diagnostic.</td></tr>
+    <tr><td>Navigateur jetable (disposable browser)</td><td>A quick check <b>outside any investigation</b>: isolated browser, VPN checked, everything erased when it closes.</td></tr>
+    <tr><td><b style="color:var(--rouge-doux)">PANIQUE</b></td><td>Closes and locks everything immediately. Also with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>.</td></tr>
+    <tr><td>Mettre à jour Kitsune (update)</td><td>Updates the system and all tools. Do it regularly.</td></tr>
+    <tr><td>Guide Kitsune</td><td>This guide.</td></tr>
+  </table>
+  <p class="astuce">Everything is also available from the <b>Applications → Kitsune</b> menu, including the <b>Quick note</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd>).</p>
+</section>
+
+<section id="case">
+  <h2>An investigation from A to Z</h2>
+
+  <h3>1. Create the investigation</h3>
+  <p><b>Nouvelle enquête</b> icon (or <b>+ New investigation</b> in the interface). Kitsune asks for:</p>
+  <ul>
+    <li>a <b>template</b>, if your case is a common one: missing person (Trace Labs format), company check,
+      phishing, image verification. The template adds its checklist to the notes;</li>
+    <li>the <b>target type</b>: person, username, e-mail, phone, domain, image or organisation;</li>
+    <li>the <b>persona</b> used, a fictitious identity reserved for this investigation: pick it from your persona list.
+      Its exit country and VPN interface are filled in automatically;</li>
+    <li>the expected <b>VPN exit country</b> (e.g. <code>FR</code>): Kitsune will refuse to open the investigation from any other country;</li>
+    <li>the <b>browser fingerprint</b>: « Exit country » (recommended) sets the time zone and language to the VPN country,
+      so everything is consistent with your IP address; « Uniform » gives maximum protection (UTC, English); « Persona » uses the persona's language and time zone;</li>
+    <li>the <b>starting selector</b>: the username, e-mail or domain you start from;</li>
+    <li><b>Encrypt this investigation</b> (recommended): choose a password, see <a href="#encryption">Encrypted investigations</a>.</li>
+  </ul>
+  <p>Then fill in the <b>scope</b> in <code>notes/notes.md</code>: why this investigation, and how far it goes. An investigation without a scope drifts.</p>
+
+  <h3>2. Open a session</h3>
+  <p><b>Ouvrir une enquête</b> icon or <b>Open session</b> button. The investigation browser opens with:</p>
+  <ul>
+    <li>a <b>coloured banner</b> at the top with the investigation name, the persona and the country. Check it before every search;</li>
+    <li>a <b>dashboard</b>: the method to follow (checkboxes), your leads and a selection of resources;</li>
+    <li>the <b>search launcher</b>: type a username, e-mail or domain, click <i>Générer</i>, and get 5 to 10 ready-to-open searches.</li>
+  </ul>
+  <p>This browser is locked inside the investigation folder: its cookies, history and downloads are its own.</p>
+  <p><b>Automatic capture:</b> the red <b>REC</b> badge at the top right of the browser shows that every page visited is recorded
+  in the evidence (the page as displayed, plus a capture of the visible area). Click the badge to pause (it turns to <b>II</b>), again to resume.
+  On a feed that loads as you scroll (social networks), scroll and then press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> to record what is displayed.</p>
+  <p><b>VPN watch:</b> during the whole session, Kitsune checks the tunnel. If it drops, the investigation browser is
+  <b>closed immediately</b>, an alert is shown and the incident is logged. Restore the VPN, then open the session again.</p>
+
+  <h3>3. Search and automate</h3>
+  <p>In a terminal, <code>enquete scan</code> runs the right tools on a lead and files the results automatically
+  (in the interface: <b>Scan</b> button on a lead, or the universal search):</p>
+<pre><code>enquete scan pseudo   jsmith75
+enquete scan email    j.smith@example.com
+enquete scan domaine  example.com
+enquete scan image    ~/Enquetes/my-case/navigateur/Downloads/photo.jpg
+enquete scan crypto   bc1q…                 # balance and transactions of a Bitcoin / Ethereum address
+enquete scan eml      message.eml           # received e-mail: path, SPF/DKIM, links, attachments
+enquete scan media    video.mp4             # metadata + local transcription (Whisper)</code></pre>
+  <p class="astuce">Cryptocurrency addresses are spotted automatically in the results. Their checksum is verified, which removes false positives.
+  Bluesky, Mastodon and Telegram are part of the search launcher, and profiles on these networks are recognised by lead extraction.</p>
+  <p><b>Automatically detected leads:</b> after each scan or page capture, Kitsune spots in the results the e-mails,
+  usernames (social network profiles), phones, subdomains and web addresses <b>you are not following yet</b>.
+  In the interface, click <b>Detected leads</b>, tick those worth following, then add them in one click.
+  They are automatically linked to the scanned lead.</p>
+<pre><code>enquete extraire                       # leads spotted in the last scan
+enquete extraire --ajouter --types email,pseudo</code></pre>
+  <p class="astuce">Always check before adding: the same username on another platform is often someone else.</p>
+
+  <h3>4. Follow the leads</h3>
+  <p>Each new element found is a <b>lead</b>. Note where it comes from: Kitsune then draws the link graph.</p>
+<pre><code>enquete ajouter email j.smith@example.com --lien S001 -s "GitHub profile bio"
+enquete pistes                     # what is left to explore
+enquete marquer S002 ecarte        # discarded lead (namesake…)</code></pre>
+
+  <h3>5. Keep the evidence</h3>
+  <p>Content can disappear within the hour: <b>capture it when you see it</b>.</p>
+  <ul>
+    <li><b>Screenshot</b>: <kbd>Print Screen</kbd> key (or the desktop icon), select, annotate, <kbd>Enter</kbd>.
+      The image goes straight into the evidence of the open investigation.</li>
+    <li>In the browser: the <b>SingleFile</b> extension saves the whole page into the investigation's Downloads.</li>
+    <li>Then add the file to the evidence:</li>
+  </ul>
+<pre><code>enquete preuve ~/Enquetes/my-case/navigateur/Downloads/page.html -s https://site/page
+enquete capture https://site/page --ecran     # HTML + image capture in one command</code></pre>
+  <p>Each piece of evidence is timestamped and receives a digital fingerprint (SHA-256). <code>enquete verifier</code> proves none has been altered since.</p>
+  <p><b>Grade your sources:</b> each lead and each piece of evidence can receive a grade, for example <b>B2</b>. The letter says whether the <b>source</b> is reliable
+  (A completely reliable … E unreliable, F unknown), the digit whether the <b>information</b> is credible (1 confirmed by other sources … 5 improbable, 6 unknown).
+  This is the intelligence-services (NATO) grading; it appears in the report with its legend.</p>
+<pre><code>enquete coter S002 B2        # a lead
+enquete coter P7 A1          # evidence no. 7</code></pre>
+
+  <h3>6. Build the timeline</h3>
+<pre><code>enquete chrono "2021-04-02 21:40" "GitHub account created" -s https://github.com/jsmith75</code></pre>
+  <p class="astuce">Add the time when you know it: it feeds the activity-hours chart. Always record times in the same time zone (UTC is best).</p>
+
+  <h3>7. Close, then produce the report</h3>
+<pre><code>enquete fermer          # adds captured pages and history to the evidence, flags downloads not yet added
+enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
+  <p>The report contains your notes (with links to the leads <code>S002</code> and evidence <code>P12</code> they cite), the link graph, the leads (with their grade), the timeline and the evidence register with
+  the integrity statement. In the interface, Reports tab:</p>
+  <ul>
+    <li><b>PDF</b>: the PDF is produced at the same time;</li>
+    <li><b>Sign</b>: the report is digitally signed. Send the <code>.asc</code> file and your public key <code>cle-publique-XXXX.asc</code> with it:
+      the recipient can prove the report was not altered. Give them your key fingerprint through another channel (<code>enquete signature</code>);</li>
+    <li><b>Trusted timestamp</b>: an independent authority certifies the date of the register and of the report (see <a href="#traceability">Traceability</a>).</li>
+  </ul>
+  <p><b>Before delivering</b>, look at the <b>Quality check</b> at the top of the Reports tab (<code>enquete controle</code>): it flags what weakens
+  the case (empty scope, evidence without source, ungraded leads, register not timestamped since the last additions…) and gives a score out of 100.</p>
+  <p>To share your leads with other tools: <b>Gephi / yEd</b>, <b>Maltego</b> and <b>MISP</b> buttons at the bottom of the Reports tab (<code>enquete exporter graphml|maltego|misp</code>).</p>
+
+  <h3>8. Archive</h3>
+<pre><code>enquete archiver my-case --chiffrer</code></pre>
+  <p>The investigation is compressed and encrypted with a password. Keep it in your vault.</p>
+</section>
+
+<section id="traceability">
+  <h2>Traceability and evidence</h2>
+  <ul>
+    <li><b>Browsing recorded automatically</b>: every page viewed during a session (see above, REC badge) is in the Evidence tab,
+      under « Navigation enregistrée automatiquement », with its address and time.</li>
+    <li><b>Trusted timestamp</b> (Evidence tab button, or <code>enquete horodater</code>): an independent timestamping authority (RFC 3161 standard)
+      signs the date of the evidence register. Only its fingerprint is sent, never its content. <code>enquete verifier</code> then checks
+      that nothing has changed since. It is the best answer to « how do you prove you had these items on that date? ».</li>
+    <li><b>Browsing history of each session</b>: on closing, every page visited in the investigation browser
+      (time, address, title) is added to the evidence as a CSV file. You can show exactly what was viewed, and when.</li>
+    <li><b>WARC archives</b>: each page capture (<code>enquete capture</code>, Evidence tab) also produces a WARC archive,
+      the international web-archiving standard (ISO 28500) used by national libraries, with the raw HTTP headers.</li>
+    <li><b>PDF report</b>: the « PDF » box in the Reports tab produces the PDF directly (or <code>enquete rapport --pdf</code>).</li>
+  </ul>
+</section>
+
+<section id="documents" class="alerte">
+  <h2>Target documents</h2>
+  <p>A PDF, a Word document or an attachment coming from a target can be <b>booby-trapped</b>: a beacon that reveals your address when opened,
+  a macro, an exploit of a reader flaw. <b>Never open the original.</b></p>
+  <ul>
+    <li><b>Safe version</b> button (Evidence tab), or <code>enquete securiser FILE</code>: the document is converted to images in an isolated environment
+      with no network (Dangerzone), then reassembled into a harmless PDF. Read that PDF, under « Documents sécurisés ».</li>
+    <li>Attachments of analysed e-mails (<code>enquete scan eml</code>) are put in <b>quarantine</b> (<code>.quarantaine</code> extension),
+      with a « Safe version » button.</li>
+    <li>The text of the safe version can no longer be selected (it is images): use OCR (<code>enquete scan image</code>) if needed.</li>
+  </ul>
+</section>
+
+<section id="training">
+  <h2>Training</h2>
+  <p><b>Training</b> button in the interface (or <code>enquete formation</code>). Each exercise creates a practice investigation with its material,
+  on <b>entirely fictitious</b> targets, with no Internet connection:</p>
+  <table>
+    <tr><th>Exercise</th><th>What you learn</th></tr>
+    <tr><td>1. The fake bank e-mail</td><td>Taking a phishing e-mail apart: spoofed sender, originating server, SPF/DKIM/DMARC, trap domain, payment address.</td></tr>
+    <tr><td>2. The holiday photo</td><td>Reading a photo's metadata: camera, date, GPS position on the map; finding the same photo recropped.</td></tr>
+    <tr><td>3. The forum username</td><td>Pivoting from one username to another (forum → blog → another site), with detected leads, variants and search.</td></tr>
+  </table>
+  <p>Answer in the investigation's <b>Exercise</b> tab. A <b>Hint</b> is available for each question, and the <b>answers</b> explain the method.</p>
+</section>
+
+<section id="method">
+  <h2>Cross-check, search, watch</h2>
+  <ul>
+    <li><b>Cross-checking between investigations</b>: when you add a lead already present in another investigation (same username, same e-mail, same number even written
+      differently), Kitsune warns you and shows it in the lead list. <code>enquete croiser --toutes</code> lists all common points.
+      Locked encrypted investigations are not consulted.</li>
+    <li><b>Search</b> (Search tab, <code>enquete chercher TEXT</code>): in notes, log, leads, scan results,
+      captured pages and even the addresses of their links. Tick « All investigations » to widen it.</li>
+    <li><b>Watch</b>: <b>Watch</b> button on a lead (web page, username, e-mail, domain, organisation, crypto address). Kitsune checks it at the chosen interval
+      and reports what changed: page text modified, new accounts, subdomains… An alert appears at the top of the Leads tab,
+      with a link to the differences (added to the evidence). The automatic check runs every hour, only when the VPN is up and the investigation unlocked.</li>
+    <li><b>Translate</b>: button next to text files from scans and captured pages (<code>enquete traduire FILE</code>).
+      Translation happens <b>on your machine</b>, nothing is sent online. The language is detected; the translation model is downloaded on first use.
+      A machine translation is an aid: have it checked before any evidential use.</li>
+  </ul>
+</section>
+
+<section id="organise">
+  <h2>Organising your work</h2>
+  <ul>
+    <li><b>Universal search</b> (card at the top of the home page, <code>enquete analyser VALUE</code>): paste anything, an e-mail, a number, a username,
+      a domain, an IP, a crypto address, a link. Kitsune recognises the type (shown as you type), adds it as a lead to the chosen investigation
+      and runs every installed tool that applies. Results arrive in the Scans tab.</li>
+    <li><b>Tasks</b> (Notes tab, « To do » section; <code>enquete tache ajouter "check the register" --pour 2026-12-15</code>):
+      what is left to do, with a due date if needed. Tasks due within 7 days and overdue ones appear on the home page (« Due soon »).</li>
+    <li><b>Linked notes</b>: in the notes, write <code>S002</code> to refer to a lead and <code>P12</code> for evidence no. 12.
+      The preview under the notes turns them into links (the lead lights up in the Leads tab, the evidence opens), and so does the report.</li>
+    <li><b>Activity hours</b> (Timeline tab, <code>enquete profil-horaire</code>): from events dated with a time, Kitsune draws the hours
+      and days when the target is active. Activity concentrated between 9 pm and midnight hints at a time zone or a lifestyle; it is only a clue,
+      to be cross-checked with the rest (times are read as you entered them: always record them in the same time zone, preferably UTC).</li>
+    <li><b>Username variants</b> (button in the Leads tab, <code>enquete variantes</code>): Kitsune looks through scan results and captured pages
+      for usernames close to the ones you follow (<i>lune.rousse</i>, <i>lune_rousse42</i>, <i>lunerousse</i>…). One click adds them as linked leads.
+      A variant may belong to someone else: check before concluding.</li>
+    <li><b>Similar photos</b> (button in the Evidence tab, <code>enquete similaires [--toutes]</code>): finds the same photo in the investigation or in all your investigations,
+      even slightly cropped, resized or recompressed (perceptual fingerprint computed on your machine). The smaller the distance, the more alike the images; heavy cropping or mirroring escapes the comparison.</li>
+  </ul>
+</section>
+
+<section id="sensitive">
+  <h2>Disturbing content, sensitive sites</h2>
+  <ul>
+    <li><b>Blur mode</b> (investigation Settings, <code>enquete modifier --flou oui</code>): in the investigation browser, images and videos are blurred and greyed out.
+      Hover over one with the mouse to see it. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> reveals (or re-blurs) all images at once.
+      Downloaded files and saved pages stay intact; only captures of the visible area show the blurred images.
+      Useful for investigations into violence, exploitation or propaganda: you can work without taking in every image.</li>
+    <li><b>Break reminder</b>: after 90 minutes of session, Kitsune shows a notification and a banner in the investigation header, then again every 90 minutes.
+      Change the interval: <code>enquete pause 60</code>; turn it off: <code>enquete pause 0</code>. Fatigue is what causes OPSEC mistakes.</li>
+    <li><b>Tor exit</b> (investigation Settings, « Browser exit », <code>enquete modifier --sortie tor</code>): the investigation browser goes through Tor,
+      itself behind the VPN. The site only sees a Tor exit node, your Internet provider only sees the VPN.
+      When the session opens, Kitsune starts Tor, checks with check.torproject.org that the exit really is Tor, and enforces the « uniform » fingerprint.
+      On closing, Tor is stopped. For .onion sites and sites that must not see your VPN; many mainstream sites block Tor or pile up captchas.</li>
+  </ul>
+  <p class="astuce">With the Tor exit, only the browser goes through Tor: scans run by Kitsune still use the VPN. The Tor exit cannot be combined with an isolated VPN.</p>
+</section>
+
+<section id="keys">
+  <h2>API keys</h2>
+  <p>Some services (Shodan, Hunter, Censys, Numverify, IntelX…) require an access key. Store them in the <b>key vault</b>
+  (« API keys » card on the home page, or <code>enquete cles init</code> then <code>enquete cles ajouter shodan</code>).</p>
+  <ul>
+    <li>The vault is encrypted; the panic button locks it with everything else.</li>
+    <li>Keys are passed <b>only</b> to tools launched by Kitsune, and never appear in the evidence or reports.</li>
+    <li>In a terminal, <code>eval "$(enquete cles env)"</code> makes them available to tools launched by hand.</li>
+    <li>A key is tied to an account: create that account with a <b>persona</b>, never with your identity.</li>
+  </ul>
+</section>
+
+<section id="geoloc">
+  <h2>Geolocating a photo</h2>
+  <p><b>Map</b> tab, « Geolocation help » section:</p>
+  <ul>
+    <li><b>Sun and shadows</b>: give a supposed place and a date. Kitsune computes, on your machine, the sun's position and the direction
+      and length of shadows hour by hour. Compare with the shadows in the photo (on a north-up satellite view) to confirm a place or estimate the time.
+      On the command line: <code>enquete soleil 48.69 6.18 2024-07-14 --ombre 90</code> gives the times when shadows point east.</li>
+    <li><b>Overpass Turbo</b>: ready-made queries to find a combination of features (a church near a bridge, a shop sign read on the photo…).
+      <b>Copy the link and open it in the investigation browser</b>, move the map to the suspected area: the query searches the visible area.</li>
+    <li><b>Reverse image search</b>: button next to each image in the Evidence tab. The image is copied to the investigation browser's Downloads,
+      ready to be dropped into Google Lens, Yandex, Bing and TinEye. Yandex excels at places and faces, TinEye finds the first appearance.</li>
+    <li><b>Similar photos</b>: see <a href="#organise">Organising your work</a>, to find the same image elsewhere in your files.</li>
+  </ul>
+</section>
+
+<section id="team">
+  <h2>Back up, hand over</h2>
+  <ul>
+    <li><b>Backup</b> (home page card, <code>enquete sauvegarder</code>): plug in a USB stick (in VirtualBox: <i>Devices → USB</i>), choose a password:
+      all your investigations, personas and API keys are copied into an encrypted archive. Encrypted investigations stay encrypted inside it.
+      Kitsune reminds you to back up if the last backup is more than 7 days old. Restore: <code>enquete restaurer FILE</code>.</li>
+    <li><b>Hand over an investigation</b> to a colleague who uses Kitsune: they send you their public key (<code>enquete signature exporter</code>),
+      you choose that file in the Reports tab, « Send the investigation to a colleague ». The <code>.kitsune</code> package is encrypted for them only and signed by you.
+      They receive it through the « Backup » card on the home page (« Receive an investigation »): Kitsune checks your signature and that the evidence register is identical.
+      For the signature to be recognised, they import your public key once: <code>enquete signature importer YOUR-KEY.asc</code>.
+      The browser profile (cookies, persona sessions) is never sent.</li>
+  </ul>
+</section>
+
+<section id="isolated">
+  <h2>Several investigations at once (isolated VPN, experimental)</h2>
+  <p>Normally only one investigation is open at a time, because they all go through the same VPN. With an <b>isolated VPN</b>, an investigation gets its own WireGuard tunnel
+  in a separate network space: its browser can only go out through that tunnel (if the tunnel drops, it has no Internet, with no possible leak),
+  and you can open other investigations with other exits at the same time.</p>
+  <ol class="etapes">
+    <li>Download an extra WireGuard file from your provider (with a <code>DNS</code> line) and store it:
+      <code>sudo kitsune-netns importer ~/Téléchargements/de-berlin.conf vpn-de</code></li>
+    <li>In the investigation <b>Settings</b>, choose <b>Isolated VPN: vpn-de</b> (or <code>enquete modifier -e NAME --vpn-isole vpn-de</code>).</li>
+    <li>Open the session: Kitsune brings the tunnel up, checks the IP and exit country, then launches the browser inside it. Close with « Close session »
+      (<code>enquete fermer -e NAME</code>): the tunnel is destroyed.</li>
+  </ol>
+  <p class="astuce">Only the investigation browser goes through the isolated tunnel: command-line scans still use the main VPN.</p>
+</section>
+
+<section id="ai">
+  <h2>Local AI summaries (option)</h2>
+  <p>If Kitsune was installed with <code>sudo bash install.sh --avec-ia</code> (about 2 GB), a <b>Summarise</b> button appears next to text files
+  (captured pages, scan results), and the Notes tab offers a <b>draft summary</b> of the whole investigation. The AI model runs on your machine:
+  nothing is sent online. Allow one to a few minutes per summary.</p>
+  <p class="astuce">An AI can be wrong or leave things out: its drafts are kept apart (<code>exports/resumes</code>), are never evidence,
+  and every statement must be checked against the sources.</p>
+</section>
+
+<section id="maintenance">
+  <h2>Updates and troubleshooting</h2>
+  <ul>
+    <li><b>New Kitsune version</b>: a banner announces it on the home page. « Update » opens a terminal that asks for your password,
+      fetches the new version and reinstalls it. Then reopen the interface. If something goes wrong: <code>sudo kitsune-maj retour</code> goes back to the previous version.
+      Check by hand: <code>enquete version</code>.</li>
+    <li><b>Tools</b> update themselves every week, only when a VPN is active (so as never to reveal your real address).
+      By hand: « Mettre à jour Kitsune » icon, or <code>sudo kitsune-maj</code>.</li>
+    <li><b>No Internet?</b> <b>Network</b> button at the top right (or <code>enquete reseau</code>, or « Diagnostic réseau » in the menu):
+      Kitsune tests each step and shows the probable cause with the command to run. In a virtual machine, the most frequent fix
+      is to restart the host computer (VirtualBox networking sometimes freezes after sleep or a Wi-Fi change).</li>
+    <li><b>Encrypted disk</b>: the anonymity diagnostic checks that the machine's disk is encrypted. If you received Kitsune as an image
+      with an encrypted disk, the assistant offers to change the boot passphrase, which everyone knows.</li>
+  </ul>
+</section>
+
+<section id="customise">
+  <h2>Customising</h2>
+  <ul>
+    <li><b>Reports in your colours</b>: Reports tab, « Customise reports »: logo, organisation name, footer notice on every page
+      (e.g. « Confidential — restricted distribution »), colour. « Kitsune style » goes back to the original style.</li>
+    <li><b>Your own tools</b>: copy <code>/opt/kitsune/guides/outils-perso.exemple.json</code> to <code>~/.config/kitsune/outils-perso.json</code>
+      and describe your tools (name, target types, command with <code>{q}</code> for the value). They appear in scans, run in the sandbox,
+      and their results are hashed and added to the evidence. <code>enquete outils-perso</code> checks your file.</li>
+    <li><b>Timeline</b>: the Timeline tab draws events on a time line (hover over a point for details), and the activity-hours chart below it.</li>
+    <li><b>Analysis</b>: Gephi (open the « Gephi / yEd » export from the Reports tab) and OpenRefine (large tables) are in the Applications → Kitsune menu.</li>
+  </ul>
+</section>
+
+<section id="shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><td><kbd>Print Screen</kbd></td><td>Screenshot added to the evidence of the open investigation</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td><b>Quick note</b>: a small window opens, the note is added (timestamped) to the open investigation's log, without leaving the browser</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Panic</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> (in the investigation browser)</td><td>Record the displayed page now (after scrolling)</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> (in the investigation browser)</td><td>Blur mode: reveal or re-blur all images</td></tr>
+  </table>
+</section>
+
+<section id="personas">
+  <h2>Personas</h2>
+  <p>A <b>persona</b> (or « sock puppet ») is a fictitious identity used to view content reserved for members
+  of a platform, without exposing your identity. Most OPSEC mistakes come from poorly compartmentalised personas:
+  Kitsune centralises and monitors them. <b>Personas</b> button in the interface, or <code>enquete persona</code>.</p>
+  <ul>
+    <li><b>Encrypted directory</b>: the first time, create it with a password. Like an investigation, it is locked by the panic button.</li>
+    <li><b>Sheet</b>: fictitious name, date of birth and city, country and VPN exit, e-mail, phone, photo origin, cover story.</li>
+    <li><b>Accounts</b>: platform, username, creation date (the age is shown), status (active, to warm up, suspended, burnt),
+      <b>name of the KeePassXC entry</b> (never the password). The « Used » button records a use.</li>
+    <li><b>Compartmentation alerts</b>, both in the directory and when each session opens:
+      <ul>
+        <li>the same persona is used in two ongoing investigations;</li>
+        <li>two personas share an e-mail, a phone or a photo;</li>
+        <li>the persona's country differs from the investigation's VPN exit;</li>
+        <li>an account has been inactive for more than 30 days (to « warm up » with ordinary activity);</li>
+        <li>the photo has not yet been checked by reverse image search.</li>
+      </ul></li>
+    <li><b>When a session opens</b>, Kitsune reminds you of the persona and its accounts, shows them on the browser dashboard,
+      and records the use in the history.</li>
+    <li><b>Burn</b> a persona as soon as it may have been spotted (account blocked, accidental interaction, verification request).
+      It can no longer open a session, and Kitsune lists the exposed investigations, which the target may have linked together.</li>
+  </ul>
+  <p class="astuce"><b>Framework:</b> personas are for <b>passive viewing</b>. Never the identity or photo of a real person
+  (use a generated face, then check it by reverse image search), no interaction with the target, no automated account creation.
+  Platforms often forbid fake accounts in their terms of use: it is up to you to weigh the consequences within your legal framework.</p>
+</section>
+
+<section id="encryption">
+  <h2>Encrypted investigations</h2>
+  <p>An encrypted investigation is stored in a <b>vault</b> (gocryptfs, AES-256). While it is locked, its folder is empty
+  and its content unreadable: a copied, stolen or badly wiped VM gives nothing away. Only its name and colour remain visible.</p>
+  <ul>
+    <li><b>Create</b>: tick « Encrypt this investigation » and choose a password of at least 10 characters. A passphrase is ideal.</li>
+    <li><b>Recovery key</b>: shown <b>only once</b> at creation. It is the only way to recover the investigation if you forget
+      the password. Store it immediately in the KeePassXC vault.</li>
+    <li><b>Unlock</b>: click the investigation (padlock) and type the password, or <code>enquete deverrouiller NAME</code>.</li>
+    <li><b>Automatic locking</b>: when the session closes, the investigation browser is closed and the vault locked.
+      <b>Lock</b> button or <code>enquete verrouiller NAME</code> to do it by hand.</li>
+    <li><b>Encrypt an existing investigation</b>: <b>Encrypt</b> button in its header, or <code>enquete chiffrer NAME</code>.
+      The plaintext copy is deleted after verification.</li>
+  </ul>
+  <p class="astuce">Kitsune cannot recover a forgotten password without the recovery key: that is the very principle of encryption.</p>
+</section>
+
+<section id="panic" class="alerte">
+  <h2>The panic button</h2>
+  <p>Someone is coming, a doubt about what is on screen, an alert? Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>,
+  the <b>PANIQUE</b> desktop icon or the red button in the interface. In one second, Kitsune:</p>
+  <ol class="etapes">
+    <li>closes all investigation browsers;</li>
+    <li>stops the Kitsune interface;</li>
+    <li>locks all encrypted investigations, the persona directory and the API key vault;</li>
+    <li>empties the clipboard;</li>
+    <li>locks the screen.</li>
+  </ol>
+  <p class="astuce">Nothing is lost: your investigations are intact. Each investigation's log records that panic mode was triggered.</p>
+</section>
+
+<section id="safeguards">
+  <h2>Safeguards</h2>
+  <p>Kitsune stops you before the most common mistakes:</p>
+  <table>
+    <tr><th>You see…</th><th>What it means</th><th>What to do</th></tr>
+    <tr><td><span style="background:#c0392b;color:#fff;padding:0 6px">SANS VPN</span> in the terminal</td><td>The VPN tunnel is not active.</td><td>Reconnect the VPN (network icon, top right).</td></tr>
+    <tr><td>« Aucune interface VPN active détectée »</td><td>Opening refused: you would be visible with your real address.</td><td>Turn the VPN on, then try again.</td></tr>
+    <tr><td>« Pays de sortie XX ≠ pays prévu »</td><td>Your VPN exits in a different country from the persona's.</td><td>Change VPN server.</td></tr>
+    <tr><td>« L'enquête … est déjà ouverte »</td><td>One investigation at a time, so as not to mix identities.</td><td>Close the other one: <code>enquete fermer</code>.</td></tr>
+    <tr><td>« VPN coupé » alert and browser closed</td><td>The tunnel dropped during the session: Kitsune cut the browser so that no page reloads without the VPN.</td><td>Restore the VPN, then <b>Open session</b> again.</td></tr>
+    <tr><td>« Sortie Tor non confirmée »</td><td>Tor started but check.torproject.org did not confirm a Tor exit.</td><td>Wait a minute and reopen; otherwise switch the investigation back to the VPN exit.</td></tr>
+    <tr><td>« téléchargement(s) pas encore enregistré(s) »</td><td>Files you retrieved are not in the evidence.</td><td>Add them with <code>enquete preuve</code>, or ignore them if useless.</td></tr>
+  </table>
+  <p class="astuce">The <code>--forcer</code> option lets you override a check, but it is always recorded in the investigation's log.</p>
+</section>
+
+<section id="rules">
+  <h2>Golden rules</h2>
+  <ol class="or">
+    <li><b>One investigation = one persona = one VPN exit.</b> Never reuse a persona from one investigation to another.</li>
+    <li><b>Never a personal account</b> (mail, social networks, bank) in Kitsune, not even « for two minutes ».</li>
+    <li><b>No interaction with the target</b>: no like, follow, message or story view.
+      On a logged-in LinkedIn, the target sees who viewed their profile.</li>
+    <li><b>Capture straight away</b>, and note the source of every element.</li>
+    <li><b>Cross-check</b>: a piece of information is only confirmed by two independent sources. Beware of namesakes.</li>
+    <li><b>Stay within the legal framework</b>: legitimate purpose, respect for data protection law (GDPR) and privacy. OSINT is limited to
+      public information, with no intrusion or hacking.</li>
+    <li><b>Take breaks.</b> A tired investigator clicks the wrong tab, the wrong persona, the wrong button.</li>
+  </ol>
+</section>
+
+<section id="tools">
+  <h2>Tools</h2>
+  <p>About fifty tools are installed. They are all presented, with an example command, in the
+  <b>Boîte à outils</b> icon (or <code>enquete guide outils</code>). The most useful:</p>
+  <table>
+    <tr><th>For…</th><th>Tools</th></tr>
+    <tr><td>a username</td><td>Sherlock, Maigret, Blackbird, socialscan, social-analyzer</td></tr>
+    <tr><td>an e-mail</td><td>Holehe, h8mail, GHunt</td></tr>
+    <tr><td>a phone</td><td>PhoneInfoga</td></tr>
+    <tr><td>a domain</td><td>theHarvester, Amass, subfinder, httpx, dnsx, dnstwist, SpiderFoot</td></tr>
+    <tr><td>an image</td><td>ExifTool (metadata, GPS), Tesseract (text), reverse image search, similar photos</td></tr>
+    <tr><td>a video, an audio file</td><td>yt-dlp, FFmpeg, MediaInfo, local Whisper transcription (<code>enquete scan media</code>)</td></tr>
+    <tr><td>a received e-mail</td><td>built-in header analysis (<code>enquete scan eml</code>)</td></tr>
+    <tr><td>a crypto address</td><td>built-in Blockchair (<code>enquete scan crypto</code>), explorers in the launcher</td></tr>
+    <tr><td>an organisation</td><td>French company search API, CrossLinked, metagoofil</td></tr>
+    <tr><td>analysis</td><td>Gephi, OpenRefine; QGIS optional</td></tr>
+  </table>
+  <p>Each target type also has its method guide (in French): <code>enquete guide pseudo</code>, <code>enquete guide email</code>…</p>
+  <h3>Tool health</h3>
+  <p>Websites change often, and a tool can stop working overnight. The <b>Tool health</b> panel on the home page
+  (or <code>enquete outils</code>) runs each tool and shows whether it is <span style="color:#5fd38d">working</span>, failing or missing.
+  Optional tools that were not installed (local AI, QGIS, mosint) are shown in grey as options, not as errors.
+  The panel is refreshed at every « Mettre à jour Kitsune ».</p>
+  <h3>Caged tools</h3>
+  <p>Scanning tools come from the Internet: they are code written by others. Kitsune runs them in a <b>sandbox</b>.
+  Of your home folder they only see their own files and the folder of the current scan, never your other investigations.</p>
+</section>
+
+<section id="cheatsheet">
+  <h2>Cheat sheet</h2>
+  <table>
+    <tr><th>Command</th><th>Effect</th></tr>
+    <tr><td><code>enquete liste</code></td><td>all your investigations</td></tr>
+    <tr><td><code>enquete statut</code></td><td>active investigation, VPN, exit IP</td></tr>
+    <tr><td><code>enquete analyser VALUE</code></td><td>universal search: recognise, add, scan</td></tr>
+    <tr><td><code>enquete note "text"</code></td><td>adds a line to the log</td></tr>
+    <tr><td><code>enquete notes</code></td><td>opens the investigation notes</td></tr>
+    <tr><td><code>enquete tache ajouter "text" --pour YYYY-MM-DD</code> · <code>enquete tache fait T001</code></td><td>to-do list</td></tr>
+    <tr><td><code>enquete graphe</code></td><td>link graph between leads</td></tr>
+    <tr><td><code>enquete extraire</code></td><td>leads spotted in the last scan</td></tr>
+    <tr><td><code>enquete profil-horaire</code> · <code>enquete variantes</code> · <code>enquete similaires --toutes</code></td><td>activity hours, username variants, similar photos</td></tr>
+    <tr><td><code>enquete deverrouiller NAME</code> / <code>verrouiller NAME</code></td><td>open / close an encrypted investigation's vault</td></tr>
+    <tr><td><code>enquete chiffrer NAME</code></td><td>encrypt an existing investigation</td></tr>
+    <tr><td><code>enquete outils</code></td><td>tool health</td></tr>
+    <tr><td><code>enquete securiser FILE</code></td><td>safe version of a target document</td></tr>
+    <tr><td><code>enquete jetable</code></td><td>disposable browser outside any investigation</td></tr>
+    <tr><td><code>enquete nouvelle NAME --modele tracelabs</code></td><td>investigation from a template</td></tr>
+    <tr><td><code>enquete rapport --pdf --signer --horodater</code></td><td>signed and timestamped PDF report</td></tr>
+    <tr><td><code>enquete croiser</code> · <code>enquete chercher TEXT --toutes</code></td><td>cross-check between investigations · full-text search</td></tr>
+    <tr><td><code>enquete coter S002 B2</code></td><td>grade a lead or a piece of evidence</td></tr>
+    <tr><td><code>enquete surveiller ajouter S003</code></td><td>watch a lead</td></tr>
+    <tr><td><code>enquete horodater</code></td><td>trusted timestamp of the register</td></tr>
+    <tr><td><code>enquete exporter misp</code></td><td>export (graphml, maltego, misp)</td></tr>
+    <tr><td><code>enquete traduire FILE</code></td><td>local translation</td></tr>
+    <tr><td><code>enquete cles</code></td><td>API key vault</td></tr>
+    <tr><td><code>enquete formation</code></td><td>guided exercises</td></tr>
+    <tr><td><code>enquete modifier --empreinte pays</code></td><td>change an investigation's settings</td></tr>
+    <tr><td><code>enquete modifier --flou oui --sortie tor</code></td><td>blur mode, Tor exit</td></tr>
+    <tr><td><code>enquete pause 60</code></td><td>break reminder (0 = off)</td></tr>
+    <tr><td><code>enquete controle</code></td><td>quality check before the report</td></tr>
+    <tr><td><code>enquete sauvegarder</code> · <code>enquete restaurer FILE</code></td><td>encrypted backup</td></tr>
+    <tr><td><code>enquete transmettre --pour KEY.asc</code> · <code>enquete recevoir FILE</code></td><td>send / receive an investigation</td></tr>
+    <tr><td><code>enquete soleil LAT LON DATE</code> · <code>enquete overpass</code></td><td>geolocation</td></tr>
+    <tr><td><code>enquete resumer</code></td><td>draft summary by local AI</td></tr>
+    <tr><td><code>enquete reseau</code></td><td>network diagnostic</td></tr>
+    <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, update, roll back</td></tr>
+    <tr><td><code>enquete persona</code></td><td>personas and compartmentation alerts</td></tr>
+    <tr><td><code>enquete persona compte P001 LinkedIn username</code></td><td>record a persona account</td></tr>
+    <tr><td><code>enquete persona griller P001</code></td><td>burn a spotted persona</td></tr>
+    <tr><td><code>enquete scan crypto|eml|media …</code></td><td>crypto address, received e-mail, audio/video</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td>quick note</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>panic</td></tr>
+    <tr><td><code>enquete checklist</code></td><td>full security checklist</td></tr>
+    <tr><td><code>enquete guide</code></td><td>all method guides</td></tr>
+    <tr><td><code>enquete --help</code></td><td>all commands</td></tr>
+  </table>
+  <p class="astuce">In the terminal, the <kbd>Tab</kbd> key completes commands and investigation names.</p>
+</section>
+
+<section id="faq">
+  <h2>Frequently asked questions</h2>
+  <h3>The investigation browser does not open.</h3>
+  <p>Read the message in the terminal: it is almost always an inactive VPN or a different exit country. Run the <b>Diagnostic</b>.</p>
+  <h3>No Internet at all.</h3>
+  <p><b>Network</b> button at the top right: it shows the probable cause and the command to run.</p>
+  <h3>Nothing works on the Internet any more.</h3>
+  <p>The kill-switch blocks everything when the VPN is down: this is intended. Reconnect the VPN. To turn it off
+  temporarily: <code>sudo kitsune-killswitch off</code>, then <code>on</code> to turn it back on.</p>
+  <h3>Where are my files?</h3>
+  <p>In <b>Mes enquêtes</b> (<code>~/Enquetes</code>). Each investigation has its folders <code>notes</code>, <code>preuves</code> (evidence),
+  <code>captures</code>, <code>exports</code> (scans, reports) and <code>navigateur/Downloads</code>.</p>
+  <h3>« La persona est GRILLÉE » (the persona is burnt) when opening a session.</h3>
+  <p>This identity may have been spotted. Create a new persona, then change the investigation to use it, or open a new investigation.
+  Never reuse a burnt persona, even for another target.</p>
+  <h3>I forgot the password of an encrypted investigation.</h3>
+  <p>Without the recovery key shown at creation, the investigation cannot be recovered. With it, an advanced user can reset the password
+  (<code>gocryptfs -passwd -masterkey=KEY ~/Enquetes/.coffres/NAME</code>).</p>
+  <h3>« Bac à sable du navigateur désactivé » when opening an encrypted investigation.</h3>
+  <p>The system does not yet allow the sandbox to access vaults. Run the Kitsune update again, then lock and unlock the investigation.</p>
+  <h3>My investigation browser closed by itself.</h3>
+  <p>That is the VPN watch: the tunnel dropped. The investigation log mentions it. Reconnect the VPN, then reopen the session.</p>
+  <h3>The screenshot does not go into the evidence.</h3>
+  <p>It is only added if an investigation session is open. Without one, it is an ordinary screenshot. Confirm with <kbd>Enter</kbd> (not with the « copy » button).</p>
+  <h3>« Safe version »: the text can no longer be selected.</h3>
+  <p>That is normal: the document was turned into images to remove any active content. Run OCR on the page (<code>enquete scan image</code>) to get the text back.</p>
+  <h3>« Dangerzone absent »: only PDFs are processed.</h3>
+  <p>Run <b>Mettre à jour Kitsune</b> again. If Dangerzone is not yet available for your Debian version, convert other formats to PDF first… without opening them: ask for help rather than take the risk.</p>
+  <h3>Transcribing a video takes very long.</h3>
+  <p>It runs entirely inside the VM, nothing is sent online. The first use downloads the model (~500 MB). Give the VM more processors to speed it up.</p>
+  <h3>Ctrl+Alt+N does nothing.</h3>
+  <p>The quick note only writes into the <b>open</b> investigation. If no session is open, a message tells you so. After an update, log out and back in to enable the shortcut.</p>
+  <h3>The REC badge does not appear in the investigation browser.</h3>
+  <p>Close the session and reopen it: the capture extension is installed at every opening. If you had turned it off (<code>--sans-capture-auto</code>
+  or <code>"capture_auto": false</code> in the configuration), it is not installed.</p>
+  <h3>Captured pages do not appear in the evidence.</h3>
+  <p>They arrive in batches during the session (every 30 seconds) and at the latest on closing. Refresh the Evidence tab.</p>
+  <h3>« Horodatage certifié impossible » (timestamp failed).</h3>
+  <p>Internet (through the VPN) is needed to reach the timestamping authority. Check the VPN and try again; nothing is lost, the register remains verifiable.</p>
+  <h3>The watch never reports anything.</h3>
+  <p>It only runs if the VPN is up and the investigation unlocked, at the chosen interval. « Check now » (Leads tab) forces a check.</p>
+  <h3>The investigation browser opens then closes at once.</h3>
+  <p>Kitsune shows Firefox's last messages, and keeps the details in <code>~/.local/state/kitsune/navigateur-NAME.log</code>.
+  Send that file to whoever maintains your Kitsune.</p>
+  <h3>« Tor ne répond pas » when opening a Tor-exit session.</h3>
+  <p>Tor sometimes needs a minute to connect, especially the first time. Check that the VPN works, then reopen the session.
+  As a last resort: <code>sudo systemctl status tor</code>. If your network blocks Tor, switch the investigation back to the VPN exit.</p>
+  <h3>Blur mode does not apply.</h3>
+  <p>The setting takes effect at the next session: close the session and reopen it.</p>
+  <h3>My USB stick does not appear under « Backup ».</h3>
+  <p>In VirtualBox, menu <i>Devices → USB</i>, tick the stick to give it to the VM. It then appears in the list; otherwise type its folder (often <code>/media/osint/NAME</code>).</p>
+  <h3>« Signature NON VÉRIFIÉE » when receiving an investigation.</h3>
+  <p>You do not have the sender's public key yet: <code>enquete signature importer THEIR-KEY.asc</code>, check its fingerprint with them by phone, then receive the package again.</p>
+  <h3>A tool no longer works.</h3>
+  <p>Websites change often. Run <b>Mettre à jour Kitsune</b>.</p>
+  <h3>I want to change or add a VPN.</h3>
+  <p>Run the <b>setup assistant</b> again: skip the unneeded steps and import the new WireGuard file.</p>
+  <h3>The site shows captchas or blocks me.</h3>
+  <p>Your VPN address is shared with other users. Change to another server in the same country, or wait.</p>
+</section>
+</main>
+</div>
+</body>
+</html>

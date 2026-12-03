@@ -40,7 +40,7 @@ a{color:var(--rouge-doux)}
 <body>
 <header>
   <img src="../branding/logo-96.png" alt="">
-  <div><h1>KITSUNE</h1><p>Guide utilisateur — enquêter en sources ouvertes, cloisonné et discret</p></div>
+  <div><h1>KITSUNE</h1><p>Guide utilisateur — enquêter en sources ouvertes, cloisonné et discret · <a href="guide-utilisateur.en.html">English version</a></p></div>
 </header>
 
 <div class="page">
@@ -57,6 +57,8 @@ a{color:var(--rouge-doux)}
   <a href="#geoloc">Géolocaliser une photo</a>
   <a href="#equipe">Sauvegarder, transmettre</a>
   <a href="#isole">Plusieurs enquêtes à la fois</a>
+  <a href="#organiser">Organiser son travail</a>
+  <a href="#sensible">Contenus choquants, sites sensibles</a>
   <a href="#ia">Résumés par IA locale</a>
   <a href="#entretien">Mises à jour et pannes</a>
   <a href="#perso">Personnaliser</a>
@@ -305,6 +307,44 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   </ul>
 </section>
 
+<section id="organiser">
+  <h2>Organiser son travail</h2>
+  <ul>
+    <li><b>Recherche universelle</b> (carte en haut de l'accueil, <code>enquete analyser VALEUR</code>) : collez n'importe quoi, un e-mail, un numéro, un pseudo,
+      un domaine, une IP, une adresse crypto, un lien. Kitsune reconnaît le type (affiché pendant la frappe), l'ajoute comme piste à l'enquête choisie
+      et lance tous les outils installés qui s'y appliquent. Les résultats arrivent dans l'onglet Scans.</li>
+    <li><b>Tâches</b> (onglet Notes, rubrique « À faire » ; <code>enquete tache ajouter "vérifier le registre" --pour 2026-12-15</code>) :
+      ce qu'il reste à faire, avec une échéance si besoin. Les tâches des 7 prochains jours et celles en retard apparaissent à l'accueil (« À faire bientôt »).</li>
+    <li><b>Notes liées</b> : dans les notes, écrivez <code>S002</code> pour parler d'une piste et <code>P12</code> pour la preuve n° 12.
+      L'aperçu sous les notes en fait des liens (la piste s'éclaire dans l'onglet Pistes, la preuve s'ouvre), et le rapport aussi.</li>
+    <li><b>Profil horaire</b> (onglet Chronologie, <code>enquete profil-horaire</code>) : à partir des événements datés avec une heure, Kitsune dessine les heures
+      et les jours où la cible est active. Une activité concentrée entre 21 h et minuit suggère un fuseau ou un rythme de vie ; ce n'est qu'un indice,
+      à croiser avec le reste (les heures sont lues telles que vous les avez saisies : notez-les toujours dans le même fuseau, de préférence UTC).</li>
+    <li><b>Variantes des pseudos</b> (bouton dans l'onglet Pistes, <code>enquete variantes</code>) : Kitsune cherche dans les résultats de scans et les pages capturées
+      les identifiants proches de ceux que vous suivez (<i>lune.rousse</i>, <i>lune_rousse42</i>, <i>lunerousse</i>…). Un clic les ajoute comme pistes liées.
+      Une variante peut appartenir à quelqu'un d'autre : vérifiez avant de conclure.</li>
+    <li><b>Photos similaires</b> (bouton dans l'onglet Preuves, <code>enquete similaires [--toutes]</code>) : retrouve une même photo dans l'enquête ou dans toutes vos enquêtes,
+      même légèrement recadrée, redimensionnée ou recompressée (empreinte perceptuelle calculée sur votre machine). Plus la distance est petite, plus les images se ressemblent ; un fort recadrage ou un miroir échappe à la comparaison.</li>
+  </ul>
+</section>
+
+<section id="sensible">
+  <h2>Contenus choquants, sites sensibles</h2>
+  <ul>
+    <li><b>Mode flou</b> (Réglages de l'enquête, <code>enquete modifier --flou oui</code>) : dans le navigateur de l'enquête, images et vidéos sont floutées et passées en gris.
+      Survolez-en une avec la souris pour la voir. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> révèle (ou refloute) toutes les images d'un coup.
+      Les fichiers téléchargés et les pages enregistrées restent intacts ; seules les captures de la zone visible montrent les images floutées.
+      Utile pour les enquêtes sur la violence, l'exploitation ou la propagande : on travaille sans encaisser chaque image.</li>
+    <li><b>Rappel de pause</b> : après 90 minutes de session, Kitsune affiche une notification et un bandeau dans l'en-tête de l'enquête, puis à nouveau toutes les 90 minutes.
+      Changer la durée : <code>enquete pause 60</code> ; désactiver : <code>enquete pause 0</code>. La fatigue fait commettre les erreurs d'OPSEC.</li>
+    <li><b>Sortie Tor</b> (Réglages de l'enquête, « Sortie du navigateur », <code>enquete modifier --sortie tor</code>) : le navigateur de l'enquête passe par Tor,
+      lui-même derrière le VPN. Le site ne voit qu'un nœud de sortie Tor, votre fournisseur d'accès ne voit que le VPN.
+      À l'ouverture de la session, Kitsune démarre Tor, vérifie auprès de check.torproject.org que la sortie est bien Tor, et force l'empreinte « uniforme ».
+      À la fermeture, Tor est arrêté. Pour les sites .onion et les sites qui ne doivent pas voir votre VPN ; beaucoup de sites grand public bloquent Tor ou multiplient les captchas.</li>
+  </ul>
+  <p class="astuce">Avec la sortie Tor, seul le navigateur passe par Tor : les scans lancés par Kitsune utilisent toujours le VPN. La sortie Tor ne se combine pas avec un VPN isolé.</p>
+</section>
+
 <section id="cles">
   <h2>Clés API</h2>
   <p>Certains services (Shodan, Hunter, Censys, Numverify, IntelX…) demandent une clé d'accès. Rangez-les dans le <b>coffre des clés</b>
@@ -405,6 +445,7 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td><b>Note rapide</b> : une petite fenêtre s'ouvre, la note est ajoutée (horodatée) au journal de l'enquête ouverte, sans quitter le navigateur</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Panique</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>K</kbd> (dans le navigateur d'enquête)</td><td>Enregistrer la page affichée maintenant (après un défilement)</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> (dans le navigateur d'enquête)</td><td>Mode flou : révéler ou reflouter toutes les images</td></tr>
   </table>
 </section>
 
@@ -554,6 +595,11 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><code>enquete soleil LAT LON DATE</code> · <code>enquete overpass</code></td><td>géolocalisation</td></tr>
     <tr><td><code>enquete resumer</code></td><td>brouillon de synthèse par IA locale</td></tr>
     <tr><td><code>enquete reseau</code></td><td>diagnostic réseau</td></tr>
+    <tr><td><code>enquete analyser VALEUR</code></td><td>recherche universelle : reconnaît, ajoute, scanne</td></tr>
+    <tr><td><code>enquete tache ajouter "texte" --pour AAAA-MM-JJ</code> · <code>enquete tache fait T001</code></td><td>tâches à faire</td></tr>
+    <tr><td><code>enquete profil-horaire</code> · <code>enquete variantes</code> · <code>enquete similaires --toutes</code></td><td>heures d'activité, variantes de pseudos, photos semblables</td></tr>
+    <tr><td><code>enquete modifier --flou oui --sortie tor</code></td><td>mode flou, sortie Tor</td></tr>
+    <tr><td><code>enquete pause 60</code></td><td>rappel de pause (0 = désactivé)</td></tr>
     <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, mise à jour, retour arrière</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
     <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
@@ -616,6 +662,11 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <p>Dans VirtualBox, menu <i>Périphériques → USB</i>, cochez la clé pour la donner à la VM. Elle apparaît alors dans la liste ; sinon, tapez son dossier (souvent <code>/media/osint/NOM</code>).</p>
   <h3>« Signature NON VÉRIFIÉE » à la réception d'une enquête.</h3>
   <p>Vous n'avez pas encore la clé publique de l'expéditeur : <code>enquete signature importer SA-CLE.asc</code>, vérifiez son empreinte avec lui par téléphone, puis recevez à nouveau le paquet.</p>
+  <h3>« Tor ne répond pas » à l'ouverture d'une session en sortie Tor.</h3>
+  <p>Tor met parfois une minute à se connecter, surtout au premier lancement. Vérifiez que le VPN fonctionne, puis rouvrez la session.
+  En dernier recours : <code>sudo systemctl status tor</code>. Si Tor est bloqué par votre réseau, repassez l'enquête en sortie VPN.</p>
+  <h3>Le mode flou ne s'applique pas.</h3>
+  <p>Le réglage est pris en compte à la prochaine ouverture de session : fermez la session puis rouvrez-la.</p>
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>

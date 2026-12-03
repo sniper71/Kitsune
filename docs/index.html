@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitsune — poste OSINT cloisonné</title>
+<meta name="description" content="Kitsune : une machine virtuelle Debian pour l'OSINT, où chaque enquête a son navigateur, sa persona, sa sortie VPN, son journal et ses preuves.">
+<link rel="icon" href="logo-96.png">
+<style>
+:root{--rouge:#e0263a;--rouge-doux:#ff5a6a;--fond:#0b0c10;--carte:#15171d;--bord:#23262e;--texte:#e9e6e3;--gris:#a29d99}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"DejaVu Sans",sans-serif;background:var(--fond);color:var(--texte);line-height:1.6;
+  background-image:radial-gradient(ellipse at 80% -10%,rgba(224,38,58,.18),transparent 55%)}
+a{color:var(--rouge-doux)}
+.barre{display:flex;align-items:center;gap:14px;max-width:1100px;margin:auto;padding:18px 24px}
+.barre img{height:40px}.barre b{letter-spacing:.3em;font-size:18px}
+.barre nav{margin-left:auto;display:flex;gap:16px;align-items:center;font-size:14px}
+.barre nav a{color:var(--gris);text-decoration:none}.barre nav a:hover{color:var(--rouge-doux)}
+button.langue{background:none;border:1px solid var(--bord);color:var(--texte);border-radius:6px;padding:4px 10px;cursor:pointer}
+.heros{text-align:center;padding:60px 24px 40px;max-width:900px;margin:auto}
+.heros img{height:120px;filter:drop-shadow(0 0 30px rgba(224,38,58,.35))}
+.heros h1{font-size:44px;letter-spacing:.35em;margin:16px 0 6px}
+.heros p.sous{font-size:19px;color:var(--gris);margin:0 auto 26px;max-width:700px}
+.btn{display:inline-block;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600;margin:4px}
+.btn.p{background:var(--rouge);color:#fff;box-shadow:0 0 18px rgba(224,38,58,.4)}
+.btn.s{border:1px solid var(--bord);color:var(--texte);background:var(--carte)}
+.cadre{max-width:1100px;margin:auto;padding:0 24px}
+.capture{border:1px solid var(--bord);border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.capture img{display:block;width:100%}
+h2{color:var(--rouge);text-transform:uppercase;letter-spacing:.08em;font-size:18px;margin:56px 0 18px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:18px 20px}
+.carte h3{margin:0 0 6px;font-size:16px;color:#fff}
+.carte p{margin:0;color:var(--gris);font-size:14.5px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:800px){.deux{grid-template-columns:1fr}.heros h1{font-size:32px}}
+pre{background:#0f1115;border:1px solid var(--bord);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:14px}
+code{color:#ffb3ba}
+footer{color:var(--gris);font-size:13.5px;text-align:center;padding:50px 24px 40px}
+[data-l="en"]{display:none} html[lang="en"] [data-l="fr"]{display:none} html[lang="en"] [data-l="en"]{display:revert}
+</style>
+</head>
+<body>
+<div class="barre">
+  <img src="logo-96.png" alt=""><b>KITSUNE</b>
+  <nav>
+    <a href="#fonctions"><span data-l="fr">Fonctions</span><span data-l="en">Features</span></a>
+    <a href="#installer"><span data-l="fr">Installer</span><span data-l="en">Install</span></a>
+    <a href="guide.html" data-l="fr">Guide</a><a href="guide.en.html" data-l="en">Guide</a>
+    <a href="https://github.com/sniper71/Kitsune">GitHub</a>
+    <button class="langue" onclick="langue(document.documentElement.lang === 'fr' ? 'en' : 'fr')"><span data-l="fr">EN</span><span data-l="en">FR</span></button>
+  </nav>
+</div>
+
+<div class="heros">
+  <img src="logo-96.png" alt="">
+  <h1>KITSUNE</h1>
+  <p class="sous" data-l="fr">Un poste de travail OSINT où chaque enquête a son propre navigateur, sa persona, sa sortie VPN, son journal et ses preuves. Rien ne fuit de l'une à l'autre.</p>
+  <p class="sous" data-l="en">An OSINT workstation where every investigation has its own browser, persona, VPN exit, log and evidence. Nothing leaks from one to another.</p>
+  <a class="btn p" href="#installer"><span data-l="fr">Installer</span><span data-l="en">Install</span></a>
+  <a class="btn s" href="guide.html" data-l="fr">Lire le guide</a><a class="btn s" href="guide.en.html" data-l="en">Read the guide</a>
+  <a class="btn s" href="https://github.com/sniper71/Kitsune"><span data-l="fr">Code source</span><span data-l="en">Source code</span></a>
+</div>
+
+<div class="cadre">
+  <div class="capture"><img src="captures/accueil.jpg" alt="Interface Kitsune : accueil"></div>
+
+  <h2 id="fonctions"><span data-l="fr">Ce que fait Kitsune</span><span data-l="en">What Kitsune does</span></h2>
+  <div class="grille">
+    <div class="carte"><h3 data-l="fr">Cloisonnement</h3><h3 data-l="en">Compartmentation</h3>
+      <p data-l="fr">Un profil Firefox enfermé par enquête, une persona, une sortie VPN contrôlée à chaque ouverture, kill-switch, VPN isolé ou sortie Tor par enquête.</p>
+      <p data-l="en">One caged Firefox profile per investigation, one persona, a VPN exit checked at every opening, kill-switch, isolated VPN or Tor exit per investigation.</p></div>
+    <div class="carte"><h3 data-l="fr">Preuves solides</h3><h3 data-l="en">Solid evidence</h3>
+      <p data-l="fr">Capture automatique des pages visitées, registre haché (SHA-256), horodatage certifié RFC 3161, rapports signés, cotation A1–F6, archives WARC.</p>
+      <p data-l="en">Automatic capture of visited pages, hashed register (SHA-256), RFC 3161 trusted timestamps, signed reports, A1–F6 grading, WARC archives.</p></div>
+    <div class="carte"><h3 data-l="fr">Recherche universelle</h3><h3 data-l="en">Universal search</h3>
+      <p data-l="fr">Collez un e-mail, un numéro, un pseudo, un domaine, une IP : Kitsune reconnaît le type, l'ajoute et lance la cinquantaine d'outils installés qui s'y appliquent.</p>
+      <p data-l="en">Paste an e-mail, a number, a username, a domain, an IP: Kitsune recognises the type, adds it and runs whichever of its fifty tools apply.</p></div>
+    <div class="carte"><h3 data-l="fr">Pivots</h3><h3 data-l="en">Pivots</h3>
+      <p data-l="fr">Pistes détectées dans les résultats, croisement entre enquêtes, variantes de pseudos, photos similaires, profil horaire, veille sur une cible.</p>
+      <p data-l="en">Leads detected in results, cross-checking between investigations, username variants, similar photos, activity hours, watch on a target.</p></div>
+    <div class="carte"><h3 data-l="fr">Protéger l'analyste</h3><h3 data-l="en">Protecting the analyst</h3>
+      <p data-l="fr">Bouton panique, enquêtes et personas chiffrées, version sûre des documents de la cible, mode flou des images choquantes, rappel de pause.</p>
+      <p data-l="en">Panic button, encrypted investigations and personas, safe version of target documents, blur mode for disturbing images, break reminder.</p></div>
+    <div class="carte"><h3 data-l="fr">Se former, travailler en équipe</h3><h3 data-l="en">Training and team work</h3>
+      <p data-l="fr">Exercices guidés sur des cibles fictives, sauvegarde chiffrée, transmission d'une enquête chiffrée et signée à un collègue, exports Gephi, Maltego, MISP.</p>
+      <p data-l="en">Guided exercises on fictitious targets, encrypted backup, signed and encrypted hand-over to a colleague, Gephi, Maltego and MISP exports.</p></div>
+  </div>
+
+  <h2><span data-l="fr">En images</span><span data-l="en">Screenshots</span></h2>
+  <div class="deux">
+    <div class="capture"><img src="captures/chrono.jpg" alt="Chronologie et profil horaire"></div>
+    <div class="capture"><img src="captures/graphe.jpg" alt="Graphe des pistes"></div>
+  </div>
+
+  <h2 id="installer"><span data-l="fr">Installer</span><span data-l="en">Install</span></h2>
+  <div class="carte">
+    <p data-l="fr">Créez une machine virtuelle Debian 13 (bureau XFCE, disque chiffré, utilisateur <code>osint</code>), puis :</p>
+    <p data-l="en">Create a Debian 13 virtual machine (XFCE desktop, encrypted disk, user <code>osint</code>), then:</p>
+<pre><code>sudo apt install -y git
+git clone https://github.com/sniper71/Kitsune.git ~/Kitsune
+cd ~/Kitsune && sudo bash install.sh
+sudo reboot</code></pre>
+    <p data-l="fr">L'assistant de premier démarrage guide le reste : mot de passe, VPN WireGuard, kill-switch, diagnostic, démonstration. Mise à jour : <code>cd ~/Kitsune && git pull && sudo bash install.sh</code>, ou le bandeau « Mettre à jour » de l'interface.</p>
+    <p data-l="en">The first-boot assistant guides you through the rest: password, WireGuard VPN, kill-switch, diagnostic, demo. To update: <code>cd ~/Kitsune && git pull && sudo bash install.sh</code>, or the « Update » banner in the interface.</p>
+  </div>
+
+  <h2><span data-l="fr">Cadre</span><span data-l="en">Framework</span></h2>
+  <div class="carte">
+    <p data-l="fr">Kitsune sert à l'OSINT : la recherche d'informations publiquement accessibles, dans un cadre légitime et légal, sans intrusion ni interaction avec la cible. Il réduit les erreurs, il ne rend pas anonyme à lui seul : lisez le guide OPSEC.</p>
+    <p data-l="en">Kitsune is for OSINT: researching publicly available information, within a legitimate and lawful framework, without intrusion or interaction with the target. It reduces mistakes; it does not make you anonymous on its own: read the OPSEC guide.</p>
+  </div>
+</div>
+
+<footer>Kitsune · <a href="https://github.com/sniper71/Kitsune">github.com/sniper71/Kitsune</a> · <a href="https://github.com/sniper71/Kitsune/blob/main/CHANGELOG.md"><span data-l="fr">Nouveautés</span><span data-l="en">Changelog</span></a></footer>
+
+<script>
+function langue(l) {
+  document.documentElement.lang = l;
+  try { localStorage.setItem("kitsune-site-langue", l); } catch (e) {}
+}
+(function () {
+  let l = null;
+  try { l = localStorage.getItem("kitsune-site-langue"); } catch (e) {}
+  if (!l) l = (navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
+  langue(l);
+})();
+</script>
+</body>
+</html>

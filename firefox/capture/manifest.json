@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Kitsune — capture automatique",
-  "version": "1.1",
+  "version": "1.2",
   "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible).",
   "browser_specific_settings": {
     "gecko": {
@@ -30,6 +30,12 @@
         "default": "Alt+Shift+K"
       },
       "description": "Capturer la page maintenant (après défilement, par exemple)"
+    },
+    "flou": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Mode flou : révéler ou reflouter les images de toutes les pages"
     }
   },
   "icons": {

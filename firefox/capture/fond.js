@@ -65,13 +65,25 @@ function programmer(tabId) {
   minuteries.set(tabId, setTimeout(() => { minuteries.delete(tabId); capturer(tabId, false); }, DELAI_MS));
 }
 
+// Mode flou (si l'enquête l'a activé) : Alt+Maj+F révèle ou refloute les images de toutes les pages.
+let net = false;
+function appliquerFlou(tabId) {
+  browser.tabs.executeScript(tabId, { code: `document.documentElement.toggleAttribute("data-kitsune-net", ${net})`,
+                                      runAt: "document_start" }).catch(() => {});
+}
 browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+  if (net && (info.status === "loading" || info.status === "complete")) appliquerFlou(tabId);
   // chargement terminé, ou changement d'adresse dans une application d'une seule page (réseaux sociaux)
   if (info.status === "complete" || (info.url && tab.status === "complete")) programmer(tabId);
 });
 browser.tabs.onRemoved.addListener(tabId => { clearTimeout(minuteries.get(tabId)); minuteries.delete(tabId); });
 browser.browserAction.onClicked.addListener(() => { actif = !actif; badge(); });
 browser.commands.onCommand.addListener(async cmd => {
+  if (cmd === "flou") {
+    net = !net;
+    for (const t of await browser.tabs.query({})) appliquerFlou(t.id);
+    return;
+  }
   if (cmd !== "capturer") return;
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (tab) capturer(tab.id, true);
