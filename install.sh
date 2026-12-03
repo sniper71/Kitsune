@@ -58,7 +58,7 @@ essayer "apt update" apt-get update
 etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
-         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip)
+         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat
@@ -99,7 +99,7 @@ chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
-for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture kitsune-panique; do
+for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture kitsune-panique kitsune-note; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
 done
 mkdir -p /etc/kitsune
@@ -200,6 +200,8 @@ if [[ $OUTILS == 1 ]]; then
     holehe h8mail ghunt                                   # e-mails
     ignorant                                              # téléphones
     instaloader toutatis gallery-dl yt-dlp                # réseaux sociaux, médias
+    whisper-ctranslate2                                   # transcription locale audio/vidéo
+    crosslinked                                           # employés d'une organisation (moteurs de recherche)
     waybackpy waymore                                     # archives du web
     shodan censys                                         # infrastructure (clé API)
     name-that-hash                                        # identification de hachages
@@ -219,6 +221,33 @@ if [[ $OUTILS == 1 ]]; then
   etape "Binaires GitHub (PhoneInfoga, subfinder, gau, amass, waybackurls), empreintes vérifiées"
   install -m755 "$DEST/systeme/kitsune-binaires" /usr/local/sbin/kitsune-binaires
   /usr/local/sbin/kitsune-binaires 2>&1 | tee -a "$LOG" | grep -E "ok|ÉCHEC|--" || true
+
+  etape "Outils depuis GitHub (Blackbird, metagoofil)"
+  outil_git() {  # nom dépôt script
+    local nom="$1" depot="$2" script="$3" dir="$DEST/outils/$1"
+    rm -rf "$dir" && git clone -q --depth 1 "https://github.com/$depot.git" "$dir" &&
+      python3 -m venv "$dir/.venv" && "$dir/.venv/bin/pip" install -q -U pip &&
+      { [[ ! -f "$dir/requirements.txt" ]] || "$dir/.venv/bin/pip" install -q -r "$dir/requirements.txt"; } &&
+      printf '#!/bin/sh\ncd "%s" && exec "%s/.venv/bin/python" "%s/%s" "$@"\n' "$dir" "$dir" "$dir" "$script" >/usr/local/bin/"$nom" &&
+      chmod 755 /usr/local/bin/"$nom" && chown -R "$REAL_USER" "$dir"
+  }
+  essayer blackbird outil_git blackbird p1ngul1n0/blackbird blackbird.py
+  essayer metagoofil outil_git metagoofil opsdisk/metagoofil metagoofil.py
+
+  etape "Dangerzone (version sûre des documents, dépôt officiel Freedom of the Press)"
+  if ! command -v dangerzone-cli >/dev/null; then
+    essayer dangerzone bash -c 'set -e
+      apt-get install -y -q podman lsb-release >/dev/null
+      mkdir -p /etc/apt/keyrings
+      t=$(mktemp -d)
+      gpg -q --keyserver hkps://keys.openpgp.org --no-default-keyring --keyring "$t/fpf.gpg" \
+          --recv-keys "DE28 AB24 1FA4 8260 FAC9 B8BA A7C9 B385 2260 4281"
+      install -m644 "$t/fpf.gpg" /etc/apt/keyrings/fpf-apt-tools-archive-keyring.gpg; rm -rf "$t"
+      echo "deb [signed-by=/etc/apt/keyrings/fpf-apt-tools-archive-keyring.gpg] https://packages.freedom.press/apt-tools-prod $(lsb_release -cs) main" \
+        >/etc/apt/sources.list.d/fpf-apt-tools.list
+      apt-get update -q >/dev/null && apt-get install -y -q dangerzone >/dev/null'
+    command -v dangerzone-cli >/dev/null || { rm -f /etc/apt/sources.list.d/fpf-apt-tools.list; echo "  --     Dangerzone indisponible : repli « PDF uniquement » utilisé par enquete securiser"; }
+  fi
 
   etape "SpiderFoot"
   essayer spiderfoot bash -c "set -e; rm -rf '$DEST/outils/spiderfoot'

@@ -9,12 +9,15 @@
    - `sherlock pseudo`
    - `maigret pseudo --html` (rapport dans le dossier courant : déplacez-le dans exports/)
    - `socialscan pseudo`
+   - `blackbird --username pseudo`
+   - ou tout d'un coup : `enquete scan pseudo pseudo`
    - WhatsMyName (lien dans le tableau de bord)
 2. Vérification MANUELLE de chaque résultat : beaucoup de faux positifs.
 3. Pour chaque compte réel : date de création, photo, bio, liens sortants, localisation déclarée, langue, horaires de publication.
 4. Comparer les photos de profil (recherche inversée) et le style d'écriture entre comptes.
-5. Recherche du pseudo entre guillemets dans les moteurs, forums, dépôts de code (GitHub : commits avec e-mail).
-6. Wayback Machine sur les profils : anciennes bios, anciens liens.
+5. Bluesky, Mastodon (le même pseudo sur plusieurs instances : `pseudo@instance`), Telegram : via le lanceur de recherches.
+6. Recherche du pseudo entre guillemets dans les moteurs, forums, dépôts de code (GitHub : commits avec e-mail).
+7. Wayback Machine sur les profils : anciennes bios, anciens liens.
 
 ## Pièges
 - Un pseudo courant (ex. « alex92 ») ne relie rien à lui seul

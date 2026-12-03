@@ -22,6 +22,14 @@ etape "Binaires GitHub (empreintes vérifiées)"
 essayer binaires /usr/local/sbin/kitsune-binaires
 essayer "shodan (setuptools)" en_user pipx inject --force shodan "setuptools<81"
 
+for o in blackbird metagoofil; do
+  if [[ -d "$DEST/outils/$o/.git" ]]; then
+    etape "$o"
+    essayer "$o" bash -c "sudo -u '$U' -H git -C '$DEST/outils/$o' pull -q &&
+      { [[ ! -f '$DEST/outils/$o/requirements.txt' ]] || sudo -u '$U' -H '$DEST/outils/$o/.venv/bin/pip' install -q -r '$DEST/outils/$o/requirements.txt'; }"
+  fi
+done
+
 if [[ -d "$DEST/outils/spiderfoot/.git" ]]; then
   etape "SpiderFoot"
   essayer spiderfoot bash -c "en_user() { sudo -u '$U' -H \"\$@\"; }

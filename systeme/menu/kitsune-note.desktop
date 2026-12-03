@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Note rapide
+Comment=Ajoute une note horodatée au journal de l'enquête ouverte (Ctrl+Alt+N)
+Exec=kitsune-note
+Icon=accessories-text-editor
+Terminal=false
+Categories=X-Kitsune;

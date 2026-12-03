@@ -8,6 +8,10 @@
 5. Données : un dossier par enquête, chiffré (coffre gocryptfs, verrouillé à chaque fermeture), registre de preuves chaîné, archive chiffrée à la fin.
 6. Outils : les outils de scan tournent dans un bac à sable firejail, sans accès à vos autres enquêtes.
 
+## Documents et navigation hors enquête
+- Jamais d'ouverture d'un document de la cible : `enquete securiser` d'abord.
+- Vérification rapide sans enquête : `enquete jetable` (jamais votre navigateur personnel).
+
 ## En cas d'urgence
 - Ctrl+Alt+P (ou l'icône PANIQUE) : navigateurs fermés, enquêtes verrouillées, presse-papiers vidé, écran verrouillé.
 

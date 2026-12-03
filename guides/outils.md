@@ -10,6 +10,7 @@
 - `maigret pseudo --html` : idem, plus de sites et un rapport HTML (S)
 - `socialscan pseudo` : disponibilité sur les grandes plateformes (S)
 - `social-analyzer --username pseudo` : analyse multi-sites avec score de confiance (S)
+- `blackbird --username pseudo` / `blackbird --email adresse` : recherche de comptes sur de nombreux sites (S)
 
 ## E-mails
 - `holehe adresse@exemple.fr` : services où l'adresse est inscrite (S)
@@ -38,6 +39,14 @@
 - `spiderfoot -l 127.0.0.1:5001` : interface web d'automatisation (choisir les modules passifs) (P/S)
 - `shodan host IP`, `censys search …` : services exposés (C)
 
+## Organisations
+- `crosslinked -f '{first}.{last}@domaine.fr' "Nom de l'entreprise"` : employés repérés via les moteurs de recherche (P)
+- `metagoofil -d domaine.fr -t pdf,docx -o exports/docs` : documents publics du domaine et leurs métadonnées (auteurs, logiciels) (S)
+
+## Cryptomonnaies et e-mails
+- `enquete scan crypto ADRESSE` : solde et transactions (Blockchair) (P)
+- `enquete scan eml message.eml` : en-têtes, parcours, SPF/DKIM/DMARC, liens ; pièces jointes en quarantaine (local)
+
 ## Archives du web
 - `waybackpy --url "https://site" --known_urls` : URL archivées (P)
 - `waymore -i domaine.fr -mode U` : URL et réponses archivées, plusieurs sources (P)
@@ -51,6 +60,9 @@
 - `mediainfo video.mp4` : métadonnées d'une vidéo (P)
 - `ffmpeg -i video.mp4 -vf fps=1 img_%04d.png` : extraire une image par seconde (P)
 - `mat2 fichier` : nettoyer VOS fichiers avant de les partager (P)
+- `enquete scan media video.mp4` : métadonnées + transcription locale Whisper (local)
+- `enquete securiser document.pdf` : version sûre d'un document de la cible (Dangerzone), à lire à la place de l'original
+- Sherloq (analyse de retouche d'images) : non inclus, à compiler soi-même (github.com/GuidoBartoli/sherloq)
 - Touche Impr. écran (ou raccourci « Capture d'écran ») : capture annotée, versée directement aux preuves de l'enquête ouverte
 - `enquete extraire` : repère e-mails, pseudos, téléphones, sous-domaines et URL dans le dernier scan, pour les ajouter aux pistes
 - GIMP, VLC : examen visuel des images et des vidéos

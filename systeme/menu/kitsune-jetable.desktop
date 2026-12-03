@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Navigateur jetable
+Comment=Vérification rapide hors enquête : isolé, tout est effacé à la fermeture
+Exec=enquete jetable
+Icon=web-browser
+Terminal=false
+Categories=X-Kitsune;

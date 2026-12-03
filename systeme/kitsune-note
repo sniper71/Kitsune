@@ -1,0 +1,16 @@
+#!/bin/bash
+# Note rapide (Ctrl+Alt+N) : ajoute une ligne au journal de l'enquête ouverte, sans quitter le navigateur.
+ETAT="${XDG_STATE_HOME:-$HOME/.local/state}/kitsune/active.json"
+slug=""; [[ -r "$ETAT" ]] && slug="$(sed -n 's/.*"slug": *"\([a-z0-9_-]*\)".*/\1/p' "$ETAT")"
+if [[ -z "$slug" ]]; then
+  zenity --warning --title="Kitsune" --text="Aucune enquête ouverte : ouvrez d'abord une session." --width=360 2>/dev/null
+  exit 0
+fi
+texte="$(zenity --entry --title="Kitsune — note rapide" --text="Note pour l'enquête « $slug » (horodatée, ajoutée au journal) :" --width=560 2>/dev/null)" || exit 0
+[[ -n "${texte// }" ]] || exit 0
+if enquete note "$texte" -e "$slug" >/dev/null 2>&1; then
+  command -v notify-send >/dev/null && notify-send -a Kitsune -i kitsune "Note ajoutée" "Journal de « $slug »"
+else
+  zenity --error --title="Kitsune" --text="Note non enregistrée." 2>/dev/null
+fi
+exit 0

@@ -20,7 +20,8 @@
 
 ## Comportement
 - [ ] Je ne contacte pas la cible et je n'interagis pas avec ses contenus
-- [ ] Je n'ouvre pas les documents de la cible hors du bac à sable
+- [ ] Je n'ouvre pas les documents de la cible : je lis leur version sûre (`enquete securiser`)
+- [ ] Pour une vérification hors enquête, j'utilise le navigateur jetable, jamais un navigateur personnel
 - [ ] Je ne clique pas sur des liens raccourcis/traqués sans les avoir développés
 - [ ] Je sais quand m'arrêter : le périmètre est écrit dans les notes
 
@@ -28,5 +29,6 @@
 - [ ] L'enquête est chiffrée, et sa clé de secours est rangée dans KeePassXC
 - [ ] Je connais le raccourci panique (Ctrl+Alt+P)
 - [ ] Les éléments collectés sont rangés dans preuves/ avec leur source
+- [ ] Je ferme la session avec `enquete fermer` (l'historique de navigation est versé aux preuves)
 - [ ] Les données personnelles hors périmètre ne sont pas conservées
 - [ ] L'archive finale sera chiffrée

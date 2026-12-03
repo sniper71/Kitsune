@@ -126,6 +126,7 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
   <span id="puce-vpn" class="puce"></span><span id="puce-active"></span>
   <span class="esp"></span>
   <button class="panique" onclick="panique()" title="Ferme tout, verrouille les enquêtes et l'écran (Ctrl+Alt+P)">PANIQUE</button>
+  <button class="btn" onclick="jetable()" title="Vérification rapide hors enquête, tout est effacé à la fermeture">Navigateur jetable</button>
   <button class="btn" onclick="diagnostic()">Diagnostic d'anonymat</button>
   <button class="btn" onclick="quitter()" title="Arrêter l'interface">Quitter</button>
 </div>
@@ -146,8 +147,11 @@ const JETON = "{{JETON}}";
 const S = { etat: null, slug: null, d: null, onglet: "pistes", vue: null, P: null, persona: null };
 const CADENAS = `<svg class="cadenas" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>`;
 const LIB_TYPES = { pseudo: "Pseudos", email: "E-mails", telephone: "Téléphones", url: "Comptes et pages", domaine: "Domaines",
-  ip: "Adresses IP", personne: "Personnes", organisation: "Organisations", image: "Images", adresse: "Adresses", coordonnees: "Coordonnées", autre: "Autres" };
-const LIB_TYPES_SCAN = { pseudo: "Pseudo", email: "E-mail", telephone: "Téléphone", domaine: "Domaine", image: "Image", organisation: "Organisation" };
+  ip: "Adresses IP", personne: "Personnes", organisation: "Organisations", image: "Images", adresse: "Adresses", coordonnees: "Coordonnées", crypto: "Cryptomonnaies", autre: "Autres" };
+const LIB_TYPES_SCAN = { pseudo: "Pseudo", email: "E-mail", telephone: "Téléphone", domaine: "Domaine", image: "Image (fichier)",
+  organisation: "Organisation", crypto: "Adresse crypto", eml: "E-mail reçu (fichier .eml)", media: "Audio / vidéo (fichier)" };
+const TYPES_FICHIER = ["image", "eml", "media"];
+const DOC_SUR = /\.(pdf|docx?|odt|xlsx?|ods|pptx?|odp|rtf|epub|quarantaine)$/i;
 
 /* ------------------------------------------------------------------ utilitaires */
 const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -462,10 +466,16 @@ function oPistes() {
       ${d.selecteurs.map(s => `<tr><td class="mono">${h(s.id)}</td><td>${h(s.type)}</td><td><b>${h(s.valeur)}</b>${s.note ? `<div class="meta" style="color:var(--gris)">${h(s.note)}</div>` : ""}</td>
         <td><select onchange="act('marquer',{id:'${h(s.id)}',statut:this.value})">${Object.entries(d.statuts).map(([k, l]) => `<option value="${k}" ${k === s.statut ? "selected" : ""}>${l}</option>`).join("")}</select></td>
         <td class="mono">${h(s.lie_a || "—")}</td><td style="max-width:260px;word-break:break-word">${h(s.source)}</td>
-        <td>${d.types_scan.includes(s.type) && s.type !== "image" ? `<button class="btn s" onclick="lancerScan('${h(s.type)}', ${h(JSON.stringify(s.valeur))})">Scanner</button>` : ""}</td></tr>`).join("")}</table>`
+        <td>${d.types_scan.includes(s.type) && !TYPES_FICHIER.includes(s.type) ? `<button class="btn s" onclick="lancerScan('${h(s.type)}', ${h(JSON.stringify(s.valeur))})">Scanner</button>` : ""}</td></tr>`).join("")}</table>`
       : `<div class="vide">Aucune piste. Ajoutez votre point de départ (pseudo, e-mail, domaine…) ci-dessus.</div>`}`;
   $("f-piste").onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); if (await act("ajouter", f)) {} };
 }
+function pjScan(s) {
+  const pj = (S.d.preuves || []).filter(p => p.fichier.startsWith(`exports/scans/${s.nom}/pieces-jointes/`));
+  return pj.length ? `<div style="margin-top:6px"><b>Pièces jointes en quarantaine</b> (ne pas ouvrir) :
+    ${pj.map(p => `<div>${h(p.fichier.split("/").pop())} <button class="btn s p" onclick="securiser(${h(JSON.stringify(p.fichier))})">Version sûre</button></div>`).join("")}</div>` : "";
+}
+function securiser(f) { tache(poste(urlE("securiser"), { fichier: f }), () => { S.onglet = "preuves"; rendreContenu(); }); }
 function lancerScan(type, valeur) { tache(poste(urlE("scan"), { type, valeur }), () => { S.onglet = "scans"; rendreContenu(); }); }
 
 /* ---- Scans */
@@ -474,12 +484,13 @@ function oScans() {
   $("onglet").innerHTML = `
     <form class="form" id="f-scan">
       <div class="champ" style="max-width:180px"><label>Type</label><select name="type">${d.types_scan.map(t => `<option value="${t}">${LIB_TYPES_SCAN[t] || t}</option>`).join("")}</select></div>
-      <div class="champ" style="flex:3"><label>Valeur (pour une image : chemin du fichier, ex. navigateur/Downloads/photo.jpg)</label><input type="text" name="valeur" required></div>
+      <div class="champ" style="flex:3"><label>Valeur (pour un fichier : chemin, ex. navigateur/Downloads/photo.jpg ou message.eml)</label><input type="text" name="valeur" required></div>
       <button class="btn p">Lancer le scan</button></form>
     <p class="meta" style="color:var(--gris)">Les outils interrogent les plateformes depuis votre sortie VPN. Les résultats sont rangés, hachés et versés aux preuves automatiquement.</p>
     ${d.scans.length ? d.scans.map(s => `<details><summary><b>${h(s.nom.replace(/^(\d{8})T(\d{2})(\d{2})\d{2}Z_/, (_, a, b, c) => `${a.slice(6)}/${a.slice(4, 6)} ${b}:${c} · `).replace(/_/, " · "))}</b> <span style="color:var(--gris)">${s.fichiers.length} fichier(s)</span>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('exports/scans/${h(s.nom)}')">Pistes détectées</button></summary>
-      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul></details>`).join("")
+      <ul>${s.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>
+      ${pjScan(s)}</details>`).join("")
       : `<div class="vide">Aucun scan pour l'instant.</div>`}`;
   $("f-scan").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); tache(poste(urlE("scan"), f), () => rendreContenu()); };
 }
@@ -505,11 +516,14 @@ function oPreuves() {
     ${d.captures.length ? `<h3 style="margin-top:22px">Pages capturées</h3>${d.captures.map(c => `<details><summary><b>${h(c.nom)}</b>
       <button class="btn s p" style="float:right" onclick="event.preventDefault();pistesDetectees('captures/${h(c.nom)}')">Pistes détectées</button></summary>
       <ul>${c.fichiers.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul></details>`).join("")}` : ""}
+    ${d.securises.length ? `<h3 style="margin-top:22px">Documents sécurisés</h3><p class="meta">Versions inoffensives (images) des documents de la cible : lisez celles-ci, jamais les originaux.</p>
+      <ul>${d.securises.map(f => `<li><a target="_blank" href="${fichierUrl(f.chemin)}">${h(f.nom)}</a> <span style="color:var(--gris)">${taille(f.taille)}</span></li>`).join("")}</ul>` : ""}
     <h3 style="margin-top:22px">Registre des preuves</h3>
     ${d.preuves.length ? `<table><tr><th>#</th><th>Horodatage UTC</th><th>Fichier</th><th>SHA-256</th><th>Source</th></tr>
       ${d.preuves.slice().reverse().map((p, i) => `<tr><td class="mono">${d.preuves.length - i}</td><td style="white-space:nowrap">${h(dateCourte(p.horodatage_utc))}</td>
         <td><a target="_blank" href="${fichierUrl(p.fichier)}">${h(p.fichier.split("/").slice(-2).join("/"))}</a>${p.note ? `<div style="color:var(--gris);font-size:12px">${h(p.note)}</div>` : ""}</td>
-        <td class="mono" title="${h(p.sha256)}">${h(p.sha256.slice(0, 16))}…</td><td style="max-width:240px;word-break:break-word">${h(p.source)}</td></tr>`).join("")}</table>`
+        <td class="mono" title="${h(p.sha256)}">${h(p.sha256.slice(0, 16))}…</td><td style="max-width:240px;word-break:break-word">${h(p.source)}
+          ${DOC_SUR.test(p.fichier) ? `<div><button class="btn s" title="Créer une version inoffensive (PDF en images) avant toute lecture" onclick="securiser(${h(JSON.stringify(p.fichier))})">Version sûre</button></div>` : ""}</td></tr>`).join("")}</table>`
       : `<div class="vide">Aucune preuve versée.</div>`}`;
   const z = $("zone"), inp = $("fichier");
   $("choisir").onclick = e => { e.preventDefault(); inp.click(); };
@@ -661,10 +675,11 @@ async function enregistrer(quoi, id) {
 function oRapports() {
   $("onglet").innerHTML = `<div class="form">
       <label class="coche" style="flex:1"><input type="checkbox" id="opsec"> Inclure l'annexe confidentielle (persona, journal de collecte), pour un usage interne uniquement</label>
-      <button class="btn p" onclick="tache(poste(urlE('rapport'),{avec_opsec:$('opsec').checked}))">Générer un rapport</button></div>
+      <label class="coche"><input type="checkbox" id="pdf" checked> PDF</label>
+      <button class="btn p" onclick="tache(poste(urlE('rapport'),{avec_opsec:$('opsec').checked,pdf:$('pdf').checked}))">Générer un rapport</button></div>
     ${S.d.rapports.length ? `<table><tr><th>Rapport</th><th>Taille</th><th></th></tr>${S.d.rapports.map(r => `<tr><td>${h(r.nom)}</td><td>${taille(r.taille)}</td>
       <td><a class="btn s" target="_blank" href="${fichierUrl(r.chemin)}">Ouvrir</a></td></tr>`).join("")}</table>
-      <p style="color:var(--gris);font-size:12.5px">Pour un PDF : ouvrez le rapport, puis Fichier → Imprimer → Enregistrer en PDF.</p>`
+      <p style="color:var(--gris);font-size:12.5px">Le PDF est produit avec le rapport (case « PDF »). Sinon : ouvrez le rapport, puis Fichier → Imprimer → Enregistrer en PDF.</p>`
       : `<div class="vide">Aucun rapport généré.</div>`}`;
 }
 
@@ -683,7 +698,9 @@ function fenetreNouvelle() {
   const types = Object.entries(S.etat.types).map(([k, l]) => `<option value="${k}">${h(l)}</option>`).join("");
   const v = fenetre(`<h3>Nouvelle enquête</h3><form id="f-new">
     <div class="champ"><label>Nom de l'enquête</label><input type="text" name="nom" required autofocus placeholder="ex. dupont-fraude"></div><br>
-    <div class="form"><div class="champ"><label>Type de cible</label><select name="type">${types}</select></div>
+    <div class="form"><div class="champ"><label>Modèle (facultatif)</label><select name="modele" id="sel-modele"><option value="">— aucun —</option>
+      ${Object.entries(S.etat.modeles || {}).map(([k, l]) => `<option value="${k}">${h(l)}</option>`).join("")}</select></div></div>
+    <div class="form"><div class="champ"><label>Type de cible</label><select name="type" id="sel-type">${types}</select></div>
       <div class="champ"><label>Sélecteur de départ</label><input type="text" name="selecteur" placeholder="pseudo, e-mail, domaine…"></div></div>
     <div class="form"><div class="champ"><label>Persona (identité fictive dédiée)</label><input type="text" name="persona" list="dl-personas" placeholder="ex. Julie Martin" autocomplete="off">
       <datalist id="dl-personas">${(S.etat.personas || []).map(n => `<option value="${h(n)}">`).join("")}</datalist></div>
@@ -699,10 +716,14 @@ function fenetreNouvelle() {
     <div class="form" id="bloc-mdp" style="display:none"><div class="champ"><label>Mot de passe de l'enquête (10 caractères min.)</label><input type="password" name="mdp" autocomplete="new-password"></div>
       <div class="champ"><label>Confirmation</label><input type="password" name="mdp2" autocomplete="new-password"></div></div>
     <div class="pied"><button type="button" class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p">Créer</button></div></form>`);
+  let typeChoisi = false;
+  v.querySelector("#sel-type").onchange = () => { typeChoisi = true; };
+  v.querySelector("#sel-modele").onchange = ev => { const t = { tracelabs: "personne", entreprise: "organisation", hameconnage: "domaine", image: "image" }[ev.target.value];
+    if (t && !typeChoisi) v.querySelector("#sel-type").value = t; };
   v.querySelector("#ck-chiffrer").onchange = ev => { v.querySelector("#bloc-mdp").style.display = ev.target.checked ? "flex" : "none"; };
   v.querySelector("#f-new").onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.pays = (f.pays || "").toUpperCase();
-    f.chiffrer = !!f.chiffrer;
+    f.chiffrer = !!f.chiffrer; f.type_choisi = typeChoisi;
     if (f.chiffrer && (f.mdp || "").length < 10) { toast("Mot de passe trop court (10 caractères minimum).", true); return; }
     if (f.chiffrer && f.mdp !== f.mdp2) { toast("Les deux mots de passe diffèrent.", true); return; }
     delete f.mdp2;
@@ -761,6 +782,7 @@ function archiver() {
     <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Archiver</button></div>`);
   v.querySelector("#go").onclick = () => { const c = v.querySelector("#chiffrer").checked; v.remove(); tache(poste(urlE("archiver"), { chiffrer: c })); };
 }
+async function jetable() { try { await poste("/api/jetable"); toast("Navigateur jetable en cours d'ouverture (contrôle du VPN d'abord). Tout sera effacé à sa fermeture."); } catch (e) { toast(e.message, true); } }
 function diagnostic() { tache(poste("/api/diagnostic")); }
 async function quitter() {
   if (!confirm("Arrêter l'interface Kitsune ? (les sessions d'enquête restent ouvertes)")) return;

@@ -7,6 +7,7 @@
 - [ ] Le niveau de discrétion est choisi : passif strict (on ne touche pas aux serveurs de la cible) ou semi-passif
 
 ## 2. Préparer l'environnement
+0. Cas courant ? Partez d'un modèle : `enquete nouvelle NOM --modele tracelabs|entreprise|hameconnage|image`.
 1. `enquete nouvelle NOM --chiffrer` : une enquête = un dossier chiffré, un profil navigateur, une persona, une sortie VPN.
 2. Persona : créée et « vieillie » AVANT l'enquête dans le répertoire (`enquete persona ajouter`, comptes avec `enquete persona compte`),
    jamais reliée à votre identité réelle ni à une autre enquête. Choisissez-la à la création de l'enquête.

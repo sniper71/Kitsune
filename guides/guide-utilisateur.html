@@ -50,6 +50,9 @@ a{color:var(--rouge-doux)}
   <a href="#interface">L'interface Kitsune</a>
   <a href="#bureau">Le bureau</a>
   <a href="#enquete">Une enquête de A à Z</a>
+  <a href="#tracabilite">Traçabilité et preuves</a>
+  <a href="#documents">Documents de la cible</a>
+  <a href="#raccourcis">Raccourcis clavier</a>
   <a href="#personas">Les personas</a>
   <a href="#chiffrement">Enquêtes chiffrées</a>
   <a href="#panique">Le bouton panique</a>
@@ -122,11 +125,12 @@ a{color:var(--rouge-doux)}
     <tr><td>Coffre de mots de passe</td><td>KeePassXC : les identifiants de vos personas. Jamais dans le navigateur.</td></tr>
     <tr><td>Capture d'écran</td><td>Sélectionnez une zone, annotez, validez avec <kbd>Entrée</kbd> : l'image est <b>versée directement aux preuves</b> de l'enquête ouverte (horodatée, hachée). Aussi avec la touche <kbd>Impr. écran</kbd>.</td></tr>
     <tr><td>Assistant de configuration</td><td>Relance la configuration : mot de passe, VPN, kill-switch, mise à jour, diagnostic.</td></tr>
+    <tr><td>Navigateur jetable</td><td>Vérification rapide <b>hors enquête</b> : navigateur isolé, VPN contrôlé, tout est effacé à sa fermeture.</td></tr>
     <tr><td><b style="color:var(--rouge-doux)">PANIQUE</b></td><td>Ferme tout et verrouille tout immédiatement. Aussi avec <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>.</td></tr>
     <tr><td>Mettre à jour Kitsune</td><td>Met à jour le système et tous les outils. À faire régulièrement.</td></tr>
     <tr><td>Guide Kitsune</td><td>Ce guide.</td></tr>
   </table>
-  <p class="astuce">Tout est aussi accessible depuis le menu <b>Applications → Kitsune</b>.</p>
+  <p class="astuce">Tout est aussi accessible depuis le menu <b>Applications → Kitsune</b>, y compris la <b>Note rapide</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd>).</p>
 </section>
 
 <section id="enquete">
@@ -135,6 +139,8 @@ a{color:var(--rouge-doux)}
   <h3>1. Créer l'enquête</h3>
   <p>Icône <b>Nouvelle enquête</b>. Kitsune vous demande :</p>
   <ul>
+    <li>un <b>modèle</b>, si votre enquête correspond à un cas courant : personne disparue (format Trace Labs), vérification d'entreprise,
+      hameçonnage, vérification d'image. Le modèle ajoute sa checklist aux notes ;</li>
     <li>le <b>type de cible</b> : personne, pseudo, e-mail, téléphone, domaine, image ou organisation ;</li>
     <li>la <b>persona</b> utilisée, une identité fictive réservée à cette enquête : choisissez-la dans la liste de vos personas.
       Son pays de sortie et son interface VPN sont repris automatiquement ;</li>
@@ -160,7 +166,12 @@ a{color:var(--rouge-doux)}
 <pre><code>enquete scan pseudo   jdupont75
 enquete scan email    j.dupont@exemple.fr
 enquete scan domaine  exemple.fr
-enquete scan image    ~/Enquetes/mon-enquete/navigateur/Downloads/photo.jpg</code></pre>
+enquete scan image    ~/Enquetes/mon-enquete/navigateur/Downloads/photo.jpg
+enquete scan crypto   bc1q…                 # solde et transactions d'une adresse Bitcoin / Ethereum
+enquete scan eml      message.eml           # e-mail reçu : parcours, SPF/DKIM, liens, pièces jointes
+enquete scan media    video.mp4             # métadonnées + transcription locale (Whisper)</code></pre>
+  <p class="astuce">Les adresses de cryptomonnaies sont repérées automatiquement dans les résultats. Leur somme de contrôle est vérifiée, ce qui élimine les faux positifs.
+  Bluesky, Mastodon et Telegram font partie du lanceur de recherches, et les profils de ces réseaux sont reconnus par l'extraction des pistes.</p>
   <p><b>Pistes détectées automatiquement :</b> après chaque scan ou capture de page, Kitsune repère dans les résultats les e-mails,
   pseudos (profils de réseaux sociaux), téléphones, sous-domaines et adresses web <b>que vous ne suivez pas encore</b>.
   Dans l'interface, cliquez sur <b>Pistes détectées</b>, cochez celles qui méritent d'être suivies, puis ajoutez-les en un clic.
@@ -191,14 +202,47 @@ enquete capture https://site/page --ecran     # capture HTML + image, en une com
 <pre><code>enquete chrono 2021-04-02 "Création du compte GitHub" -s https://github.com/jdupont75</code></pre>
 
   <h3>7. Fermer, puis produire le rapport</h3>
-<pre><code>enquete fermer          # signale les téléchargements pas encore versés aux preuves
-enquete rapport --ouvrir</code></pre>
+<pre><code>enquete fermer          # verse l'historique de navigation aux preuves, signale les téléchargements non versés
+enquete rapport --pdf --ouvrir</code></pre>
   <p>Le rapport contient vos notes, le graphe des liens, les pistes, la chronologie et le registre des preuves avec
-  l'attestation d'intégrité. Pour un PDF : <i>Fichier → Imprimer → Enregistrer en PDF</i>.</p>
+  l'attestation d'intégrité. Avec <code>--pdf</code> (ou la case « PDF » de l'interface), le PDF est produit en même temps.</p>
 
   <h3>8. Archiver</h3>
 <pre><code>enquete archiver mon-enquete --chiffrer</code></pre>
   <p>L'enquête est compressée et chiffrée par un mot de passe. Conservez-le dans votre coffre.</p>
+</section>
+
+<section id="tracabilite">
+  <h2>Traçabilité et preuves</h2>
+  <ul>
+    <li><b>Historique de navigation de chaque session</b> : à la fermeture, toutes les pages visitées dans le navigateur de l'enquête
+      (heure, adresse, titre) sont versées aux preuves dans un fichier CSV. Vous pouvez montrer exactement ce qui a été consulté, et quand.</li>
+    <li><b>Archives WARC</b> : chaque capture de page (<code>enquete capture</code>, onglet Preuves) produit aussi une archive au format WARC,
+      la norme internationale d'archivage du web (ISO 28500) utilisée par les bibliothèques nationales, avec les en-têtes HTTP bruts.</li>
+    <li><b>Rapport en PDF</b> : la case « PDF » de l'onglet Rapports produit directement le PDF (ou <code>enquete rapport --pdf</code>).</li>
+  </ul>
+</section>
+
+<section id="documents" class="alerte">
+  <h2>Documents de la cible</h2>
+  <p>Un PDF, un document Word ou une pièce jointe venant d'une cible peut être <b>piégé</b> : balise qui révèle votre adresse à l'ouverture,
+  macro, exploitation d'une faille du lecteur. <b>N'ouvrez jamais l'original.</b></p>
+  <ul>
+    <li>Bouton <b>Version sûre</b> (onglet Preuves), ou <code>enquete securiser FICHIER</code> : le document est converti en images dans un environnement isolé,
+      sans réseau (Dangerzone), puis réassemblé en PDF inoffensif. Lisez ce PDF, dans « Documents sécurisés ».</li>
+    <li>Les pièces jointes des e-mails analysés (<code>enquete scan eml</code>) sont mises en <b>quarantaine</b> (extension <code>.quarantaine</code>),
+      avec un bouton « Version sûre ».</li>
+    <li>Le texte de la version sûre n'est plus sélectionnable (ce sont des images) : utilisez l'OCR (<code>enquete scan image</code>) si besoin.</li>
+  </ul>
+</section>
+
+<section id="raccourcis">
+  <h2>Raccourcis clavier</h2>
+  <table>
+    <tr><td><kbd>Impr. écran</kbd></td><td>Capture d'écran versée aux preuves de l'enquête ouverte</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td><b>Note rapide</b> : une petite fenêtre s'ouvre, la note est ajoutée (horodatée) au journal de l'enquête ouverte, sans quitter le navigateur</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Panique</td></tr>
+  </table>
 </section>
 
 <section id="personas">
@@ -295,12 +339,15 @@ enquete rapport --ouvrir</code></pre>
   <b>Boîte à outils</b> (ou <code>enquete guide outils</code>). Les plus utiles :</p>
   <table>
     <tr><th>Pour…</th><th>Outils</th></tr>
-    <tr><td>un pseudo</td><td>Sherlock, Maigret, socialscan</td></tr>
+    <tr><td>un pseudo</td><td>Sherlock, Maigret, Blackbird, socialscan, social-analyzer</td></tr>
     <tr><td>un e-mail</td><td>Holehe, h8mail, GHunt</td></tr>
     <tr><td>un téléphone</td><td>PhoneInfoga</td></tr>
     <tr><td>un domaine</td><td>theHarvester, Amass, dnstwist, SpiderFoot</td></tr>
     <tr><td>une image</td><td>ExifTool (métadonnées, GPS), Tesseract (texte), recherche d'image inversée</td></tr>
-    <tr><td>une vidéo</td><td>yt-dlp, FFmpeg, MediaInfo</td></tr>
+    <tr><td>une vidéo, un audio</td><td>yt-dlp, FFmpeg, MediaInfo, transcription locale Whisper (<code>enquete scan media</code>)</td></tr>
+    <tr><td>un e-mail reçu</td><td>analyse des en-têtes intégrée (<code>enquete scan eml</code>)</td></tr>
+    <tr><td>une adresse crypto</td><td>Blockchair intégré (<code>enquete scan crypto</code>), explorateurs dans le lanceur</td></tr>
+    <tr><td>une organisation</td><td>API Recherche d'entreprises, CrossLinked, metagoofil</td></tr>
   </table>
   <p>Chaque type de cible a aussi son guide de méthode : <code>enquete guide pseudo</code>, <code>enquete guide email</code>…</p>
   <h3>Santé des outils</h3>
@@ -325,9 +372,15 @@ enquete rapport --ouvrir</code></pre>
     <tr><td><code>enquete deverrouiller NOM</code> / <code>verrouiller NOM</code></td><td>ouvrir / refermer le coffre d'une enquête chiffrée</td></tr>
     <tr><td><code>enquete chiffrer NOM</code></td><td>chiffrer une enquête existante</td></tr>
     <tr><td><code>enquete outils</code></td><td>santé des outils</td></tr>
+    <tr><td><code>enquete securiser FICHIER</code></td><td>version sûre d'un document de la cible</td></tr>
+    <tr><td><code>enquete jetable</code></td><td>navigateur jetable hors enquête</td></tr>
+    <tr><td><code>enquete nouvelle NOM --modele tracelabs</code></td><td>enquête à partir d'un modèle</td></tr>
+    <tr><td><code>enquete rapport --pdf</code></td><td>rapport HTML + PDF</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
     <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
     <tr><td><code>enquete persona griller P001</code></td><td>griller une persona repérée</td></tr>
+    <tr><td><code>enquete scan crypto|eml|media …</code></td><td>adresse crypto, e-mail reçu, audio/vidéo</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td>note rapide</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>panique</td></tr>
     <tr><td><code>enquete checklist</code></td><td>checklist de sécurité complète</td></tr>
     <tr><td><code>enquete guide</code></td><td>tous les guides de méthode</td></tr>
@@ -358,6 +411,14 @@ enquete rapport --ouvrir</code></pre>
   <p>C'est la surveillance du VPN : le tunnel est tombé. Le journal de l'enquête le mentionne. Reconnectez le VPN, puis rouvrez la session.</p>
   <h3>La capture d'écran ne va pas dans les preuves.</h3>
   <p>Elle n'est versée que si une session d'enquête est ouverte. Sans enquête ouverte, c'est une capture classique. Validez avec <kbd>Entrée</kbd> (pas avec le bouton « copier »).</p>
+  <h3>« Version sûre » : le texte n'est plus sélectionnable.</h3>
+  <p>C'est normal : le document a été transformé en images pour supprimer tout contenu actif. Passez la page à l'OCR (<code>enquete scan image</code>) pour récupérer le texte.</p>
+  <h3>« Dangerzone absent » : seuls les PDF sont traités.</h3>
+  <p>Relancez <b>Mettre à jour Kitsune</b>. Si Dangerzone n'est pas encore disponible pour votre version de Debian, convertissez d'abord les autres formats en PDF… sans les ouvrir : demandez de l'aide plutôt que de prendre le risque.</p>
+  <h3>La transcription d'une vidéo est très longue.</h3>
+  <p>Elle se fait entièrement dans la VM, sans rien envoyer en ligne. Le premier usage télécharge le modèle (~500 Mo). Donnez plus de processeurs à la VM pour accélérer.</p>
+  <h3>Ctrl+Alt+N ne fait rien.</h3>
+  <p>La note rapide n'écrit que dans l'enquête <b>ouverte</b>. Si aucune session n'est ouverte, un message vous le signale. Après une mise à jour, déconnectez-vous puis reconnectez-vous pour activer le raccourci.</p>
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>

@@ -19,12 +19,17 @@ import concurrent.futures
 import getpass
 import csv
 import datetime as dt
+import email
+import email.policy
 import hashlib
+import ipaddress
 import html
 import json
 import os
 import re
 import shutil
+import sqlite3
+import tempfile
 import subprocess
 import sys
 import tarfile
@@ -50,7 +55,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox
 REGISTRE_CHAMPS = ["horodatage_utc", "fichier", "sha256", "taille_octets", "source", "note", "chaine"]
 SEL_CHAMPS = ["id", "type", "valeur", "statut", "source", "lie_a", "note", "ajoute_le"]
 SEL_TYPES = ["personne", "pseudo", "email", "telephone", "domaine", "ip", "url", "image",
-             "organisation", "adresse", "coordonnees", "autre"]
+             "organisation", "adresse", "coordonnees", "crypto", "autre"]
 STATUTS = {"a_explorer": "à explorer", "en_cours": "en cours", "explore": "exploré", "ecarte": "écarté"}
 CHRONO_CHAMPS = ["date", "evenement", "source", "ajoute_le"]
 
@@ -628,6 +633,9 @@ def cmd_nouvelle(a):
     if d.exists() or (dossier_coffres() / s).exists():
         erreur(f"L'enquête « {s} » existe déjà : {d}")
     print(coul(f"Nouvelle enquête « {a.nom} »", "1"))
+    modele = getattr(a, "modele", None)
+    if modele and not a.type:
+        a.type = MODELES[modele][0]
     type_ = a.type or demander("Type de cible (" + "/".join(TYPES) + ")", "personne", list(TYPES))
     persona = a.persona if a.persona is not None else demander("Persona (identité fictive) dédiée", "aucune")
     pays = a.pays if a.pays is not None else demander("Pays de sortie VPN attendu, code ISO (vide = pas de contrôle)", "")
@@ -685,6 +693,8 @@ def cmd_nouvelle(a):
                f"sortie {meta['pays'] or 'libre'}, empreinte {empreinte}).")
     if depart:
         ajouter_selecteur(d, type_ if type_ in SEL_TYPES else "autre", depart, source="point de départ")
+    if modele:
+        appliquer_modele(d, modele)
     ok(f"Enquête créée : {d}")
     print(f"""
   Couleur du bandeau : {couleur}
@@ -759,7 +769,7 @@ def cmd_ouvrir(a):
         return
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     surveille = exiger_vpn and not res["problemes"]
-    ACTIVE_FILE.write_text(json.dumps({"slug": meta["slug"], "depuis": horodatage(), "ip": res["ip"],
+    ACTIVE_FILE.write_text(json.dumps({"slug": meta["slug"], "depuis": horodatage(), "debut_epoch": time.time(), "ip": res["ip"],
                                        "surveillance_vpn": surveille}), encoding="utf-8")
     forcage = " — CONTRÔLES FORCÉS : " + " ; ".join(res["problemes"]) if res["problemes"] else ""
     journal(d, f"Session ouverte — IP {res['ip'] or '?'} ({res['pays'] or '?'}), VPN {', '.join(res['vpn']) or 'aucun'}, "
@@ -803,14 +813,56 @@ def cmd_fermer(a):
         for f in restants:
             print(f"      {f.relative_to(d)}")
         print("    → enquete preuve FICHIER --source URL   (ou ignorez s'ils ne sont pas utiles)")
+    verrouiller = est_chiffree(meta["slug"]) and CFG.get("verrouiller_a_la_fermeture", True) and not getattr(a, "garder_ouverte", False)
+    if verrouiller:
+        fermer_navigateur(meta["slug"])
+        time.sleep(1)
+    if CFG.get("historique_session", True):
+        try:
+            n = exporter_historique(d, act.get("debut_epoch") or 0)
+            if n:
+                ok(f"Historique de navigation de la session versé aux preuves ({n} visite(s)).")
+        except Exception as e:  # noqa: BLE001
+            avert(f"Historique de navigation non exporté : {e}")
     ACTIVE_FILE.unlink(missing_ok=True)
     journal(d, "Session fermée.")
     ok(f"Enquête « {meta['nom']} » fermée.")
-    if est_chiffree(meta["slug"]) and CFG.get("verrouiller_a_la_fermeture", True) and not getattr(a, "garder_ouverte", False):
-        fermer_navigateur(meta["slug"])
-        time.sleep(1)
+    if verrouiller:
         if demonter_coffre(meta["slug"]):
             ok("Enquête chiffrée verrouillée.")
+
+
+def exporter_historique(d, depuis_epoch):
+    """Pages visitées pendant la session (historique Firefox du profil de l'enquête), versées aux preuves en CSV."""
+    profil = d / "navigateur" / PROFILE_REL
+    if not (profil / "places.sqlite").is_file():
+        return 0
+    with tempfile.TemporaryDirectory() as t:
+        for suffixe in ("", "-wal"):
+            f = profil / f"places.sqlite{suffixe}"
+            if f.is_file():
+                shutil.copy2(f, Path(t) / f.name)
+        con = sqlite3.connect(str(Path(t) / "places.sqlite"))
+        try:
+            lignes = con.execute(
+                "SELECT v.visit_date, p.url, COALESCE(p.title, ''), v.visit_type FROM moz_historyvisits v "
+                "JOIN moz_places p ON p.id = v.place_id WHERE v.visit_date >= ? ORDER BY v.visit_date",
+                (int(float(depuis_epoch) * 1_000_000),)).fetchall()
+        finally:
+            con.close()
+    types = {1: "lien", 2: "saisie", 3: "favori", 5: "redirection", 6: "redirection", 7: "téléchargement", 9: "rechargement"}
+    lignes = [l for l in lignes if not l[1].startswith(("file:", "about:", "moz-extension:"))]
+    if not lignes:
+        return 0
+    dest = d / "preuves" / f"{horodatage_fichier()}_historique-navigation.csv"
+    with open(dest, "w", newline="", encoding="utf-8") as h:
+        w = csv.writer(h)
+        w.writerow(["horodatage_utc", "url", "titre", "type_de_visite"])
+        for us, url, titre, typ in lignes:
+            quand = dt.datetime.fromtimestamp(us / 1_000_000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            w.writerow([quand, url, titre, types.get(typ, str(typ))])
+    enregistrer_preuve(d, dest, source="navigateur de l'enquête", note=f"historique de session ({len(lignes)} visites)")
+    return len(lignes)
 
 
 def cmd_liste(_a):
@@ -892,6 +944,22 @@ def cmd_capture(a):
         "url": url, "url_finale": finale, "code_http": code, "horodatage_utc": horodatage(),
         "user_agent": UA, "ip_sortie": res["ip"], "pays_sortie": res["pays"]}, indent=2), encoding="utf-8")
     fichiers = [cible / "page.html", cible / "entetes.txt", cible / "contexte.json"]
+
+    if CFG.get("capture_warc", True) and shutil.which("wget"):
+        # Archive au format WARC (norme ISO 28500) : la page et ses ressources, avec les en-têtes HTTP bruts
+        tmp = cible / ".wget"
+        try:
+            subprocess.run(["wget", "-q", "--page-requisites", "--span-hosts", "-e", "robots=off", "--tries=1",
+                            "--timeout=30", "-U", UA, "--header", "Accept-Language: en-US,en;q=0.5",
+                            f"--warc-file={cible / 'archive'}", "-P", str(tmp), url],
+                           timeout=240, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            avert("Archive WARC : délai dépassé, archive partielle.")
+        shutil.rmtree(tmp, ignore_errors=True)
+        if (cible / "archive.warc.gz").is_file():
+            fichiers.append(cible / "archive.warc.gz")
+        else:
+            avert("Archive WARC non produite.")
 
     fx = binaire_firefox()
     if a.ecran and fx:
@@ -1217,15 +1285,140 @@ def interne_gps(q, _dossier):
             f"Google Maps   : https://www.google.com/maps?q={lat},{lon}\n")
 
 
+# ---- cryptomonnaies : validation des sommes de contrôle (évite les faux positifs)
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+BECH32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+
+
+def _base58check(adr):
+    n = 0
+    for c in adr:
+        if c not in B58:
+            return False
+        n = n * 58 + B58.index(c)
+    brut = n.to_bytes(25, "big") if n.bit_length() <= 200 else b""
+    return len(brut) == 25 and hashlib.sha256(hashlib.sha256(brut[:21]).digest()).digest()[:4] == brut[21:]
+
+
+def _bech32(adr):
+    adr = adr.lower()
+    if not adr.startswith("bc1") or any(c not in BECH32 for c in adr[3:]):
+        return False
+    gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
+    chk = 1
+    for v in [ord(x) >> 5 for x in "bc"] + [0] + [ord(x) & 31 for x in "bc"] + [BECH32.index(c) for c in adr[3:]]:
+        b = chk >> 25
+        chk = (chk & 0x1ffffff) << 5 ^ v
+        for i in range(5):
+            chk ^= gen[i] if ((b >> i) & 1) else 0
+    return chk in (1, 0x2bc830a3)   # bech32 / bech32m
+
+
+RE_BTC = re.compile(r"\b(bc1[ac-hj-np-z02-9]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})\b")
+RE_ETH = re.compile(r"\b0x[0-9a-fA-F]{40}\b")
+
+
+def adresses_crypto(texte):
+    res = []
+    for m in RE_BTC.finditer(texte):
+        a_ = m.group(1)
+        if (_bech32(a_) if a_.lower().startswith("bc1") else _base58check(a_)):
+            res.append(a_)
+    res += [m.group(0) for m in RE_ETH.finditer(texte)]
+    return res
+
+
+def interne_crypto(q, _dossier):
+    q = q.strip()
+    chaine = "ethereum" if q.lower().startswith("0x") else "bitcoin"
+    if chaine == "bitcoin" and not (_bech32(q) or _base58check(q)):
+        return "Adresse Bitcoin invalide (somme de contrôle incorrecte)."
+    data = _http_json(f"https://api.blockchair.com/{chaine}/dashboards/address/{urllib.parse.quote(q)}", timeout=60)
+    info_ = ((data.get("data") or {}).get(q) or next(iter((data.get("data") or {}).values()), {})).get("address", {})
+    if not info_:
+        return "Aucune donnée retournée par Blockchair."
+    lignes = [f"Chaîne : {chaine}", f"Adresse : {q}"]
+    for cle, lib in (("balance", "Solde (unité de base)"), ("balance_usd", "Solde (USD)"), ("received", "Total reçu"),
+                     ("received_usd", "Total reçu (USD)"), ("spent", "Total dépensé"), ("transaction_count", "Transactions"),
+                     ("first_seen_receiving", "Première réception"), ("last_seen_receiving", "Dernière réception"),
+                     ("last_seen_spending", "Dernière dépense"), ("type", "Type d'adresse")):
+        if info_.get(cle) is not None:
+            lignes.append(f"{lib} : {info_[cle]}")
+    lignes.append(f"Explorer : https://blockchair.com/{chaine}/address/{q}")
+    return "\n".join(lignes)
+
+
+# ---- e-mails reçus (.eml) : en-têtes, parcours, authentification, liens, pièces jointes (mises en quarantaine)
+RE_IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+
+
+def _ip_publique(ip):
+    try:
+        return ipaddress.ip_address(ip).is_global
+    except ValueError:
+        return False
+
+
+def interne_eml(q, dossier):
+    msg = email.message_from_bytes(Path(q).read_bytes(), policy=email.policy.default)
+    out = ["== En-têtes principaux =="]
+    for h_ in ("From", "Reply-To", "Return-Path", "Sender", "To", "Cc", "Subject", "Date", "Message-ID",
+               "X-Mailer", "User-Agent", "X-Originating-IP", "List-Unsubscribe"):
+        for v in msg.get_all(h_, []):
+            out.append(f"{h_} : {v}")
+    out.append("\n== Authentification (SPF / DKIM / DMARC) ==")
+    auth = msg.get_all("Authentication-Results", []) + msg.get_all("Received-SPF", [])
+    out += [str(x) for x in auth] or ["(aucun résultat d'authentification dans les en-têtes)"]
+    out.append("\n== Parcours (du serveur le plus proche de l'expéditeur au destinataire) ==")
+    recus = list(reversed(msg.get_all("Received", [])))
+    for i, r in enumerate(recus, 1):
+        r1 = " ".join(str(r).split())
+        ips = [ip for ip in RE_IP.findall(r1) if _ip_publique(ip)]
+        out.append(f"{i:>2}. {r1}" + (f"\n    IP publiques : {', '.join(ips)}" if ips else ""))
+    out.append("\n== Texte du message (extrait) ==")
+    corps = msg.get_body(preferencelist=("plain", "html"))
+    try:
+        texte_corps = corps.get_content() if corps else ""
+    except (LookupError, UnicodeDecodeError):
+        texte_corps = ""
+    if corps is not None and corps.get_content_type() == "text/html":
+        texte_corps = re.sub(r"(?s)<[^>]+>", " ", texte_corps)
+    out.append(re.sub(r"\n{3,}", "\n\n", texte_corps.strip())[:4000] or "(vide)")
+    out.append("\n== Liens du message ==")
+    liens = set()
+    for part in msg.walk():
+        if part.get_content_type() in ("text/plain", "text/html"):
+            try:
+                liens.update(RE_URL.findall(part.get_content()))
+            except (LookupError, UnicodeDecodeError):
+                pass
+    out += sorted(liens) or ["(aucun)"]
+    out.append("\n== Pièces jointes (copiées en quarantaine, NE PAS OUVRIR : utiliser « enquete securiser ») ==")
+    qdir = Path(dossier) / "pieces-jointes"
+    n = 0
+    for part in msg.iter_attachments():
+        donnees = part.get_payload(decode=True) or b""
+        nom = Path(part.get_filename() or f"piece-{n + 1}").name
+        n += 1
+        qdir.mkdir(exist_ok=True)
+        (qdir / f"{n:02d}_{nom}.quarantaine").write_bytes(donnees)
+        out.append(f"{n}. {nom} — {part.get_content_type()} — {len(donnees)} octets — sha256 {hashlib.sha256(donnees).hexdigest()}")
+    if not n:
+        out.append("(aucune)")
+    return "\n".join(out)
+
+
 # type → liste de (nom, commande | fonction interne)
 SCANS = {
     "pseudo": [("sherlock", ["sherlock", "{q}", "--print-found"]),
                ("maigret", ["maigret", "{q}"]),
                ("socialscan", ["socialscan", "{q}"]),
-               ("social-analyzer", ["social-analyzer", "--username", "{q}"])],
+               ("social-analyzer", ["social-analyzer", "--username", "{q}"]),
+               ("blackbird", ["blackbird", "--username", "{q}"])],
     "email": [("holehe", ["holehe", "{q}", "--only-used"]),
               ("h8mail", ["h8mail", "-t", "{q}"]),
-              ("socialscan", ["socialscan", "{q}"])],
+              ("socialscan", ["socialscan", "{q}"]),
+              ("blackbird", ["blackbird", "--email", "{q}"])],
     "telephone": [("phoneinfoga", ["phoneinfoga", "scan", "-n", "{q}"])],
     "domaine": [("whois", ["whois", "{q}"]),
                 ("dns-ns", ["dig", "+short", "NS", "{q}"]),
@@ -1241,8 +1434,15 @@ SCANS = {
               ("gps", interne_gps),
               ("ocr", ["tesseract", "{q}", "stdout", "-l", "fra+eng"])],
     "organisation": [("recherche-entreprises", interne_entreprises)],
+    "crypto": [("blockchair", lambda q, d_: interne_crypto(q, d_))],
+    "eml": [("analyse-eml", lambda q, d_: interne_eml(q, d_))],
+    "media": [("mediainfo", ["mediainfo", "{q}"]),
+              ("exiftool", ["exiftool", "-a", "-G1", "{q}"]),
+              ("transcription", ["whisper-ctranslate2", "{q}", "--model", CFG.get("modele_transcription", "small"),
+                                 "--output_dir", ".", "--output_format", "txt"])],
 }
-SCAN_LOCAL = {"image"}  # ne sortent pas sur le réseau
+SCAN_LOCAL = {"image", "eml", "media"}   # n'interrogent pas Internet (sauf téléchargement initial du modèle de transcription)
+SCAN_FICHIER = {"image": "image analysée", "eml": "e-mail analysé", "media": "média analysé"}
 
 
 def cmd_scan(a):
@@ -1251,14 +1451,15 @@ def cmd_scan(a):
     if type_ not in SCAN_LOCAL:
         verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
     cible = valeur
-    if type_ == "image":
+    if type_ in SCAN_FICHIER:
         src = Path(valeur).expanduser()
         if not src.is_file():
             erreur(f"Fichier introuvable : {src}")
-        if d.resolve() not in src.resolve().parents:
+        connus = {l["sha256"] for l in registre_lignes(d)}
+        if d.resolve() not in src.resolve().parents or sha256_fichier(src) not in connus:
             dest = d / "preuves" / f"{horodatage_fichier()}_{src.name}"
             shutil.copy2(src, dest)
-            enregistrer_preuve(d, dest, source=a.source or str(src), note="image analysée (original)")
+            enregistrer_preuve(d, dest, source=a.source or str(src), note=f"{SCAN_FICHIER[type_]} (original)")
             src = dest
         cible = str(src.resolve())
         valeur = src.name
@@ -1282,7 +1483,7 @@ def cmd_scan(a):
                 bilan.append(f"{nom}: absent")
                 continue
             cmd = [x.replace("{q}", cible) for x in outil]
-            prefixe = bac_a_sable(dossier, cible if type_ == "image" else None)
+            prefixe = bac_a_sable(dossier, cible if type_ in SCAN_FICHIER else None)
             print(f"  …       {nom}", end="\r", flush=True)
             try:
                 r = subprocess.run(prefixe + cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai)
@@ -1836,6 +2037,8 @@ def bac_a_sable(dossier, fichier=None):
                 ".maigret", ".config/gallery-dl", ".config/instaloader", ".shodan", ".config/censys"):
         if (h / rel).exists():
             opts.append(f"--whitelist={h / rel}")
+    (h / ".cache/huggingface").mkdir(parents=True, exist_ok=True)     # modèles de transcription
+    opts.append(f"--whitelist={h / '.cache/huggingface'}")
     if (h / ".local").exists():
         opts.append(f"--read-only={h / '.local'}")
     opts.append(f"--whitelist={dossier}")
@@ -1863,6 +2066,12 @@ SANTE = [
     ("Archives", "gau", ["gau", "--version"]), ("Archives", "waybackurls", ["waybackurls", "-h"]),
     ("Médias", "exiftool", ["exiftool", "-ver"]), ("Médias", "tesseract", ["tesseract", "--version"]),
     ("Médias", "ffmpeg", ["ffmpeg", "-version"]), ("Médias", "flameshot", ["flameshot", "--version"]),
+    ("Pseudos", "blackbird", ["blackbird", "--help"]), ("Organisations", "crosslinked", ["crosslinked", "-h"]),
+    ("Domaines", "metagoofil", ["metagoofil", "-h"]), ("Médias", "whisper", ["whisper-ctranslate2", "--help"]),
+    ("Médias", "mediainfo", ["mediainfo", "--version"]), ("Preuves", "wget (WARC)", ["wget", "--version"]),
+    ("Preuves", "weasyprint (PDF)", ["weasyprint", "--version"]),
+    ("Sécurité", "dangerzone", ["dangerzone-cli", "--help"]), ("Sécurité", "img2pdf", ["img2pdf", "--version"]),
+    ("Confort", "zenity", ["zenity", "--version"]),
     ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
     ("Sécurité", "keepassxc", ["keepassxc-cli", "--version"]),
 ]
@@ -1961,11 +2170,126 @@ def points_carte(d):
     return pts
 
 
+# --------------------------------------------------------------------------- documents de la cible : version sûre
+FORMATS_DANGERZONE = {".pdf", ".doc", ".docx", ".odt", ".xls", ".xlsx", ".ods", ".ppt", ".pptx", ".odp", ".rtf",
+                      ".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".bmp", ".epub", ".svg"}
+
+
+def cmd_securiser(a):
+    """Convertit un document potentiellement piégé en PDF « pixels » inoffensif (Dangerzone, sinon repli PDF isolé)."""
+    d, meta = resoudre(a.enquete)
+    src = Path(a.fichier).expanduser()
+    if not src.is_absolute():
+        src = (d / a.fichier) if (d / a.fichier).exists() else src.resolve()
+    if not src.is_file():
+        erreur(f"Fichier introuvable : {src}")
+    ext = src.suffix.lower() if src.suffix.lower() != ".quarantaine" else Path(src.stem).suffix.lower()
+    dest_dir = d / "exports" / "securises"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / f"{horodatage_fichier()}_{Path(src.name.replace('.quarantaine', '')).stem}-sur.pdf"
+    if shutil.which("dangerzone-cli"):
+        info("Conversion par Dangerzone (conteneur isolé, sans réseau)…")
+        entree = src
+        if src.suffix == ".quarantaine":
+            entree = Path(tempfile.mkdtemp()) / src.name.replace(".quarantaine", "")
+            shutil.copy2(src, entree)
+        r = subprocess.run(["dangerzone-cli", str(entree), "--output-filename", str(dest)], capture_output=True,
+                           text=True, errors="replace", timeout=1800)
+        if r.returncode != 0 or not dest.is_file():
+            erreur("Dangerzone a échoué : " + (r.stderr or r.stdout).strip()[-400:])
+        methode = "Dangerzone"
+    elif ext == ".pdf" and shutil.which("pdftoppm") and shutil.which("img2pdf"):
+        avert("Dangerzone absent : repli « PDF uniquement » (rendu en images dans un bac à sable sans réseau).")
+        with tempfile.TemporaryDirectory(dir=str(Path.home() / ".cache")) as t:
+            shutil.copy2(src, Path(t) / "entree.pdf")
+            pre = (["firejail", "--quiet", "--noprofile", "--net=none", "--caps.drop=all", "--nonewprivs", "--noroot",
+                    "--seccomp", "--private-dev", f"--private={t}"] if shutil.which("firejail") else [])
+            if not pre:
+                avert("firejail absent : le rendu n'est pas isolé.")
+            entree = "entree.pdf" if pre else str(Path(t) / "entree.pdf")
+            sortie = "page" if pre else str(Path(t) / "page")
+            r = subprocess.run(pre + ["pdftoppm", "-r", "150", "-png", entree, sortie], capture_output=True, text=True,
+                               errors="replace", timeout=900, cwd=t)
+            pages = sorted(Path(t).glob("page*.png"))
+            if not pages:
+                erreur("Rendu impossible : " + r.stderr.strip()[-300:])
+            r = subprocess.run(["img2pdf"] + [str(x) for x in pages] + ["-o", str(dest)], capture_output=True, text=True,
+                               errors="replace", timeout=600)
+            if not dest.is_file():
+                erreur("Assemblage du PDF impossible : " + r.stderr.strip()[-300:])
+        methode = "rendu en images isolé"
+    else:
+        erreur("Dangerzone n'est pas installé (nécessaire pour ce format). Voir : enquete outils")
+    journal(d, f"Version sûre de `{src.name}` créée ({methode}) : `{dest.relative_to(d)}`")
+    ok(f"Version sûre : {dest}\n  Le texte n'est plus sélectionnable (c'est une image) : utilisez l'OCR si besoin (enquete scan image).")
+    if a.ouvrir and shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", str(dest)], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# --------------------------------------------------------------------------- navigateur jetable
+def cmd_jetable(a):
+    """Navigateur isolé et éphémère, hors enquête : tout est effacé à sa fermeture."""
+    verifier_reseau(None, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+    fx = binaire_firefox()
+    if not fx:
+        erreur("Firefox introuvable.")
+    base = Path.home() / ".cache" / "kitsune"
+    base.mkdir(parents=True, exist_ok=True)
+    home = Path(tempfile.mkdtemp(prefix="jetable-", dir=str(base)))
+    os.chmod(home, 0o700)
+    try:
+        sandbox = utiliser_firejail()
+        profil = home / PROFILE_REL
+        (profil / "chrome").mkdir(parents=True)
+        (home / "Downloads").mkdir()
+        modele = WS_HOME / "firefox" / "user.js"
+        prefs = (modele.read_text(encoding="utf-8") if modele.is_file() else "") + "\n" + "\n".join([
+            'user_pref("privacy.resistFingerprinting", true);',
+            'user_pref("browser.startup.homepage", "about:blank");',
+            'user_pref("browser.startup.page", 1);',
+            'user_pref("privacy.sanitize.sanitizeOnShutdown", true);',
+            'user_pref("places.history.enabled", false);'])
+        (profil / "user.js").write_text(prefs, encoding="utf-8")
+        (profil / "chrome" / "userChrome.css").write_text(
+            '#navigator-toolbox::before{content:"NAVIGATION JETABLE · hors enquête · tout sera effacé à la fermeture";'
+            'display:block;background:#566573;color:#fff;font-weight:bold;font-size:13px;text-align:center;padding:3px 0}',
+            encoding="utf-8")
+        vu = (Path.home() if sandbox else home) / PROFILE_REL
+        cmd = [fx, "--no-remote", "--profile", str(vu), "--class", "kitsune-jetable", "--name", "kitsune-jetable"]
+        if sandbox:
+            cmd = ["firejail", "--quiet", f"--private={home}", "--name=kitsune-jetable"] + cmd
+        info("Navigateur jetable ouvert : rien n'y est conservé, et il ne doit servir à aucune enquête.")
+        subprocess.run(cmd, env=dict(os.environ, TZ="UTC"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+        ok("Navigateur jetable fermé : profil effacé.")
+
+
+# --------------------------------------------------------------------------- modèles d'enquête
+MODELES = {
+    "tracelabs": ("personne", "Personne disparue (format Trace Labs)"),
+    "entreprise": ("organisation", "Vérification d'entreprise (due diligence)"),
+    "hameconnage": ("domaine", "Hameçonnage / domaine malveillant"),
+    "image": ("image", "Vérification d'image ou de vidéo"),
+}
+
+
+def appliquer_modele(d, modele):
+    f = WS_HOME / "guides" / "modeles" / f"{modele}.md"
+    if not f.is_file():
+        avert(f"Modèle « {modele} » introuvable.")
+        return
+    notes = d / "notes" / "notes.md"
+    notes.write_text(notes.read_text(encoding="utf-8") + "\n\n" + f.read_text(encoding="utf-8"), encoding="utf-8")
+    journal(d, f"Modèle d'enquête appliqué : {MODELES[modele][1]}.")
+
+
 # --------------------------------------------------------------------------- extraction des pistes
 PLATEFORMES = {
     "github.com", "gitlab.com", "twitter.com", "x.com", "instagram.com", "facebook.com", "tiktok.com", "reddit.com",
     "youtube.com", "linkedin.com", "t.me", "telegram.me", "twitch.tv", "medium.com", "pinterest.com", "vk.com",
     "soundcloud.com", "keybase.io", "mastodon.social", "threads.net", "snapchat.com", "discord.com", "steamcommunity.com",
+    "bsky.app",
 }
 BRUIT_DOMAINES = ("w3.org", "schema.org", "googleapis.com", "gstatic.com", "google.com", "googletagmanager.com",
                   "google-analytics.com", "doubleclick.net", "cloudflare.com", "cloudflareinsights.com", "jsdelivr.net",
@@ -1987,6 +2311,7 @@ PSEUDOS_URL = {
     "pinterest.com": r"^/([A-Za-z0-9_]{3,30})/?$", "soundcloud.com": r"^/([A-Za-z0-9_-]{3,25})/?$",
     "vk.com": r"^/([A-Za-z0-9_.]{5,32})/?$", "threads.net": r"^/@([A-Za-z0-9._]{2,30})/?$",
     "linkedin.com": r"^/in/([A-Za-z0-9-]{3,100})/?$", "facebook.com": r"^/([A-Za-z0-9.]{5,50})/?$",
+    "bsky.app": r"^/profile/([A-Za-z0-9.-]{3,253})/?$",
 }
 CHEMINS_RESERVES = {"login", "signup", "search", "explore", "about", "home", "settings", "help", "privacy", "terms",
                     "share", "intent", "i", "hashtag", "p", "watch", "results", "feed", "notifications", "messages",
@@ -2050,22 +2375,33 @@ def extraire_entites(dossier, contexte=None, cible=None):
             if p.path.rsplit(".", 1)[-1].lower() in EXT_FICHIERS:
                 continue
             plat = _plateforme(hote)
+            mf = re.match(r"^/@([A-Za-z0-9_]{1,30})/?$", p.path)
+            if mf and not plat and hote not in ("medium.com", "youtube.com", "tiktok.com"):
+                noter("pseudo", f"{mf.group(1)}@{hote}")          # compte du fediverse (Mastodon…)
+                noter("url", f"https://{hote}/@{mf.group(1)}")
+                continue
             if plat:
                 mp = re.match(PSEUDOS_URL.get(plat, r"^$"), p.path)
                 if mp and mp.group(1).lower() not in CHEMINS_RESERVES:
                     noter("pseudo", mp.group(1))
                     noter("url", f"https://{plat}{p.path.rstrip('/')}")
                 continue
-            if contexte in ("capture", "domaine"):
+            if contexte in ("capture", "domaine", "eml"):
                 noter("url", u)
-                if contexte == "capture" or (cible and (hote == cible or hote.endswith("." + cible))):
+                if contexte in ("capture", "eml") or (cible and (hote == cible or hote.endswith("." + cible))):
                     noter("domaine", hote[4:] if hote.startswith("www.") else hote)
             elif contexte in ("pseudo", "email") and p.path not in ("", "/"):
                 noter("url", u)
         if contexte == "domaine" and cible:
             for m in re.finditer(r"\b(?:[a-z0-9-]+\.)+" + re.escape(cible) + r"\b", texte.lower()):
                 noter("domaine", m.group(0))
-        if contexte in ("telephone", "capture", None):
+        for adr in adresses_crypto(texte):
+            noter("crypto", adr)
+        if contexte == "eml":
+            for ip in RE_IP.findall(texte):
+                if _ip_publique(ip):
+                    noter("ip", ip)
+        if contexte in ("telephone", "capture", "eml", "media", None):
             for m in RE_TEL.finditer(texte):
                 chiffres = re.sub(r"\D", "", m.group(0))
                 if 9 <= len(chiffres) <= 15 and len(set(chiffres)) > 2:
@@ -2328,7 +2664,7 @@ ul li input{{display:none}}
 <p class="meta">Empreinte de tête du registre (chaînage SHA-256) : <code>{e(tete)}</code><br>
 Toute modification d'une preuve ou d'une ligne du registre change cette valeur.</p>
 {opsec}
-<p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}). Pour un PDF : Fichier → Imprimer → Enregistrer en PDF.</p>
+<p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}).</p>
 </body></html>"""
     sortie = d / "exports" / f"rapport_{horodatage_fichier()}.html"
     sortie.write_text(page, encoding="utf-8")
@@ -2336,6 +2672,19 @@ Toute modification d'une preuve ou d'une ligne du registre change cette valeur.<
     if problemes:
         avert(f"Le registre présente {len(problemes)} anomalie(s) : elles figurent dans le rapport.")
     ok(f"Rapport : {sortie}")
+    if getattr(a, "pdf", False):
+        if shutil.which("weasyprint"):
+            pdf = sortie.with_suffix(".pdf")
+            r = subprocess.run(["weasyprint", "--quiet", str(sortie), str(pdf)], capture_output=True, text=True,
+                               errors="replace", timeout=300)
+            if pdf.is_file():
+                ok(f"PDF : {pdf}")
+                journal(d, f"Rapport PDF : `{pdf.relative_to(d)}`")
+                sortie = pdf
+            else:
+                avert(f"PDF non produit : {r.stderr.strip()[:200]}")
+        else:
+            avert("weasyprint absent : PDF non produit (sudo apt install weasyprint).")
     if a.ouvrir and shutil.which("xdg-open"):
         subprocess.Popen(["xdg-open", str(sortie)], start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -2470,6 +2819,7 @@ def main():
     s.add_argument("--fuseau")
     s.add_argument("--couleur", choices=list(COULEURS))
     s.add_argument("-s", "--selecteur", help="sélecteur de départ (pseudo, e-mail, domaine…)")
+    s.add_argument("--modele", choices=list(MODELES), help="modèle d'enquête : " + ", ".join(f"{k} ({v[1]})" for k, v in MODELES.items()))
     s.add_argument("--chiffrer", action="store_true", default=None, help="enquête chiffrée (coffre gocryptfs, mot de passe)")
     s.add_argument("--en-clair", dest="chiffrer", action="store_false", help="ne pas chiffrer (si le chiffrement est le défaut)")
     s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
@@ -2558,7 +2908,7 @@ def main():
 
     s = sub("scan", cmd_scan, "lancer les outils adaptés sur un sélecteur et ranger les résultats")
     s.add_argument("type", choices=list(SCANS))
-    s.add_argument("valeur", help="valeur (ou chemin du fichier pour image)")
+    s.add_argument("valeur", help="valeur, ou chemin du fichier pour image / eml / media")
     s.add_argument("-s", "--source", help="origine (pour une image)")
     s.add_argument("--delai", type=int, default=600, help="délai max par outil, en secondes (défaut 600)")
     s.add_argument("--sans-vpn", action="store_true")
@@ -2571,11 +2921,20 @@ def main():
     s = sub("rapport", cmd_rapport, "générer le rapport HTML de l'enquête (imprimable en PDF)", ("report",))
     s.add_argument("--avec-opsec", action="store_true", help="ajouter persona et journal en annexe (usage interne)")
     s.add_argument("--ouvrir", action="store_true", help="ouvrir le rapport après génération")
+    s.add_argument("--pdf", action="store_true", help="produire aussi un PDF (weasyprint)")
     opt_e(s)
 
     sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))
     sub("demo", cmd_demo, "créer une enquête de démonstration complète")
     sub("aide", cmd_aide, "ouvrir le guide utilisateur", ("help-guide",))
+
+    s = sub("securiser", cmd_securiser, "créer une version sûre (PDF « pixels ») d'un document de la cible", ("safe",))
+    s.add_argument("fichier", help="chemin (absolu ou relatif au dossier de l'enquête)")
+    s.add_argument("--ouvrir", action="store_true")
+    opt_e(s)
+    s = sub("jetable", cmd_jetable, "navigateur jetable hors enquête (tout est effacé à la fermeture)", ("burner",))
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
 
     sub("outils", cmd_outils, "tester que chaque outil OSINT se lance encore (santé des outils)", ("sante",))
 

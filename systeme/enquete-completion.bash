@@ -4,7 +4,7 @@ _enquete() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
-        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona deverrouiller verrouiller chiffrer dossier notes"
+        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -15,7 +15,9 @@ _enquete() {
     persona|personas)
       mapfile -t COMPREPLY < <(compgen -W "liste ajouter voir modifier compte griller verifier init chiffrer deverrouiller verrouiller" -- "$cur"); return ;;
     scan)
-      mapfile -t COMPREPLY < <(compgen -W "pseudo email telephone domaine image organisation" -- "$cur"); return ;;
+      mapfile -t COMPREPLY < <(compgen -W "pseudo email telephone domaine image organisation crypto eml media" -- "$cur"); return ;;
+    --modele)
+      mapfile -t COMPREPLY < <(compgen -W "tracelabs entreprise hameconnage image" -- "$cur"); return ;;
     ajouter)
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
     guide)

@@ -37,6 +37,11 @@ if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-panique >/dev/n
   xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>p" -n -t string -s kitsune-panique 2>/dev/null \
     || xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>p" -s kitsune-panique 2>/dev/null
 fi
+# Ctrl+Alt+N → note rapide au journal de l'enquête ouverte
+if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-note >/dev/null 2>&1; then
+  xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>n" -n -t string -s kitsune-note 2>/dev/null \
+    || xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>n" -s kitsune-note 2>/dev/null
+fi
 # Touche Impr. écran → capture versée aux preuves (Xfce)
 if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-capture >/dev/null 2>&1; then
   xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Print" -n -t string -s kitsune-capture 2>/dev/null \

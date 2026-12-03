@@ -147,6 +147,7 @@ def detail_enquete(slug):
             if c.is_dir():
                 captures.append({"nom": c.name, "fichiers": fichiers(c, d)})
     rapports = [f for f in fichiers(d / "exports", d) if f["nom"].startswith("rapport_")]
+    securises = list(reversed(fichiers(d / "exports" / "securises", d)))
     rapports.reverse()
     lire = lambda p: p.read_text(encoding="utf-8") if p.is_file() else ""  # noqa: E731
     return {
@@ -158,7 +159,7 @@ def detail_enquete(slug):
         "journal": lire(d / "journal.md"),
         "notes": lire(d / "notes" / "notes.md"),
         "persona": lire(d / "identite" / "persona.md"),
-        "scans": scans, "captures": captures, "rapports": rapports,
+        "scans": scans, "captures": captures, "rapports": rapports, "securises": securises,
         "telechargements": [f.relative_to(d).as_posix() for f in E.telechargements_non_enregistres(d)],
         "types_scan": list(E.SCANS), "types_selecteur": E.SEL_TYPES, "statuts": E.STATUTS,
         "verrouillee": False, "chiffree": E.est_chiffree(slug),
@@ -179,6 +180,7 @@ def etat_general():
         "chiffrement_disponible": shutil.which("gocryptfs") is not None,
         "sante": E.lire_sante(),
         "personas": noms_personas(),
+        "modeles": {k: v[1] for k, v in E.MODELES.items()},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
 
@@ -390,6 +392,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
                         "-p", b.get("persona") or "", "--pays", b.get("pays") or "",
                         "--vpn", b.get("vpn") or "", "-d", b.get("description") or "",
                         "-s", b.get("selecteur") or "", "--empreinte", b.get("empreinte") or "uniforme"]
+                if b.get("modele") in E.MODELES:
+                    args += ["--modele", b["modele"]]
+                    if not b.get("type_choisi"):
+                        args[args.index("-t") + 1] = E.MODELES[b["modele"]][0]
                 if b.get("empreinte") == "persona":
                     args += ["--langue", b.get("langue") or "fr-FR", "--fuseau", b.get("fuseau") or "Europe/Paris"]
                 entree = None
@@ -411,6 +417,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 self._json({"ok": True})
                 subprocess.Popen(["kitsune-panique"], start_new_session=True,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+            if chemin == "/api/jetable":
+                self._json({"ok": True})
+                subprocess.Popen([sys.executable, str(ENQUETE), "jetable"], start_new_session=True,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 return
             if chemin == "/api/outils":
                 return self._json({"tache": lancer_tache(["outils"], "Santé des outils")})
@@ -453,7 +464,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 t, v = b.get("type"), (b.get("valeur") or "").strip()
                 if t not in E.SCANS or not v:
                     return self._erreur("type ou valeur invalide")
-                if t == "image" and not v.startswith("/"):
+                if t in E.SCAN_FICHIER and not v.startswith("/"):
                     v = str(E.racine() / slug / v)
                 return self._json({"tache": lancer_tache(["scan", t, v] + e, f"Scan {t} : {v}")})
             if action == "capture":
@@ -464,8 +475,13 @@ class Gestionnaire(BaseHTTPRequestHandler):
                        + (["--archiver"] if b.get("archiver") else [])
                 return self._json({"tache": lancer_tache(args, f"Capture : {url}")})
             if action == "rapport":
-                args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else [])
+                args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else []) + (["--pdf"] if b.get("pdf") else [])
                 return self._json({"tache": lancer_tache(args, "Génération du rapport")})
+            if action == "securiser":
+                f = (b.get("fichier") or "").strip()
+                if not f or ".." in Path(f).parts:
+                    return self._erreur("fichier invalide")
+                return self._json({"tache": lancer_tache(["securiser", f] + e, "Version sûre du document")})
             if action == "verifier":
                 return self._json({"tache": lancer_tache(["verifier"] + e, "Vérification des preuves")})
             if action == "archiver":

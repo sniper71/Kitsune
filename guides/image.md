@@ -11,7 +11,10 @@
 4. Géolocalisation : panneaux, langue, plaques, végétation, sens de circulation, prises électriques ; vérifier sur Google Maps / Street View, OpenStreetMap, Géoportail.
 5. Requête Overpass Turbo pour trouver des combinaisons d'éléments (ex. église + pont + station-service à moins de 200 m).
 6. Chronolocalisation : ombres et SunCalc, météo du jour.
-7. Vidéo : `yt-dlp URL` pour l'original, puis `ffmpeg -i video.mp4 -vf fps=1 exports/img_%04d.png` pour extraire des images clés.
+7. Pages de texte, captures de documents : `enquete scan image` fait aussi l'OCR.
+8. Vidéo : `yt-dlp URL` pour l'original, puis `ffmpeg -i video.mp4 -vf fps=1 exports/img_%04d.png` pour extraire des images clés.
+9. Audio / vidéo parlée : `enquete scan media video.mp4` (métadonnées + transcription locale Whisper, rien n'est envoyé en ligne).
+10. Document (PDF, Word…) trouvé avec l'image : `enquete securiser document.pdf` avant de le lire.
 
 ## Pièges
 - Une image ancienne recyclée : chercher la PREMIÈRE apparition
