@@ -1,14 +1,38 @@
 {
   "manifest_version": 2,
   "name": "Kitsune — capture automatique",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible).",
-  "browser_specific_settings": { "gecko": { "id": "capture@kitsune.local", "strict_min_version": "115.0" } },
-  "permissions": ["<all_urls>", "tabs", "downloads"],
-  "background": { "scripts": ["fond.js"] },
-  "browser_action": { "default_icon": "icone.png", "default_title": "Kitsune : capture automatique" },
-  "commands": {
-    "capturer": { "suggested_key": { "default": "Alt+Shift+K" }, "description": "Capturer la page maintenant (après défilement, par exemple)" }
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "capture@kitsune.local",
+      "strict_min_version": "115.0"
+    }
   },
-  "icons": { "48": "icone.png" }
+  "permissions": [
+    "<all_urls>",
+    "tabs",
+    "downloads"
+  ],
+  "background": {
+    "scripts": [
+      "fond.js"
+    ]
+  },
+  "browser_action": {
+    "default_icon": "icone.png",
+    "default_title": "Kitsune : capture automatique",
+    "default_area": "navbar"
+  },
+  "commands": {
+    "capturer": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Capturer la page maintenant (après défilement, par exemple)"
+    }
+  },
+  "icons": {
+    "48": "icone.png"
+  }
 }

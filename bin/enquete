@@ -531,6 +531,9 @@ Puis : <code>enquete preuve FICHIER --source URL</code></p></section>
 <form id="f"><select id="t"></select><input type="text" id="q" placeholder="Valeur à rechercher (pseudo, e-mail, domaine…)">
 <button>Générer</button></form>
 <div id="pistes"></div><div id="resultats"></div>
+<p style="font-size:12.5px;color:#d9d4cf;background:#2a1215;border-left:3px solid #c8102e;padding:6px 10px">Ces liens servent aux recherches <b>à la main</b>.
+Pour lancer <b>automatiquement</b> les outils installés (Sherlock, Maigret, Blackbird, Holehe, h8mail…) : interface Kitsune → onglet <b>Pistes</b> → bouton
+<b>Scanner</b> sur la piste (ou <code>enquete scan pseudo VALEUR</code>). Les résultats sont versés aux preuves.</p>
 <p style="font-size:12px;color:#8a8580">Les liens s'ouvrent dans CE profil d'enquête. Rien n'est envoyé tant que vous ne cliquez pas.
 Liste éditable : <code>/opt/kitsune/firefox/recherches.json</code></p></section>
 <section style="margin-top:20px"><h3>Ressources</h3><div class="grille">{''.join(blocs)}</div></section>
@@ -2513,7 +2516,7 @@ SANTE = [
     ("Analyse", "gephi", ["@fichier", "/opt/kitsune/outils/gephi/bin/gephi"]),
     ("Analyse", "openrefine", ["@fichier", "/opt/kitsune/outils/openrefine/refine"]),
     ("Analyse", "qgis (option)", ["@fichier", "/usr/bin/qgis"]),
-    ("Traduction", "argos-translate", ["argos-translate", "--help"]), ("IA locale (option)", "ollama", ["ollama", "--version"]),
+    ("Traduction", "argos-translate", ["argos-translate", "--help"]), ("IA locale", "ollama (option IA)", ["ollama", "--version"]),
     ("Preuves", "openssl (horodatage)", ["openssl", "version"]), ("Preuves", "gpg (signature)", ["gpg", "--version"]),
     ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
     ("Sécurité", "keepassxc", ["keepassxc-cli", "--version"]),
@@ -2574,7 +2577,17 @@ OUTILS_PERSO = charger_outils_perso()
 FICHIER_SANTE = STATE_DIR / "sante.json"
 
 
+OPTIONS_INSTALL = {"mosint (option Go)": "--avec-go", "qgis (option)": "--avec-qgis", "ollama (option IA)": "--avec-ia"}
+
+
 def tester_outil(entree):
+    r = _tester_outil(entree)
+    if r["etat"] == "absent" and r["nom"] in OPTIONS_INSTALL:   # option non choisie à l'installation : pas un problème
+        r.update(etat="option", detail=f"option non installée (sudo bash install.sh {OPTIONS_INSTALL[r['nom']]})")
+    return r
+
+
+def _tester_outil(entree):
     cat, nom, cmd = entree
     if cmd[0] == "@fichier":   # application graphique : on vérifie seulement sa présence (sans l'ouvrir)
         p = Path(cmd[1])
@@ -2622,7 +2635,7 @@ def cmd_outils(_a):
         res = list(ex.map(tester_outil, SANTE))
     ordre = list(dict.fromkeys(c for c, _n, _cmd in SANTE))
     res.sort(key=lambda r: ordre.index(r["categorie"]))  # regroupement par catégorie (tri stable)
-    teintes = {"ok": "32", "absent": "33", "erreur": "31"}
+    teintes = {"ok": "32", "absent": "33", "erreur": "31", "option": "90"}
     cat = None
     for r in res:
         if r["categorie"] != cat:
@@ -2630,7 +2643,8 @@ def cmd_outils(_a):
             print(coul(f"\n  {cat}", "1"))
         print(f"    {coul(r['etat'].upper().ljust(7), teintes[r['etat']])} {r['nom']:<18} {r['detail']}")
     n = {k: sum(1 for r in res if r["etat"] == k) for k in teintes}
-    print(f"\n  {n['ok']} opérationnel(s), {n['erreur']} en erreur, {n['absent']} absent(s).")
+    print(f"\n  {n['ok']} opérationnel(s), {n['erreur']} en erreur, {n['absent']} absent(s)"
+          + (f", {n['option']} option(s) non installée(s)." if n["option"] else "."))
     if n["erreur"] or n["absent"]:
         print("  Réparer : sudo kitsune-maj   (ou sudo bash install.sh pour les absents)")
     STATE_DIR.mkdir(parents=True, exist_ok=True)
