@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# Mise à jour complète du poste OSINT : système, outils Python, PhoneInfoga, SpiderFoot, outils Go.
+# Mise à jour du poste Kitsune.
+#   sudo kitsune-maj            système et outils OSINT (apt, pipx, binaires, SpiderFoot…)
+#   sudo kitsune-maj kitsune    Kitsune lui-même : dernière version du dépôt GitHub, puis réinstallation
+#   sudo kitsune-maj retour     revenir à la version de Kitsune installée avant la dernière mise à jour
+#   kitsune-maj outils --auto   (tâche hebdomadaire) outils seulement, et seulement si un VPN est actif
 set -uo pipefail
 [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+MODE="${1:-tout}"; AUTO=0; [[ "${2:-}" == "--auto" || "${1:-}" == "--auto" ]] && AUTO=1
 U="${SUDO_USER:-}"
 [[ -n "$U" && "$U" != root ]] || U="$(getent passwd 1000 | cut -d: -f1)"
 H="$(getent passwd "$U" | cut -d: -f6)"
@@ -10,6 +15,46 @@ ECHECS=()
 etape() { printf '\n\033[1;31m==> %s\033[0m\n' "$*"; }
 essayer() { local n="$1"; shift; if "$@"; then echo "  ok  $n"; else echo "  ÉCHEC  $n"; ECHECS+=("$n"); fi; }
 en_user() { sudo -u "$U" -H env PATH="$H/.local/bin:/usr/local/bin:/usr/bin:/bin" "$@"; }
+VERSION_DE() { sed -n 's/^VERSION = "\(.*\)"/\1/p' "$1/bin/enquete" 2>/dev/null; }
+
+case "$MODE" in
+  kitsune)
+    SRC="$(cat /etc/kitsune/source 2>/dev/null)"
+    [[ -n "$SRC" && -f "$SRC/install.sh" ]] || { echo "Dossier source de Kitsune introuvable (/etc/kitsune/source)."; exit 1; }
+    etape "Kitsune : récupération de la dernière version ($SRC)"
+    avant="$(VERSION_DE "$DEST")"
+    sudo -u "$(stat -c %U "$SRC")" -H git -C "$SRC" pull --ff-only || { echo "git pull impossible : réseau ? modifications locales dans $SRC ?"; exit 1; }
+    apres="$(VERSION_DE "$SRC")"
+    etape "Installation de Kitsune $apres (version actuelle : $avant ; elle est conservée pour un retour arrière)"
+    SUDO_USER="$U" bash "$SRC/install.sh" || { echo "Installation en échec. Retour possible : sudo kitsune-maj retour"; exit 1; }
+    sudo -u "$U" -H env XDG_STATE_HOME="$H/.local/state" /usr/local/bin/kitsune-ui --arreter >/dev/null 2>&1 || true
+    etape "Kitsune $apres installé. Rouvrez l'interface (icône Kitsune). En cas de problème : sudo kitsune-maj retour"
+    exit 0 ;;
+  retour)
+    PREC=/opt/kitsune.precedent
+    [[ -d "$PREC/bin" ]] || { echo "Aucune version précédente conservée."; exit 1; }
+    etape "Retour de Kitsune $(VERSION_DE "$DEST") à $(VERSION_DE "$PREC")"
+    for d in bin firefox formation guides reseau systeme tests ui; do
+      [[ -d "$PREC/$d" ]] || continue
+      rm -rf "${DEST:?}/$d"; cp -a "$PREC/$d" "$DEST/"
+    done
+    for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$PREC/$f" ]] && cp -a "$PREC/$f" "$DEST/"; done
+    sudo -u "$U" -H env XDG_STATE_HOME="$H/.local/state" /usr/local/bin/kitsune-ui --arreter >/dev/null 2>&1 || true
+    etape "Kitsune $(VERSION_DE "$DEST") rétabli. Rouvrez l'interface."
+    exit 0 ;;
+  tout|outils|--auto) ;;
+  *) sed -n '2,6p' "$0"; exit 1 ;;
+esac
+
+if ((AUTO)); then
+  # Mise à jour automatique : jamais sans VPN (les dépôts verraient l'adresse réelle du poste)
+  if ! ls /sys/class/net | grep -qE '^(wg|tun|tap|proton|mullvad|nordlynx|pvpn)'; then
+    echo "$(date -u +'%F %T') mise à jour automatique reportée : aucun VPN actif" | tee -a /var/log/kitsune-maj.log
+    exit 0
+  fi
+  exec >>/var/log/kitsune-maj.log 2>&1
+  echo "=== $(date -u +'%F %T') mise à jour automatique des outils"
+fi
 
 etape "Système (apt)"
 essayer apt bash -c 'apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get -y -q full-upgrade && apt-get -y -q autoremove'
@@ -44,6 +89,7 @@ if command -v go >/dev/null && [[ -x /usr/local/bin/subfinder ]]; then
   essayer subfinder env GOBIN=/usr/local/bin go install github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
   [[ -x /usr/local/bin/gau ]] && essayer gau env GOBIN=/usr/local/bin go install github.com/lc/gau/v2/cmd/gau@latest
   [[ -x /usr/local/bin/waybackurls ]] && essayer waybackurls env GOBIN=/usr/local/bin go install github.com/tomnomnom/waybackurls@latest
+  [[ -x /usr/local/bin/mosint ]] && essayer mosint env GOBIN=/usr/local/bin go install github.com/alpkeskin/mosint/v3/cmd/mosint@latest
 fi
 
 date -u +"%Y-%m-%d %H:%M UTC" >/etc/kitsune/derniere-maj

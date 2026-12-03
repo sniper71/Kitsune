@@ -87,6 +87,18 @@ if oui "Mettre à jour le système et les outils OSINT maintenant (quelques minu
 titre "4/6  Diagnostic d'anonymat"
 enquete diagnostic || echo "  → Corrigez les points en ÉCHEC avant une vraie enquête."
 
+# Disque chiffré (LUKS) : dans une image distribuée, la phrase de passe est connue de tous → on la change
+RACINE_FS="$(findmnt -n -o SOURCE / 2>/dev/null)"
+PART_LUKS="$(lsblk -s -n -l -p -o NAME,TYPE "$RACINE_FS" 2>/dev/null | awk 'p{print $1; exit} $2=="crypt"{p=1}' | sed 's/^[^/]*//')"
+if [[ -n "$PART_LUKS" ]]; then
+  titre "Disque chiffré"
+  echo "  Le disque de cette machine est chiffré ($PART_LUKS). Si vous avez reçu Kitsune sous forme d'image,"
+  echo "  sa phrase de passe de démarrage est connue de tous : changez-la maintenant."
+  if oui "Changer la phrase de passe du disque ?"; then
+    sudo cryptsetup luksChangeKey "$PART_LUKS"
+  fi
+fi
+
 titre "5/6  Snapshot"
 cat <<'EOF'
   Éteignez la VM et prenez un SNAPSHOT « propre » dans votre hyperviseur.

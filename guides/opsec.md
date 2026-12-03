@@ -38,6 +38,10 @@
 - Comptes « réchauffés » régulièrement par une activité banale, jamais liée à la cible.
 - Au moindre doute (blocage, vérification demandée, interaction accidentelle) : `enquete persona griller`.
 
+## Chiffrement du disque
+- Les enquêtes chiffrées sont protégées, mais le reste du disque (historiques système, caches, configuration) l'est seulement si le disque est chiffré (LUKS, à l'installation de Debian).
+- Image reçue avec un disque chiffré : changez la phrase de passe (l'assistant le propose : `sudo cryptsetup luksChangeKey PARTITION`).
+
 ## Ce que la VM ne protège PAS
 - Vos erreurs : se connecter à un compte personnel, réutiliser un pseudo, un style d'écriture reconnaissable
 - Les horaires d'activité de la persona (toujours aux heures de bureau françaises = indice)

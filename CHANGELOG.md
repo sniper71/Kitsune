@@ -2,6 +2,23 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.5] — 2026-12-03
+
+**Fiabilité**
+- **Diagnostic réseau** (bouton « Réseau », `enquete reseau`, menu) : carte, adresse IPv4, DHCP, passerelle, DNS en UDP et en TCP, kill-switch, IPv6 ; affiche la cause probable et la commande pour réparer.
+- **Mises à jour de Kitsune depuis l'interface** : un bandeau signale une nouvelle version publiée sur GitHub ; « Mettre à jour » ouvre un terminal (`sudo kitsune-maj kitsune`). La version précédente est conservée : `sudo kitsune-maj retour`. `enquete version` compare les versions.
+- **Mise à jour hebdomadaire automatique des outils**, uniquement si un VPN est actif (journal : `/var/log/kitsune-maj.log`).
+- Le contrôle IPv6 du diagnostic d'anonymat regarde les adresses réellement présentes (et non plus un réglage que NetworkManager peut contredire).
+- Contrôle du **chiffrement du disque** dans le diagnostic ; l'assistant propose de changer la phrase de passe LUKS d'une image distribuée.
+
+**Personnalisation**
+- **Outils personnalisés** : déclarez vos outils dans `~/.config/kitsune/outils-perso.json` ; ils rejoignent les scans (bac à sable, preuves, santé des outils). `enquete outils-perso`, exemple dans `guides/outils-perso.exemple.json`.
+- **Rapports à votre image** : logo, organisation, mentions en bas de chaque page, couleur (onglet Rapports, `enquete style-rapport`).
+- **Frise chronologique** interactive dans l'onglet Chronologie.
+
+**Nouveaux outils**
+- httpx et dnsx (ProjectDiscovery, empreintes vérifiées), Gephi, OpenRefine ; QGIS en option (`--avec-qgis`) ; mosint avec `--avec-go`.
+
 ## [1.4] — 2026-12-03
 
 **Organisation**
@@ -21,6 +38,8 @@ Les versions suivent le numéro affiché à côté du logo dans l'interface (`en
 **Confort**
 - **Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
 - **Résumé par IA locale** (option `install.sh --avec-ia`, Ollama) : résumé d'un fichier ou brouillon de synthèse de l'enquête, sans rien envoyer en ligne.
+- **Correction réseau** : dans une machine virtuelle, la carte filaire garde sa propre adresse MAC (une MAC aléatoire empêchait VirtualBox de donner une adresse IPv4 : plus d'Internet). L'IPv6 est désormais vraiment désactivé (NetworkManager et démarrage du noyau).
+- `install.sh` copie désormais aussi `formation/`, `tests/`, `CHANGELOG.md` et `publier.sh` (la page Formation était vide).
 - Si le navigateur d'une enquête se ferme aussitôt, ses messages d'erreur sont affichés et gardés dans `~/.local/state/kitsune/navigateur-NOM.log`.
 
 ## [1.3] — 2026-12-03

@@ -73,6 +73,16 @@ E overpass enseigne --texte "Boulangerie" | attendu "overpass-turbo.eu/?Q="
 E formation commencer 2 >/dev/null
 E recherche-image -e formation-02-photo materiel/photo-vacances.jpg | attendu "recherche-inversee"
 
+etape "Outils personnalisés, style des rapports, frise, diagnostics"
+cp "$ICI/guides/outils-perso.exemple.json" "$HOME/.config/kitsune/outils-perso.json" 2>/dev/null || {
+  mkdir -p "$HOME/.config/kitsune"; cp "$ICI/guides/outils-perso.exemple.json" "$HOME/.config/kitsune/outils-perso.json"; }
+E outils-perso | attendu "curl-entetes"
+E style-rapport --organisation "Essai SARL" --mentions "Confidentiel" --couleur "#1f4e79" | attendu "Essai SARL"
+E rapport -e essai-a >/dev/null && grep -q "Essai SARL" "$(ls -t "$T"/Enquetes/essai-a/exports/rapport_*.html | head -1)"
+E style-rapport --reinitialiser >/dev/null
+{ E reseau 2>&1 || true; } | attendu "Diagnostic réseau"   # sans réseau en essai : il doit seulement aller au bout
+E version | attendu "Kitsune installé"
+
 etape "Interface : démarrage, jeton, accès refusé sans jeton"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null
 read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")

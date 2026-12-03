@@ -1,0 +1,17 @@
+{
+  "_aide": "Copiez ce fichier vers ~/.config/kitsune/outils-perso.json puis adaptez-le. {q} est remplacé par la valeur scannée. 'types' : pseudo, email, telephone, domaine, organisation, crypto… ou un nouveau type à vous (minuscules). 'test' (facultatif) : commande de la santé des outils. Chaque outil tourne dans le bac à sable firejail ; sa sortie est rangée, hachée et versée aux preuves.",
+  "outils": [
+    {
+      "nom": "dig-mx",
+      "types": ["domaine"],
+      "commande": ["dig", "+short", "MX", "{q}"],
+      "test": ["dig", "-v"]
+    },
+    {
+      "nom": "curl-entetes",
+      "types": ["url"],
+      "commande": ["curl", "-sI", "--max-time", "20", "{q}"],
+      "test": ["curl", "--version"]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diagnostic réseau
+Comment=Pas d'Internet ? Cause probable et remède
+Exec=sh -c 'enquete reseau; echo; read -r -p "Entrée pour fermer" _'
+Icon=network-wired
+Terminal=true
+Categories=X-Kitsune;

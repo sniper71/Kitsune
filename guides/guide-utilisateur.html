@@ -58,6 +58,8 @@ a{color:var(--rouge-doux)}
   <a href="#equipe">Sauvegarder, transmettre</a>
   <a href="#isole">Plusieurs enquêtes à la fois</a>
   <a href="#ia">Résumés par IA locale</a>
+  <a href="#entretien">Mises à jour et pannes</a>
+  <a href="#perso">Personnaliser</a>
   <a href="#documents">Documents de la cible</a>
   <a href="#raccourcis">Raccourcis clavier</a>
   <a href="#personas">Les personas</a>
@@ -367,6 +369,35 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   et chaque affirmation doit être vérifiée dans les sources.</p>
 </section>
 
+<section id="entretien">
+  <h2>Mises à jour et pannes</h2>
+  <ul>
+    <li><b>Nouvelle version de Kitsune</b> : un bandeau l'annonce à l'accueil. « Mettre à jour » ouvre un terminal qui demande votre mot de passe,
+      récupère la nouvelle version et la réinstalle. Rouvrez ensuite l'interface. Si quelque chose ne va pas : <code>sudo kitsune-maj retour</code> revient à la version d'avant.
+      Vérifier à la main : <code>enquete version</code>.</li>
+    <li><b>Les outils</b> se mettent à jour seuls chaque semaine, seulement quand un VPN est actif (pour ne jamais révéler votre adresse réelle).
+      À la main : icône « Mettre à jour Kitsune », ou <code>sudo kitsune-maj</code>.</li>
+    <li><b>Plus d'Internet ?</b> Bouton <b>Réseau</b> en haut à droite (ou <code>enquete reseau</code>, ou « Diagnostic réseau » dans le menu) :
+      Kitsune teste chaque étape et affiche la cause probable avec la commande à lancer. Dans une machine virtuelle, la solution la plus fréquente
+      est de redémarrer l'ordinateur hôte (le réseau de VirtualBox se bloque parfois après une veille ou un changement de Wi-Fi).</li>
+    <li><b>Disque chiffré</b> : le diagnostic d'anonymat vérifie que le disque de la machine est chiffré. Si vous avez reçu Kitsune sous forme d'image
+      avec un disque chiffré, l'assistant vous propose de changer la phrase de passe de démarrage, connue de tous.</li>
+  </ul>
+</section>
+
+<section id="perso">
+  <h2>Personnaliser</h2>
+  <ul>
+    <li><b>Rapports à votre image</b> : onglet Rapports, « Personnaliser les rapports » : logo, nom de l'organisation, mentions en bas de chaque page
+      (ex. « Confidentiel — diffusion restreinte »), couleur. « Style Kitsune » revient au style d'origine.</li>
+    <li><b>Vos propres outils</b> : copiez <code>/opt/kitsune/guides/outils-perso.exemple.json</code> vers <code>~/.config/kitsune/outils-perso.json</code>
+      et décrivez vos outils (nom, types de cible, commande avec <code>{q}</code> pour la valeur). Ils apparaissent dans les scans, tournent dans le bac à sable,
+      et leurs résultats sont hachés et versés aux preuves. <code>enquete outils-perso</code> vérifie votre fichier.</li>
+    <li><b>Frise chronologique</b> : l'onglet Chronologie dessine les événements sur une ligne du temps ; survolez un point pour le détail.</li>
+    <li><b>Analyse</b> : Gephi (ouvrez l'export « Gephi / yEd » de l'onglet Rapports) et OpenRefine (gros tableaux) sont dans le menu Applications → Kitsune.</li>
+  </ul>
+</section>
+
 <section id="raccourcis">
   <h2>Raccourcis clavier</h2>
   <table>
@@ -522,6 +553,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><code>enquete transmettre --pour CLE.asc</code> · <code>enquete recevoir FICHIER</code></td><td>envoyer / recevoir une enquête</td></tr>
     <tr><td><code>enquete soleil LAT LON DATE</code> · <code>enquete overpass</code></td><td>géolocalisation</td></tr>
     <tr><td><code>enquete resumer</code></td><td>brouillon de synthèse par IA locale</td></tr>
+    <tr><td><code>enquete reseau</code></td><td>diagnostic réseau</td></tr>
+    <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, mise à jour, retour arrière</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
     <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
     <tr><td><code>enquete persona griller P001</code></td><td>griller une persona repérée</td></tr>
@@ -539,6 +572,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <h2>Questions fréquentes</h2>
   <h3>Le navigateur de l'enquête ne s'ouvre pas.</h3>
   <p>Lisez le message dans le terminal : c'est presque toujours un VPN inactif ou un pays de sortie différent. Lancez le <b>Diagnostic</b>.</p>
+  <h3>Plus d'Internet du tout.</h3>
+  <p>Bouton <b>Réseau</b> en haut à droite : il indique la cause probable et la commande à lancer.</p>
   <h3>Plus rien ne marche sur Internet.</h3>
   <p>Le kill-switch bloque tout quand le VPN est coupé : c'est voulu. Reconnectez le VPN. Pour le désactiver
   temporairement : <code>sudo kitsune-killswitch off</code>, puis <code>on</code> pour le réactiver.</p>

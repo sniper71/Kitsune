@@ -14,6 +14,8 @@
       <Filename>org.flameshot.Flameshot.desktop</Filename>
       <Filename>flameshot.desktop</Filename>
       <Filename>vlc.desktop</Filename>
+      <Filename>org.qgis.qgis.desktop</Filename>
+      <Filename>qgis.desktop</Filename>
       <Filename>gimp.desktop</Filename>
       <Filename>webhttrack.desktop</Filename>
       <Filename>sqlitebrowser.desktop</Filename>

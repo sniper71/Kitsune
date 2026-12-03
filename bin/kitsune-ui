@@ -16,6 +16,7 @@ Sécurité :
 Usage : kitsune-ui            ouvre l'interface (démarre le serveur si besoin)
         kitsune-ui --arreter  arrête le serveur
 """
+import base64
 import importlib.util
 import json
 import mimetypes
@@ -237,6 +238,8 @@ def etat_general():
         "personas": noms_personas(),
         "modeles": {k: v[1] for k, v in E.MODELES.items()},
         "cles": etat_cles(),
+        "maj": E.lire_maj(),
+        "style_rapport": {k: v for k, v in E.style_rapport().items() if k != "logo_data"} | {"logo": bool(E.style_rapport().get("logo_data"))},
         "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None)},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
@@ -514,6 +517,34 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return
             if chemin == "/api/outils":
                 return self._json({"tache": lancer_tache(["outils"], "Santé des outils")})
+            if chemin == "/api/maj":
+                if not ouvrir_terminal("Mise à jour de Kitsune", ["sudo", "/usr/local/sbin/kitsune-maj", "kitsune"]):
+                    return self._erreur("aucun terminal disponible : lancez « sudo kitsune-maj kitsune »")
+                return self._json({"code": 0, "sortie": "Mise à jour lancée dans un terminal (mot de passe demandé). "
+                                                         "L'interface se fermera à la fin : rouvrez-la avec l'icône Kitsune."})
+            if chemin == "/api/maj-verifier":
+                return self._json(E.etat_maj(rafraichir=True))
+            if chemin == "/api/style-rapport":
+                b = self._corps_json()
+                tmp = None
+                try:
+                    if (b.get("logo_data") or "").startswith("data:image/"):
+                        entete, donnees = b["logo_data"].split(",", 1)
+                        ext = {"png": ".png", "jpeg": ".jpg", "svg+xml": ".svg", "webp": ".webp"}.get(entete[11:].split(";")[0])
+                        if not ext:
+                            return self._erreur("logo : png, jpg, svg ou webp")
+                        tmp = E.STATE_DIR / f"logo-envoi{ext}"
+                        tmp.write_bytes(base64.b64decode(donnees))
+                    r = E.enregistrer_style(b.get("organisation"), b.get("mentions"), b.get("couleur") or None,
+                                            str(tmp) if tmp else None, bool(b.get("reinitialiser")))
+                except (ValueError, OSError) as err:
+                    return self._erreur(str(err))
+                finally:
+                    if tmp:
+                        tmp.unlink(missing_ok=True)
+                return self._json({"code": 0, "sortie": "Style des rapports enregistré.", "style": r})
+            if chemin == "/api/reseau":
+                return self._json({"tache": lancer_tache(["reseau"], "Diagnostic réseau")})
             if chemin == "/api/diagnostic":
                 return self._json({"tache": lancer_tache(["diagnostic"], "Diagnostic d'anonymat")})
             if chemin == "/api/fermer":
@@ -880,6 +911,27 @@ def lire_etat():
     return None
 
 
+def veille_mises_a_jour():
+    """Vérifie toutes les 6 h si une nouvelle version de Kitsune est publiée (seulement si un VPN est actif)."""
+    time.sleep(30)
+    while True:
+        if E.interfaces_vpn() or not E.CFG.get("vpn_obligatoire", True):
+            try:
+                E.etat_maj(rafraichir=True)
+            except Exception:  # noqa: BLE001
+                pass
+        time.sleep(6 * 3600)
+
+
+def ouvrir_terminal(titre, commande):
+    for cmd in (["xfce4-terminal", "--hold", f"--title={titre}", "-x"] + commande,
+                ["x-terminal-emulator", "-e"] + commande):
+        if shutil.which(cmd[0]):
+            subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
 def serveur():
     jeton = secrets.token_urlsafe(32)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), Gestionnaire)
@@ -889,6 +941,7 @@ def serveur():
     tmp.write_text(json.dumps({"port": httpd.server_port, "jeton": jeton, "pid": os.getpid()}), encoding="utf-8")
     os.chmod(tmp, 0o600)
     tmp.replace(ETAT_UI)
+    threading.Thread(target=veille_mises_a_jour, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # arrêt propre : la fiche est effacée
     try:
         httpd.serve_forever()

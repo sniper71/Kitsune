@@ -39,6 +39,10 @@
 - `spiderfoot -l 127.0.0.1:5001` : interface web d'automatisation (choisir les modules passifs) (P/S)
 - `shodan host IP`, `censys search …` : services exposés (C)
 
+## Infrastructure (semi-passif : ces outils contactent les serveurs de la cible)
+- `subfinder -d domaine.fr -silent | dnsx -silent -a -resp` : sous-domaines qui existent vraiment, avec leurs adresses (P puis S)
+- `httpx -l sous-domaines.txt -title -status-code -tech-detect` : quels sites répondent, titre, technologies (S)
+
 ## Organisations
 - `crosslinked -f '{first}.{last}@domaine.fr' "Nom de l'entreprise"` : employés repérés via les moteurs de recherche (P)
 - `metagoofil -d domaine.fr -t pdf,docx -o exports/docs` : documents publics du domaine et leurs métadonnées (auteurs, logiciels) (S)
@@ -81,6 +85,12 @@
 - `enquete sauvegarder` · `transmettre` · `recevoir` : sauvegarde chiffrée, échange chiffré et signé entre analystes (local)
 - `enquete cles` : coffre des clés API (Shodan, Hunter, Censys, Numverify…), transmises automatiquement à subfinder, h8mail et aux outils lancés par Kitsune
 
+## Analyse
+- Gephi (menu Kitsune) : graphe des pistes exporté par `enquete exporter graphml`, mise en page, communautés, centralité (local)
+- OpenRefine (menu Kitsune, `openrefine`) : nettoyer, dédoublonner, croiser de gros tableaux ; serveur local 127.0.0.1:3333 (local)
+- QGIS (option `--avec-qgis`) : cartographie avancée, couches, mesures (local, fonds de carte en ligne)
+- `mosint adresse@exemple.fr` (option `--avec-go`) : OSINT d'e-mail tout-en-un ; exige `~/.mosint.yaml` (modèle : example-config.yaml du projet) (P)
+
 ## Données et recherche
 - `rg "motif" dossier/` : recherche ultra-rapide dans de gros volumes de texte
 - `fdfind nom` : trouver des fichiers
@@ -96,5 +106,5 @@
 
 ## Non inclus, à installer vous-même si besoin
 - Maltego CE (graphes de liens) : gratuit, mais avec un compte, et sa licence interdit de le redistribuer dans l'image. `enquete exporter maltego` prépare une table à importer (Import → Import a 3rd Party Table)
-- Gephi ou yEd (visualisation de graphes) : ouvrent le fichier de `enquete exporter graphml`
+- yEd (visualisation de graphes) : ouvre aussi le fichier de `enquete exporter graphml`
 - Obsidian : propriétaire. CherryTree est fourni pour les notes

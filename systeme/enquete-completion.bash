@@ -6,7 +6,8 @@ _enquete() {
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
         ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes
         croiser chercher horodater signature coter surveiller exporter cles traduire formation
-        modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer"
+        modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer
+        reseau version outils-perso style-rapport"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return

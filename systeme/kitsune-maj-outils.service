@@ -1,0 +1,10 @@
+[Unit]
+Description=Kitsune : mise à jour hebdomadaire des outils OSINT (seulement si un VPN est actif)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kitsune-maj outils --auto
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

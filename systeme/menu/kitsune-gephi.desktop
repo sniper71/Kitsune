@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Gephi
+Comment=Visualiser les graphes de liens (Rapports → Gephi / yEd dans Kitsune)
+Exec=gephi
+Icon=applications-science
+Terminal=false
+Categories=X-Kitsune;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRefine
+Comment=Nettoyer et croiser de gros tableaux (local, 127.0.0.1:3333)
+Exec=openrefine
+Icon=x-office-spreadsheet
+Terminal=false
+Categories=X-Kitsune;

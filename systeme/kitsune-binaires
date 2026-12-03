@@ -40,10 +40,35 @@ installer() {  # dépôt  motif-de-l-archive  nom-du-binaire
   echo "  ok     $bin $(jq -r .tag_name <<<"$api") ($verif)"
 }
 
+installer_appli() {  # dépôt  motif-de-l-archive  dossier (dans /opt/kitsune/outils)  : applications graphiques
+  local depot="$1" motif="$2" dossier="/opt/kitsune/outils/$3" api url tag t racine
+  api="$(curl -fsSL "https://api.github.com/repos/$depot/releases/latest")" \
+    || { echo "  ÉCHEC  $3 (API GitHub injoignable)"; return 1; }
+  url="$(jq -r --arg m "$motif" '.assets[] | select(.name | test($m)) | .browser_download_url' <<<"$api" | head -1)"
+  tag="$(jq -r .tag_name <<<"$api")"
+  [[ -n "$url" ]] || { echo "  ÉCHEC  $3 (archive introuvable dans la dernière version)"; return 1; }
+  if [[ -f "$dossier/.version-kitsune" && "$(cat "$dossier/.version-kitsune")" == "$tag" ]]; then
+    echo "  ok     $3 $tag (déjà à jour)"; return 0
+  fi
+  t="$(mktemp -d)"
+  curl -fsSL -o "$t/a.tar.gz" "$url" || { rm -rf "$t"; echo "  ÉCHEC  $3 (téléchargement)"; return 1; }
+  mkdir "$t/x" && tar -xzf "$t/a.tar.gz" -C "$t/x" || { rm -rf "$t"; echo "  ÉCHEC  $3 (archive illisible)"; return 1; }
+  racine="$(find "$t/x" -mindepth 1 -maxdepth 1 -type d | head -1)"
+  [[ -n "$racine" ]] || { rm -rf "$t"; echo "  ÉCHEC  $3 (archive vide)"; return 1; }
+  mkdir -p /opt/kitsune/outils && rm -rf "$dossier" && mv "$racine" "$dossier" && echo "$tag" >"$dossier/.version-kitsune"
+  rm -rf "$t"
+  echo "  ok     $3 $tag (aucune empreinte publiée par l'éditeur : téléchargé en HTTPS depuis GitHub)"
+}
+
 ECHECS=0
 installer sundowndev/phoneinfoga   'Linux_x86_64\.tar\.gz$'  phoneinfoga  || ECHECS=$((ECHECS + 1))
 installer projectdiscovery/subfinder 'linux_amd64\.zip$'     subfinder    || ECHECS=$((ECHECS + 1))
 installer lc/gau                    'linux_amd64\.tar\.gz$'  gau          || ECHECS=$((ECHECS + 1))
 installer owasp-amass/amass         '[Ll]inux_(amd64|x86_64)\.(zip|tar\.gz)$' amass        || ECHECS=$((ECHECS + 1))
 installer tomnomnom/waybackurls     'linux-amd64.*\.tgz$'    waybackurls  || ECHECS=$((ECHECS + 1))
+installer projectdiscovery/httpx    'linux_amd64\.zip$'     httpx        || ECHECS=$((ECHECS + 1))
+installer projectdiscovery/dnsx     'linux_amd64\.zip$'     dnsx         || ECHECS=$((ECHECS + 1))
+# Applications d'analyse (graphes, tableaux) : Gephi embarque son Java ; OpenRefine utilise celui du système
+installer_appli gephi/gephi             'linux-x64\.tar\.gz$'        gephi      || ECHECS=$((ECHECS + 1))
+installer_appli OpenRefine/OpenRefine   '^openrefine-linux-.*\.tar\.gz$' openrefine || ECHECS=$((ECHECS + 1))
 exit "$ECHECS"

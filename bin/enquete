@@ -41,7 +41,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.4"
+VERSION = "1.5"
 
 # Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
 # depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
@@ -2508,16 +2508,80 @@ SANTE = [
     ("Preuves", "weasyprint (PDF)", ["weasyprint", "--version"]),
     ("Sécurité", "dangerzone", ["dangerzone-cli", "--help"]), ("Sécurité", "img2pdf", ["img2pdf", "--version"]),
     ("Confort", "zenity", ["zenity", "--version"]),
+    ("Domaines", "httpx", ["httpx", "-version"]), ("Domaines", "dnsx", ["dnsx", "-version"]),
+    ("E-mails", "mosint (option Go)", ["mosint", "-h"]),
+    ("Analyse", "gephi", ["@fichier", "/opt/kitsune/outils/gephi/bin/gephi"]),
+    ("Analyse", "openrefine", ["@fichier", "/opt/kitsune/outils/openrefine/refine"]),
+    ("Analyse", "qgis (option)", ["@fichier", "/usr/bin/qgis"]),
     ("Traduction", "argos-translate", ["argos-translate", "--help"]), ("IA locale (option)", "ollama", ["ollama", "--version"]),
     ("Preuves", "openssl (horodatage)", ["openssl", "version"]), ("Preuves", "gpg (signature)", ["gpg", "--version"]),
     ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
     ("Sécurité", "keepassxc", ["keepassxc-cli", "--version"]),
 ]
+# --------------------------------------------------------------------------- outils personnalisés (extensibilité)
+FICHIERS_OUTILS_PERSO = (WS_HOME / "outils-perso.json", Path.home() / ".config/kitsune/outils-perso.json")
+
+
+def charger_outils_perso():
+    """Ajoute aux scans les outils déclarés par l'utilisateur ; renvoie (outils chargés, erreurs)."""
+    charges, erreurs = [], []
+    for f in FICHIERS_OUTILS_PERSO:
+        if not f.is_file():
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            erreurs.append(f"{f} : illisible ({e})")
+            continue
+        for i, o in enumerate(data.get("outils", []), 1):
+            nom, cmd, types = o.get("nom"), o.get("commande"), o.get("types") or []
+            if not (isinstance(nom, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", nom)):
+                erreurs.append(f"{f.name}, outil n° {i} : nom invalide (lettres, chiffres, . _ -)")
+                continue
+            if not (isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd) and any("{q}" in x for x in cmd)):
+                erreurs.append(f"{nom} : « commande » doit être une liste, ex. [\"outil\", \"--cible\", \"{{q}}\"], avec {{q}} pour la valeur scannée")
+                continue
+            if not (isinstance(types, list) and types and all(isinstance(t, str) and re.fullmatch(r"[a-z][a-z0-9-]{1,20}", t) for t in types)):
+                erreurs.append(f"{nom} : « types » doit être une liste, ex. [\"pseudo\"] (ou un nouveau type en minuscules)")
+                continue
+            for t in types:
+                if any(n == nom for n, _o in SCANS.get(t, [])):
+                    continue
+                SCANS.setdefault(t, []).append((nom, cmd))
+            if not any(n == nom for _c, n, _t in SANTE):
+                SANTE.append(("Mes outils", nom, o.get("test") if isinstance(o.get("test"), list) else [cmd[0], "--help"]))
+            charges.append({"nom": nom, "types": types, "commande": " ".join(cmd), "source": str(f)})
+    return charges, erreurs
+
+
+def cmd_outils_perso(_a):
+    charges, erreurs = OUTILS_PERSO
+    print(coul("Outils personnalisés", "1") + f"  (fichier : {FICHIERS_OUTILS_PERSO[1]})")
+    for o in charges:
+        print(f"  {coul(o['nom'], '1'):<26} scans {', '.join(o['types']):<22} {o['commande']}"
+              + ("" if shutil.which(o["commande"].split()[0]) else coul("  (commande introuvable)", "33")))
+    for e in erreurs:
+        avert(e)
+    if not charges and not erreurs:
+        info("Aucun. Exemple commenté : " + str(WS_HOME / "guides" / "outils-perso.exemple.json"))
+        info("Copiez-le vers ~/.config/kitsune/outils-perso.json et adaptez-le : vos outils apparaîtront dans les scans, "
+             "isolés dans le bac à sable, résultats hachés et versés aux preuves.")
+
+
+OUTILS_PERSO = charger_outils_perso()
+
+
 FICHIER_SANTE = STATE_DIR / "sante.json"
 
 
 def tester_outil(entree):
     cat, nom, cmd = entree
+    if cmd[0] == "@fichier":   # application graphique : on vérifie seulement sa présence (sans l'ouvrir)
+        p = Path(cmd[1])
+        if not p.exists():
+            return {"categorie": cat, "nom": nom, "etat": "absent", "detail": "non installé"}
+        v = p.parent.parent / ".version-kitsune"
+        return {"categorie": cat, "nom": nom, "etat": "ok", "detail": v.read_text().strip() if v.is_file() else "présent"}
     if not shutil.which(cmd[0]):
         return {"categorie": cat, "nom": nom, "etat": "absent", "detail": "non installé"}
     try:
@@ -4408,6 +4472,59 @@ def cmd_resumer(a):
     ok(f"Brouillon : {sortie}")
 
 
+# --------------------------------------------------------------------------- rapports à votre image
+FICHIER_CONFIG_UTIL = Path.home() / ".config/kitsune/config.json"
+
+
+def style_rapport():
+    s = dict(CFG.get("rapport") or {})
+    logo = Path(os.path.expanduser(s.get("logo") or ""))
+    s["logo_data"] = ""
+    if s.get("logo") and logo.is_file() and logo.stat().st_size < 3_000_000:
+        mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}.get(logo.suffix.lower())
+        if mime:
+            s["logo_data"] = f"data:{mime};base64," + base64.b64encode(logo.read_bytes()).decode()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", s.get("couleur") or ""):
+        s["couleur"] = "#c8102e"
+    return s
+
+
+def enregistrer_style(organisation=None, mentions=None, couleur=None, logo=None, reinitialiser=False):
+    cfg = charger_json(FICHIER_CONFIG_UTIL, {})
+    r = {} if reinitialiser else dict(cfg.get("rapport") or {})
+    if organisation is not None:
+        r["organisation"] = organisation.strip()[:120]
+    if mentions is not None:
+        r["mentions"] = mentions.strip()[:300]
+    if couleur is not None:
+        if couleur and not re.fullmatch(r"#[0-9a-fA-F]{6}", couleur):
+            raise ValueError("couleur attendue au format #RRGGBB")
+        r["couleur"] = couleur
+    if logo:
+        src = Path(logo).expanduser()
+        if not src.is_file() or src.suffix.lower() not in (".png", ".jpg", ".jpeg", ".svg", ".webp"):
+            raise ValueError("logo : fichier png, jpg, svg ou webp")
+        dest = FICHIER_CONFIG_UTIL.parent / f"logo-rapport{src.suffix.lower()}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        for ancien in dest.parent.glob("logo-rapport.*"):
+            ancien.unlink()
+        shutil.copy2(src, dest)
+        r["logo"] = str(dest)
+    cfg["rapport"] = r
+    FICHIER_CONFIG_UTIL.parent.mkdir(parents=True, exist_ok=True)
+    FICHIER_CONFIG_UTIL.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    CFG["rapport"] = r
+    return r
+
+
+def cmd_style_rapport(a):
+    try:
+        r = enregistrer_style(a.organisation, a.mentions, a.couleur, a.logo, a.reinitialiser)
+    except ValueError as e:
+        erreur(str(e))
+    ok("Style des rapports : " + (", ".join(f"{k} = {v}" for k, v in r.items()) or "par défaut (Kitsune)"))
+
+
 def cmd_rapport(a):
     d, meta = resoudre(a.enquete)
     e = html.escape
@@ -4477,11 +4594,19 @@ def cmd_rapport(a):
         opsec = (f"<h2>Annexe — conditions de collecte (confidentiel)</h2><p>Persona : {e(meta.get('persona') or 'aucune')} · "
                  f"sortie : {e(meta.get('pays') or '—')} · empreinte : {e(meta['empreinte'])}</p>"
                  f"<h3>Journal</h3>{md_vers_html(jr)}")
+    st = style_rapport()
+    rouge = st["couleur"]
+    entete_org = ((f'<img src="{st["logo_data"]}" alt="" style="max-height:56px;max-width:200px;margin-right:14px">' if st["logo_data"] else "")
+                  + (f'<span style="font-family:system-ui,sans-serif;font-weight:700;font-size:15px;color:#333">{e(st["organisation"])}</span>'
+                     if st.get("organisation") else ""))
+    marque = (f'<div class="marque" style="letter-spacing:0;color:#333">{entete_org}</div>' if entete_org
+              else f'<div class="marque">{logo_html(40)}KITSUNE</div>')
+    mentions = st.get("mentions") or ""
     page = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <title>Rapport — {e(meta['nom'])}</title><style>
 body{{font-family:Georgia,serif;max-width:1000px;margin:auto;padding:30px;color:#222;line-height:1.45}}
-header{{border-bottom:4px solid #c8102e;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end}}
-h1{{margin:0 0 6px}} h2{{color:#a50f24;border-bottom:1px solid #e6d5d7;margin-top:34px}}
+header{{border-bottom:4px solid {rouge};margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end}}
+h1{{margin:0 0 6px}} h2{{color:{rouge};border-bottom:1px solid #e6d5d7;margin-top:34px}}
 .marque{{display:flex;align-items:center;white-space:nowrap;flex-shrink:0;margin-left:20px;font-family:system-ui,sans-serif;font-weight:700;letter-spacing:.35em;color:#c8102e;font-size:12px;padding-bottom:10px}}
 th{{background:#f7eeef!important}}
 h3{{color:#444}} table{{border-collapse:collapse;width:100%;font-family:system-ui,sans-serif;font-size:12.5px;margin:8px 0}}
@@ -4489,11 +4614,15 @@ th{{background:#f3f3f3;text-align:left}} td,th{{border:1px solid #ddd;padding:4p
 code{{font-size:10.5px;word-break:break-all}} .ok{{color:#1e8449;font-weight:bold}} .ko{{color:#c0392b;font-weight:bold}}
 .meta{{color:#666;font-family:system-ui,sans-serif;font-size:13px}} svg{{max-width:100%;height:auto}}
 ul li input{{display:none}}
+@page{{@bottom-center{{content:"{e(mentions).replace('"', "'")}";font-family:system-ui,sans-serif;font-size:8pt;color:#666}}
+  @bottom-right{{content:counter(page) " / " counter(pages);font-family:system-ui,sans-serif;font-size:8pt;color:#666}}}}
+.mentions{{font-family:system-ui,sans-serif;font-size:11px;color:#666;border-top:1px solid #ddd;margin-top:30px;padding-top:6px}}
+@media print{{.mentions{{display:none}}}}
 @media print{{body{{padding:0}} h2{{page-break-after:avoid}} table{{page-break-inside:auto}}}}
 </style></head><body>
 <header><div><h1>{e(meta['nom'])}</h1>
 <p class="meta">Rapport d'enquête OSINT · {e(TYPES.get(meta['type'], meta['type']))} · ouverte le {e(meta['cree_le'])}
-· rapport généré le {horodatage()}</p></div><div class="marque">{logo_html(40)}KITSUNE</div></header>
+· rapport généré le {horodatage()}</p></div>{marque}</header>
 {temps_html}
 <h2>Synthèse et notes</h2>{notes_html}
 {section_fiches(d, e)}
@@ -4506,6 +4635,7 @@ Toute modification d'une preuve ou d'une ligne du registre change cette valeur.<
 {opsec}
 {mention_sig}
 <p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}).</p>
+{f'<div class="mentions">{e(mentions)}</div>' if mentions else ''}
 </body></html>"""
     sortie = d / "exports" / f"rapport_{horodatage_fichier()}.html"
     sortie.write_text(page, encoding="utf-8")
@@ -4551,6 +4681,246 @@ Toute modification d'une preuve ou d'une ligne du registre change cette valeur.<
 
 
 # --------------------------------------------------------------------------- diagnostic d'anonymat
+# --------------------------------------------------------------------------- diagnostic réseau
+def adresses_ipv6_actives():
+    """Adresses IPv6 réellement présentes (hors boucle locale) : la vérité, quoi qu'en dise sysctl."""
+    try:
+        lignes = Path("/proc/net/if_inet6").read_text().split("\n")
+    except OSError:
+        return []
+    res = []
+    for l in lignes:
+        p = l.split()
+        if len(p) == 6 and p[5] != "lo":
+            res.append((p[5], ":".join(p[0][i:i + 4] for i in range(0, 32, 4))))
+    return res
+
+
+def requete_dns(serveur, nom="github.com", tcp=False, delai=3):
+    """Vraie requête DNS (type A), en UDP ou en TCP ; True si une réponse avec au moins une adresse revient."""
+    import socket
+    import struct
+    import random
+    tid = random.randint(0, 65535)
+    q = struct.pack(">HHHHHH", tid, 0x0100, 1, 0, 0, 0) + b"".join(bytes([len(x)]) + x.encode() for x in nom.split(".")) \
+        + b"\0" + struct.pack(">HH", 1, 1)
+    fam = socket.AF_INET6 if ":" in serveur else socket.AF_INET
+    try:
+        if tcp:
+            with socket.socket(fam, socket.SOCK_STREAM) as s:
+                s.settimeout(delai)
+                s.connect((serveur, 53))
+                s.sendall(struct.pack(">H", len(q)) + q)
+                n = struct.unpack(">H", s.recv(2))[0]
+                data = b""
+                while len(data) < n:
+                    bloc = s.recv(n - len(data))
+                    if not bloc:
+                        break
+                    data += bloc
+        else:
+            with socket.socket(fam, socket.SOCK_DGRAM) as s:
+                s.settimeout(delai)
+                s.sendto(q, (serveur, 53))
+                data = s.recv(1500)
+        return len(data) > 12 and data[:2] == q[:2] and struct.unpack(">H", data[6:8])[0] > 0
+    except (OSError, ValueError, struct.error):
+        return False
+
+
+def joignable(ip, port, delai=3):
+    import socket
+    try:
+        with socket.create_connection((ip, port), timeout=delai):
+            return True
+    except OSError:
+        return False
+
+
+def ping(ip):
+    return shutil.which("ping") is not None and subprocess.run(["ping", "-c", "1", "-W", "2", ip],
+                                                               capture_output=True).returncode == 0
+
+
+def sortie_de(cmd):
+    """Sortie d'une commande système, ou chaîne vide si elle est absente ou échoue."""
+    if not shutil.which(cmd[0]):
+        return ""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def cmd_reseau(_a):
+    """Diagnostic réseau pas à pas : où ça coince, pourquoi, et comment réparer."""
+    resultats, causes = [], []
+
+    def r(etat, sujet, detail):
+        resultats.append((etat, sujet, detail))
+        teinte = {"OK": "32", "ATTENTION": "33", "ÉCHEC": "31", "INFO": "36"}[etat]
+        print(f"  {coul(etat.ljust(9), teinte)} {sujet:<24} {detail}")
+
+    print(coul("Diagnostic réseau", "1"))
+    en_vm = subprocess.run(["systemd-detect-virt", "-q"], capture_output=True).returncode == 0 if shutil.which("systemd-detect-virt") else False
+    vpns = interfaces_vpn()
+    ks_actif = False
+    if os.path.exists("/usr/local/sbin/kitsune-killswitch"):
+        ks_actif = subprocess.run(["sudo", "-n", "/usr/local/sbin/kitsune-killswitch", "status"], capture_output=True).returncode == 0
+    r("INFO", "Machine", "virtuelle" if en_vm else "physique (ou non détectée)")
+    r("OK" if vpns else "INFO", "VPN", ", ".join(vpns) or "aucun tunnel actif")
+    r("INFO", "Kill-switch", "ACTIF" if ks_actif else "inactif")
+
+    try:
+        liens = json.loads(sortie_de(["ip", "-j", "addr"]) or "[]")
+    except ValueError:
+        liens = []
+    physiques = [l for l in liens if l.get("ifname") != "lo" and not any(l.get("ifname", "").startswith(p) for p in CFG["interfaces_vpn"] + ["kw", "docker", "veth", "br-"])]
+    ipv4 = []
+    for l in physiques:
+        mac = l.get("address", "")
+        v4 = [a["local"] for a in l.get("addr_info", []) if a.get("family") == "inet"]
+        ipv4 += v4
+        aleatoire = bool(mac) and len(mac) == 17 and int(mac[:2], 16) & 2
+        r("OK" if l.get("operstate") in ("UP", "UNKNOWN") else "ÉCHEC", f"Carte {l.get('ifname')}",
+          f"{l.get('operstate', '?').lower()}, MAC {mac}{' (aléatoire)' if aleatoire else ''}, IPv4 {', '.join(v4) or 'aucune'}")
+        if aleatoire and en_vm and not v4:
+            causes.append(("La carte réseau de la VM utilise une adresse MAC aléatoire : VirtualBox peut refuser de lui répondre.",
+                           f"sudo nmcli connection modify \"$(nmcli -g GENERAL.CONNECTION device show {l.get('ifname')})\" "
+                           "ethernet.cloned-mac-address permanent && sudo nmcli device reapply " + l.get("ifname", "")))
+    if not physiques:
+        r("ÉCHEC", "Carte réseau", "aucune carte réseau détectée")
+        causes.append(("Aucune carte réseau.", "VirtualBox : Configuration → Réseau → Carte 1 activée, « Câble branché » coché."))
+
+    route = sortie_de(["ip", "-4", "route", "show", "default"]).strip()
+    passerelle = (re.search(r"via (\S+)", route) or [None, None])[1]
+    r("OK" if route else "ÉCHEC", "Route par défaut", route.split(" proto")[0] if route else "aucune")
+    if not ipv4 and physiques:
+        journal_nm = sortie_de(["journalctl", "-u", "NetworkManager", "-b", "--no-pager", "-n", "300"])
+        sans_bail = "no lease" in journal_nm or "timeout" in journal_nm.lower()
+        r("ÉCHEC", "Adresse IPv4", "aucune" + (" : le serveur DHCP ne répond pas (« no lease »)" if sans_bail else ""))
+        if en_vm:
+            causes.append(("Le DHCP de VirtualBox ne répond pas (souvent après un changement de réseau, une veille ou un VPN sur le PC).",
+                           "Éteignez la VM, quittez VirtualBox, redémarrez le PC. En attendant : sudo ip addr add 10.0.2.15/24 dev "
+                           f"{physiques[0].get('ifname')} && sudo ip route add default via 10.0.2.2"))
+        else:
+            causes.append(("Pas d'adresse IPv4 : le réseau local ne répond pas.", "Vérifiez le câble ou le Wi-Fi, puis : sudo systemctl restart NetworkManager"))
+
+    p_gw = ping(passerelle) if passerelle else False
+    if passerelle:
+        r("OK" if p_gw else "ATTENTION", "Passerelle", f"{passerelle} {'répond' if p_gw else 'ne répond pas au ping'}")
+    p_net = ping("1.1.1.1")
+    r("OK" if p_net else "ÉCHEC", "Internet (ping 1.1.1.1)", "répond" if p_net else "pas de réponse")
+    https = joignable("1.1.1.1", 443)
+    r("OK" if https else "ÉCHEC", "Internet (TCP 443)", "joignable" if https else "injoignable")
+    try:
+        ns = re.findall(r"^nameserver\s+(\S+)", Path("/etc/resolv.conf").read_text(), re.M)
+    except OSError:
+        ns = []
+    r("OK" if ns else "ÉCHEC", "Serveurs DNS", ", ".join(ns) or "aucun")
+    dns_sys = requete_dns(ns[0]) if ns else False
+    r("OK" if dns_sys else "ÉCHEC", "DNS du système", f"{ns[0] if ns else '—'} : {'répond' if dns_sys else 'ne répond pas'}")
+    dns_udp = requete_dns("1.1.1.1")
+    dns_tcp = requete_dns("1.1.1.1", tcp=True)
+    r("OK" if dns_udp else "ÉCHEC", "DNS 1.1.1.1 (UDP)", "répond" if dns_udp else "ne répond pas")
+    r("OK" if dns_tcp else "ÉCHEC", "DNS 1.1.1.1 (TCP)", "répond" if dns_tcp else "ne répond pas")
+    v6 = adresses_ipv6_actives()
+    r("ATTENTION" if v6 else "OK", "IPv6", ("actif : " + ", ".join(f"{i} {a}" for i, a in v6[:3])) if v6 else "désactivé")
+
+    if ks_actif and not vpns and not https:
+        causes.insert(0, ("Le kill-switch est actif et aucun VPN n'est connecté : il bloque tout, c'est voulu.",
+                          "Connectez le VPN (ou, juste pour une mise à jour : sudo kitsune-killswitch off, puis on)."))
+    elif ipv4 and not p_net and not https and not causes:
+        causes.append(("Adresse obtenue, mais rien ne sort : passerelle ou NAT en panne.",
+                       "VirtualBox : redémarrez le PC hôte ; machine physique : redémarrez la box."))
+    if (p_net or https) and not dns_sys:
+        if dns_udp:
+            causes.append(("Internet fonctionne, mais le serveur DNS configuré ne répond pas.",
+                           "printf 'nameserver 1.1.1.1\\n' | sudo tee /etc/resolv.conf   (provisoire)"))
+        elif dns_tcp:
+            causes.append(("Les requêtes UDP sont bloquées (DNS en UDP impossible), le TCP passe.",
+                           "printf 'nameserver 1.1.1.1\\noptions use-vc\\n' | sudo tee /etc/resolv.conf   (provisoire), "
+                           "puis redémarrez le PC hôte (VirtualBox) ou vérifiez son pare-feu / antivirus / VPN."))
+        else:
+            causes.append(("Aucun serveur DNS ne répond, ni en UDP ni en TCP.",
+                           "Redémarrez le PC hôte ; vérifiez qu'un pare-feu, un antivirus ou un VPN du PC ne filtre pas VirtualBox."))
+    if v6:
+        causes.append(("IPv6 actif : du trafic pourrait contourner un VPN IPv4.",
+                       "sudo nmcli connection modify \"NOM DE LA CONNEXION\" ipv6.method disabled ; relancez sudo bash install.sh puis redémarrez."))
+
+    print()
+    if not causes:
+        ok("Réseau en bon état." + ("" if vpns else " (Aucun VPN : connectez-le avant d'enquêter.)"))
+    for titre, remede in causes:
+        avert(f"Cause probable : {titre}")
+        print(f"      → {remede}")
+    if any(x[0] == "ÉCHEC" for x in resultats):
+        sys.exit(1)
+
+
+# --------------------------------------------------------------------------- version et mises à jour
+FICHIER_MAJ = STATE_DIR / "maj.json"
+
+
+def depot_source():
+    """(propriétaire/dépôt, branche) du clone GitHub d'où Kitsune a été installé."""
+    if CFG.get("depot"):
+        return CFG["depot"], CFG.get("branche", "main")
+    try:
+        src = Path("/etc/kitsune/source").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None, None
+    url = sortie_de(["git", "-C", src, "remote", "get-url", "origin"]).strip()
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url)
+    branche = sortie_de(["git", "-C", src, "rev-parse", "--abbrev-ref", "HEAD"]).strip() or "main"
+    return (m.group(1) if m else None), branche
+
+
+def cle_version(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "0"))
+
+
+def lire_maj():
+    """Dernier résultat connu (sans réseau) : pour l'interface."""
+    cache = charger_json(FICHIER_MAJ, {})
+    return {**cache, "locale": VERSION, "disponible": cle_version(cache.get("distante")) > cle_version(VERSION)} if cache else None
+
+
+def etat_maj(rafraichir=False):
+    cache = charger_json(FICHIER_MAJ, {})
+    if not rafraichir and cache and time.time() - float(cache.get("epoch") or 0) < 6 * 3600:
+        return {**cache, "locale": VERSION, "disponible": cle_version(cache.get("distante")) > cle_version(VERSION)}
+    depot, branche = depot_source()
+    res = {"epoch": time.time(), "depot": depot, "distante": None, "erreur": None}
+    if not depot:
+        res["erreur"] = "dépôt d'origine inconnu"
+    else:
+        try:
+            req = urllib.request.Request(f"https://raw.githubusercontent.com/{depot}/{branche}/bin/enquete", headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                tete = r.read(6000).decode("utf-8", "replace")
+            m = re.search(r'^VERSION = "([^"]+)"', tete, re.M)
+            res["distante"] = m.group(1) if m else None
+        except (OSError, ValueError) as e:
+            res["erreur"] = str(e)[:120]
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    FICHIER_MAJ.write_text(json.dumps(res), encoding="utf-8")
+    return {**res, "locale": VERSION, "disponible": cle_version(res["distante"]) > cle_version(VERSION)}
+
+
+def cmd_version(a):
+    e = etat_maj(rafraichir=True)
+    print(f"  Kitsune installé : {VERSION}")
+    if e.get("distante"):
+        print(f"  Sur GitHub ({e['depot']}) : {e['distante']}")
+    if e.get("disponible"):
+        avert(f"Nouvelle version disponible : sudo kitsune-maj kitsune   (retour possible : sudo kitsune-maj retour)")
+    elif e.get("distante"):
+        ok("Kitsune est à jour.")
+    else:
+        info(f"Vérification impossible : {e.get('erreur')}")
+
+
 def cmd_diagnostic(_a):
     resultats = []
 
@@ -4583,11 +4953,9 @@ def cmd_diagnostic(_a):
     else:
         r("OK" if ns else "ATTENTION", "DNS", ", ".join(ns) or "aucun serveur lu")
 
-    try:
-        v6 = Path("/proc/sys/net/ipv6/conf/all/disable_ipv6").read_text().strip() == "1"
-    except OSError:
-        v6 = True
-    r("OK" if v6 else "ATTENTION", "IPv6", "désactivé" if v6 else "actif : risque de fuite hors tunnel IPv4")
+    v6 = adresses_ipv6_actives()
+    r("ATTENTION" if v6 else "OK", "IPv6", f"actif sur {', '.join(sorted({i for i, _ in v6}))} : risque de fuite hors tunnel IPv4"
+      if v6 else "désactivé")
 
     ks = "/usr/local/sbin/kitsune-killswitch"
     if os.path.exists(ks):
@@ -4597,6 +4965,12 @@ def cmd_diagnostic(_a):
     else:
         r("ATTENTION", "Kill-switch", "non installé")
 
+    racine_fs = sortie_de(["findmnt", "-n", "-o", "SOURCE", "/"]).strip()
+    types_fs = sortie_de(["lsblk", "-s", "-n", "-o", "TYPE", racine_fs]).split() if racine_fs else []
+    if types_fs:
+        r("OK" if "crypt" in types_fs else "ATTENTION", "Disque de la VM",
+          "chiffré (LUKS)" if "crypt" in types_fs else "non chiffré : qui récupère le fichier de la VM lit tout, sauf les enquêtes chiffrées "
+          "(voir le guide, « Chiffrer le disque »)")
     r("OK" if shutil.which("firejail") else "ATTENTION", "Bac à sable", "firejail présent" if shutil.which("firejail") else "firejail absent")
     pol = any(Path(p).is_file() for p in ("/etc/firefox/policies/policies.json", "/usr/lib/firefox-esr/distribution/policies.json"))
     r("OK" if pol else "ATTENTION", "Politiques Firefox", "installées" if pol else "absentes")
@@ -5023,6 +5397,15 @@ def main():
     s.add_argument("source", nargs="?", help="fichier à résumer (défaut : synthèse de toute l'enquête)")
     s.add_argument("--modele", help="modèle Ollama (défaut : modele_ia de la configuration, qwen2.5:3b)")
     opt_e(s)
+    sub("reseau", cmd_reseau, "diagnostic réseau pas à pas : cause probable et remède (pas d'Internet, DNS, DHCP…)", ("net",))
+    sub("version", cmd_version, "version installée, version disponible sur GitHub, comment mettre à jour")
+    sub("outils-perso", cmd_outils_perso, "vos propres outils ajoutés aux scans (~/.config/kitsune/outils-perso.json)")
+    s = sub("style-rapport", cmd_style_rapport, "personnaliser les rapports : logo, organisation, mentions, couleur")
+    s.add_argument("--organisation")
+    s.add_argument("--mentions", help="ex. « Confidentiel — diffusion restreinte » (bas de chaque page du PDF)")
+    s.add_argument("--couleur", help="#RRGGBB")
+    s.add_argument("--logo", help="fichier png, jpg, svg ou webp")
+    s.add_argument("--reinitialiser", action="store_true", help="revenir au style Kitsune")
     s = sub("horodater", cmd_horodater, "horodatage certifié (RFC 3161) du registre des preuves ou d'un fichier", ("timestamp",))
     s.add_argument("fichier", nargs="?", help="fichier à horodater (défaut : le registre des preuves)")
     opt_e(s)
