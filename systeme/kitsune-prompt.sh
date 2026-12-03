@@ -1,5 +1,8 @@
 # Kitsune : affiche l'enquête active et une alerte « SANS VPN » dans l'invite bash.
 # Chargé depuis /etc/bash.bashrc.
+
+# Outils installés par pipx/uv (Sherlock, Maigret, Holehe, shodan…) : toujours accessibles dans le terminal
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac
 __kitsune_prompt() {
   [[ -z "${__OSINT_PS1_BASE+x}" ]] && __OSINT_PS1_BASE="$PS1"
   local f="${XDG_STATE_HOME:-$HOME/.local/state}/kitsune/active.json" e="" v=""
