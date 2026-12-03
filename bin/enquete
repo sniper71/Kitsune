@@ -15,6 +15,8 @@ Aucune dépendance hors bibliothèque standard Python 3.9+.
 """
 import argparse
 import base64
+import concurrent.futures
+import getpass
 import csv
 import datetime as dt
 import hashlib
@@ -135,6 +137,11 @@ CFG = charger_config()
 def racine():
     r = Path(os.path.expanduser(str(CFG["racine"])))
     r.mkdir(parents=True, exist_ok=True)
+    try:
+        if r.stat().st_mode & 0o077:
+            os.chmod(r, 0o700)   # dossier des enquêtes lisible par vous seul
+    except OSError:
+        pass
     return r
 
 
@@ -147,6 +154,8 @@ def charger_meta(nom):
     d = racine() / slug(nom)
     f = d / "enquete.json"
     if not f.is_file():
+        if coffre_verrouille(slug(nom)):
+            erreur(f"L'enquête « {nom} » est chiffrée et verrouillée. Déverrouillez-la : enquete deverrouiller {slug(nom)}")
         erreur(f"Enquête « {nom} » introuvable dans {racine()}. Voir : enquete liste")
     return d, json.loads(f.read_text(encoding="utf-8"))
 
@@ -594,7 +603,7 @@ def cmd_nouvelle(a):
     if not s:
         erreur("Nom d'enquête invalide.")
     d = racine() / s
-    if d.exists():
+    if d.exists() or (dossier_coffres() / s).exists():
         erreur(f"L'enquête « {s} » existe déjà : {d}")
     print(coul(f"Nouvelle enquête « {a.nom} »", "1"))
     type_ = a.type or demander("Type de cible (" + "/".join(TYPES) + ")", "personne", list(TYPES))
@@ -610,17 +619,27 @@ def cmd_nouvelle(a):
         langue = a.langue or demander("Langue du navigateur (ex. fr-FR, en-US)", "fr-FR")
         fuseau = a.fuseau or demander("Fuseau horaire (ex. Europe/Paris)", "Europe/Paris")
     utilisees = {json.loads(f.read_text(encoding="utf-8")).get("couleur") for f in racine().glob("*/enquete.json")}
+    utilisees |= {e.get("couleur") for e in index_coffres()}
     couleur = a.couleur or next((c for c in COULEURS if c not in utilisees), "gris")
+
+    chiffrer = getattr(a, "chiffrer", None)
+    chiffrer = chiffrer if chiffrer is not None else bool(CFG.get("chiffrement_par_defaut", False))
+    if chiffrer:
+        creer_coffre(s, a.nom, lire_mdp(a, confirmer=True))
 
     meta = {
         "nom": a.nom, "slug": s, "type": type_, "persona": None if persona in ("", "aucune") else persona,
         "pays": pays.upper() or None, "vpn": vpn or None, "empreinte": empreinte,
         "langue": langue, "fuseau": fuseau, "couleur": couleur, "couleur_hex": COULEURS[couleur],
         "description": description, "cree_le": horodatage(), "statut": "ouverte", "version_outil": VERSION,
+        "chiffree": bool(chiffrer),
     }
     for sd in ("notes", "preuves", "captures", "exports", "identite", "navigateur/Downloads"):
         (d / sd).mkdir(parents=True, exist_ok=True)
     sauver_meta(d, meta)
+    if chiffrer:
+        (dossier_coffres() / f"{s}.json").write_text(json.dumps({"slug": s, "nom": a.nom, "chiffree": True,
+                                                                  "couleur": couleur}, ensure_ascii=False), encoding="utf-8")
     ecrire_modeles(d, meta)
     journal(d, f"Enquête créée (type {type_}, persona {meta['persona'] or 'aucune'}, "
                f"sortie {meta['pays'] or 'libre'}, empreinte {empreinte}).")
@@ -640,6 +659,11 @@ def cmd_nouvelle(a):
 
 
 def cmd_ouvrir(a):
+    if coffre_verrouille(slug(a.nom)):
+        if not sys.stdin.isatty():
+            erreur(f"Enquête chiffrée et verrouillée : enquete deverrouiller {slug(a.nom)}")
+        info("Enquête chiffrée : saisissez son mot de passe pour la déverrouiller.")
+        monter_coffre(slug(a.nom), lire_mdp(a))
     d, meta = charger_meta(a.nom)
     if meta.get("statut") == "archivee" and not a.forcer:
         erreur("Cette enquête est archivée. --forcer pour la rouvrir quand même.")
@@ -664,6 +688,10 @@ def cmd_ouvrir(a):
     if not fx and not a.essai:
         erreur("Firefox introuvable (firefox-esr ou firefox).")
     sandbox = utiliser_firejail() and not a.sans_firejail
+    if sandbox and est_chiffree(meta["slug"]) and not allow_other_actif():
+        avert("Enquête chiffrée : bac à sable du navigateur désactivé (ajoutez « user_allow_other » à /etc/fuse.conf, "
+              "ce que fait install.sh, puis déverrouillez à nouveau l'enquête).")
+        sandbox = False
     profil_vu = preparer_profil(d, meta, sandbox)
     cmd = [fx or "firefox-esr", "--no-remote", "--profile", str(profil_vu),
            "--class", f"kitsune-{meta['slug']}", "--name", f"kitsune-{meta['slug']}"]
@@ -718,6 +746,11 @@ def cmd_fermer(a):
     ACTIVE_FILE.unlink(missing_ok=True)
     journal(d, "Session fermée.")
     ok(f"Enquête « {meta['nom']} » fermée.")
+    if est_chiffree(meta["slug"]) and CFG.get("verrouiller_a_la_fermeture", True) and not getattr(a, "garder_ouverte", False):
+        fermer_navigateur(meta["slug"])
+        time.sleep(1)
+        if demonter_coffre(meta["slug"]):
+            ok("Enquête chiffrée verrouillée.")
 
 
 def cmd_liste(_a):
@@ -729,6 +762,9 @@ def cmd_liste(_a):
         ouvertes = sum(1 for s in selecteurs(f.parent) if s["statut"] in ("a_explorer", "en_cours"))
         lignes.append(("▶" if m["slug"] == act else " ", m["slug"], m["type"], m["statut"],
                        m.get("persona") or "-", m.get("pays") or "-", str(ouvertes), str(nb), m["cree_le"][:10]))
+    for e in index_coffres():
+        if coffre_verrouille(e["slug"]):
+            lignes.append((" ", e["slug"], "?", "verrouillée", "-", "-", "-", "-", "-"))
     if not lignes:
         info(f"Aucune enquête dans {racine()}. Créez-en une : enquete nouvelle NOM  (ou essayez : enquete demo)")
         return
@@ -926,6 +962,10 @@ def cmd_archiver(a):
         if not sys.stdin.isatty():
             erreur("Suppression non faite : confirmation interactive requise.")
         if input(f"  Tapez « {meta['slug']} » pour supprimer le dossier de travail : ").strip() == meta["slug"]:
+            if est_chiffree(meta["slug"]):
+                demonter_coffre(meta["slug"])
+                shutil.rmtree(dossier_coffres() / meta["slug"], ignore_errors=True)
+                (dossier_coffres() / f"{meta['slug']}.json").unlink(missing_ok=True)
             shutil.rmtree(d)
             ok("Dossier de travail supprimé (l'archive est conservée).")
         else:
@@ -1104,7 +1144,7 @@ def interne_gps(q, _dossier):
     if not shutil.which("exiftool"):
         return "exiftool absent."
     r = subprocess.run(["exiftool", "-n", "-json", "-GPSLatitude", "-GPSLongitude", "-DateTimeOriginal", q],
-                       capture_output=True, text=True, timeout=60)
+                       capture_output=True, text=True, errors="replace", timeout=60)
     try:
         info_ = json.loads(r.stdout)[0]
     except (json.JSONDecodeError, IndexError):
@@ -1182,13 +1222,20 @@ def cmd_scan(a):
                 bilan.append(f"{nom}: absent")
                 continue
             cmd = [x.replace("{q}", cible) for x in outil]
+            prefixe = bac_a_sable(dossier, cible if type_ == "image" else None)
             print(f"  …       {nom}", end="\r", flush=True)
             try:
-                r = subprocess.run(cmd, cwd=dossier, capture_output=True, text=True, timeout=a.delai)
+                r = subprocess.run(prefixe + cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai)
+                if prefixe and r.returncode != 0 and not r.stdout.strip() and r.stderr.lstrip().startswith("Error"):
+                    # firejail a refusé de démarrer (environnement inhabituel) : on le signale et on relance sans
+                    avert(f"{nom} : bac à sable indisponible ({r.stderr.strip().splitlines()[0][:120]}), exécution directe.")
+                    prefixe = []
+                    r = subprocess.run(cmd, cwd=dossier, capture_output=True, text=True, errors="replace", timeout=a.delai)
                 texte, code = r.stdout + ("\n--- stderr ---\n" + r.stderr if r.stderr.strip() else ""), r.returncode
             except subprocess.TimeoutExpired:
                 texte, code = f"Délai dépassé ({a.delai} s).", 124
-            entete = f"# {' '.join(cmd)}\n# début {debut} — fin {horodatage()} — code retour {code}\n\n"
+            entete = (f"# {' '.join(cmd)}\n# début {debut} — fin {horodatage()} — code retour {code}"
+                      f" — bac à sable : {'oui' if prefixe else 'non'}\n\n")
         sortie.write_text(entete + texte, encoding="utf-8")
         etat = coul("ok", "32") if code == 0 else coul(f"code {code}", "33")
         print(f"  {etat:<7} {nom:<22} {len(texte.splitlines())} ligne(s)")
@@ -1197,11 +1244,357 @@ def cmd_scan(a):
         if f.is_file():
             enregistrer_preuve(d, f, source=f"scan {type_} {valeur}", note="sortie d'outil")
     sel_type = type_ if type_ in SEL_TYPES else "autre"
-    ajouter_selecteur(d, sel_type, valeur, source="scan")
+    sel, _ = ajouter_selecteur(d, sel_type, valeur, source="scan")
     marquer_selecteur(d, valeur, "explore")
+    gps = dossier / "gps.txt"
+    if gps.is_file():
+        m = re.search(r"Coordonnées GPS : (-?[\d.]+), (-?[\d.]+)", gps.read_text(encoding="utf-8"))
+        if m:
+            ajouter_selecteur(d, "coordonnees", f"{m.group(1)}, {m.group(2)}", source=f"GPS de l'image {valeur}",
+                              lie_a=sel["id"])
+            info(f"Coordonnées GPS ajoutées aux pistes : {m.group(1)}, {m.group(2)} (onglet Carte de l'interface)")
     journal(d, f"Scan {type_} « {valeur} » — {', '.join(bilan)} — résultats : `{dossier.relative_to(d)}`")
     ok(f"Résultats : {dossier}")
     annoncer_entites(d, dossier)
+
+
+# --------------------------------------------------------------------------- chiffrement par enquête (gocryptfs)
+def dossier_coffres():
+    return racine() / ".coffres"
+
+
+def est_chiffree(s):
+    return (dossier_coffres() / s / "gocryptfs.conf").is_file()
+
+
+def points_de_montage():
+    try:
+        with open("/proc/self/mounts", encoding="utf-8") as f:
+            return {l.split()[1].replace("\\040", " ") for l in f if len(l.split()) > 1}
+    except OSError:
+        return set()
+
+
+def est_montee(s):
+    p = racine() / s
+    return os.path.ismount(p) or str(p.resolve()) in points_de_montage()
+
+
+def coffre_verrouille(s):
+    return est_chiffree(s) and not est_montee(s)
+
+
+def index_coffres():
+    res = []
+    if dossier_coffres().is_dir():
+        for f in sorted(dossier_coffres().glob("*.json")):
+            try:
+                res.append(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                pass
+    return res
+
+
+def lire_mdp(a=None, confirmer=False):
+    """Mot de passe d'une enquête chiffrée : depuis l'entrée standard (--mdp-stdin, interface) ou saisi au clavier."""
+    if getattr(a, "mdp_stdin", False) or not sys.stdin.isatty():
+        mdp = sys.stdin.readline().rstrip("\n")
+    else:
+        mdp = getpass.getpass("  Mot de passe de l'enquête : ")
+        if confirmer and getpass.getpass("  Confirmez : ") != mdp:
+            erreur("Les deux mots de passe diffèrent.")
+    if not mdp:
+        erreur("Mot de passe vide.")
+    if confirmer and len(mdp) < 10:
+        erreur("Mot de passe trop court : 10 caractères minimum (une phrase de passe est idéale).")
+    return mdp
+
+
+def allow_other_actif():
+    try:
+        return any(l.strip() == "user_allow_other" for l in open("/etc/fuse.conf", encoding="utf-8"))
+    except OSError:
+        return False
+
+
+def _gocryptfs():
+    g = shutil.which("gocryptfs")
+    if not g:
+        erreur("gocryptfs n'est pas installé : sudo apt install gocryptfs")
+    return g
+
+
+def creer_coffre(s, nom, mdp):
+    chiffre, clair = dossier_coffres() / s, racine() / s
+    chiffre.mkdir(parents=True)
+    os.chmod(dossier_coffres(), 0o700)
+    r = subprocess.run([_gocryptfs(), "-init", "-q", str(chiffre)], input=mdp + "\n", capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        shutil.rmtree(chiffre, ignore_errors=True)
+        erreur(f"Création du coffre impossible : {r.stderr.strip() or r.stdout.strip()}")
+    cle = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{8}){7}", r.stdout + r.stderr)
+    (dossier_coffres() / f"{s}.json").write_text(json.dumps({"slug": s, "nom": nom, "chiffree": True,
+                                                              "couleur": None}, ensure_ascii=False), encoding="utf-8")
+    clair.mkdir(parents=True, exist_ok=True)
+    monter_coffre(s, mdp)
+    os.chmod(clair, 0o700)
+    ok("Coffre chiffré créé (gocryptfs, AES-256-GCM).")
+    if cle:
+        print(coul("  Clé de secours (seul moyen de récupérer l'enquête si vous perdez le mot de passe) :", "33"))
+        print(f"    {cle.group(0)}")
+        print("  → Rangez-la dans KeePassXC, puis effacez ce terminal. Elle ne sera plus jamais affichée.")
+
+
+def monter_coffre(s, mdp):
+    if est_montee(s):
+        return
+    clair = racine() / s
+    clair.mkdir(parents=True, exist_ok=True)
+    if any(clair.iterdir()):
+        erreur(f"Le point de montage {clair} n'est pas vide : déverrouillage refusé.")
+    opts = ["-allow_other"] if allow_other_actif() else []   # nécessaire pour le bac à sable firejail
+    r = subprocess.run([_gocryptfs(), "-q"] + opts + [str(dossier_coffres() / s), str(clair)],
+                       input=mdp + "\n", capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        msg = (r.stderr + r.stdout).strip()
+        erreur("Mot de passe incorrect." if "password" in msg.lower() or r.returncode == 12 else f"Déverrouillage impossible : {msg}")
+
+
+def demonter_coffre(s, paresseux=False):
+    if not est_montee(s):
+        return True
+    outil = shutil.which("fusermount3") or shutil.which("fusermount") or "fusermount"
+    for _ in range(5):
+        r = subprocess.run([outil, "-u"] + (["-z"] if paresseux else []) + [str(racine() / s)], capture_output=True, text=True, errors="replace")
+        if r.returncode == 0:
+            return True
+        time.sleep(1)
+    avert(f"Verrouillage impossible : des fichiers de l'enquête sont encore ouverts ({r.stderr.strip()}). "
+          "Fermez le navigateur et les fichiers ouverts, puis : enquete verrouiller " + s)
+    return False
+
+
+def cmd_deverrouiller(a):
+    s = slug(a.nom)
+    if not est_chiffree(s):
+        erreur("Cette enquête n'est pas chiffrée.")
+    if est_montee(s):
+        info("Déjà déverrouillée.")
+        return
+    monter_coffre(s, lire_mdp(a))
+    journal(racine() / s, "Coffre déverrouillé.")
+    ok(f"Enquête « {s} » déverrouillée.")
+
+
+def cmd_verrouiller(a):
+    cibles = [e["slug"] for e in index_coffres() if est_montee(e["slug"])] if a.tout else [slug(a.nom or "")]
+    if not a.tout and not a.nom:
+        erreur("Précisez l'enquête, ou --tout.")
+    act = (active() or {}).get("slug")
+    for s in cibles:
+        if not est_chiffree(s):
+            avert(f"« {s} » n'est pas chiffrée.")
+            continue
+        if not est_montee(s):
+            continue
+        if s == act:
+            fermer_navigateur(s)
+            ACTIVE_FILE.unlink(missing_ok=True)
+            journal(racine() / s, "PANIQUE : session coupée et enquête verrouillée." if a.panique
+                    else "Session fermée par verrouillage.")
+            time.sleep(0.5)
+        elif a.panique:
+            journal(racine() / s, "PANIQUE : enquête verrouillée.")
+        if demonter_coffre(s, paresseux=a.panique):
+            ok(f"« {s} » verrouillée.")
+    if a.panique:
+        ACTIVE_FILE.unlink(missing_ok=True)
+
+
+def cmd_chiffrer(a):
+    """Convertit une enquête en clair en enquête chiffrée."""
+    d, meta = charger_meta(a.nom)
+    s = meta["slug"]
+    if est_chiffree(s):
+        erreur("Cette enquête est déjà chiffrée.")
+    if (active() or {}).get("slug") == s:
+        erreur("Fermez d'abord la session : enquete fermer")
+    mdp = lire_mdp(a, confirmer=True)
+    temp = dossier_coffres() / f".migration-{s}"
+    chiffre = dossier_coffres() / s
+    chiffre.mkdir(parents=True)
+    r = subprocess.run([_gocryptfs(), "-init", "-q", str(chiffre)], input=mdp + "\n", capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        shutil.rmtree(chiffre, ignore_errors=True)
+        erreur(f"Création du coffre impossible : {r.stderr.strip()}")
+    cle = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{8}){7}", r.stdout + r.stderr)
+    temp.mkdir()
+    r = subprocess.run([_gocryptfs(), "-q", str(chiffre), str(temp)], input=mdp + "\n", capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        erreur(f"Montage impossible : {r.stderr.strip()}")
+    info("Copie des données dans le coffre…")
+    shutil.copytree(d, temp, dirs_exist_ok=True, symlinks=True)
+    os.chmod(temp, 0o700)
+    erreurs = [p.relative_to(d) for p in d.rglob("*") if p.is_file() and not p.is_symlink()
+               and (not (temp / p.relative_to(d)).is_file() or sha256_fichier(p) != sha256_fichier(temp / p.relative_to(d)))]
+    outil = shutil.which("fusermount3") or shutil.which("fusermount") or "fusermount"
+    subprocess.run([outil, "-u", str(temp)], capture_output=True)
+    temp.rmdir()
+    if erreurs:
+        erreur(f"Copie incomplète ({len(erreurs)} fichier(s)) : enquête laissée en clair, coffre à supprimer : {chiffre}")
+    meta["chiffree"] = True
+    ancien = d.with_name(f".{s}.en-clair-a-supprimer")
+    d.rename(ancien)
+    (dossier_coffres() / f"{s}.json").write_text(json.dumps({"slug": s, "nom": meta["nom"], "chiffree": True,
+                                                              "couleur": meta.get("couleur")}, ensure_ascii=False),
+                                                 encoding="utf-8")
+    monter_coffre(s, mdp)
+    sauver_meta(d, meta)
+    journal(d, "Enquête convertie en enquête chiffrée.")
+    shutil.rmtree(ancien)
+    ok("Enquête chiffrée. L'ancienne copie en clair a été supprimée.")
+    avert("Sur un disque SSD ou virtuel, des traces de l'ancienne copie peuvent subsister dans l'espace libre "
+          "(preparer-image.sh le remplit de zéros ; sinon, chiffrez aussi le disque).")
+    if cle:
+        print(coul("  Clé de secours (à ranger dans KeePassXC) :", "33") + f"\n    {cle.group(0)}")
+
+
+# --------------------------------------------------------------------------- bac à sable des outils de scan
+def bac_a_sable(dossier, fichier=None):
+    """Préfixe firejail : l'outil ne voit de votre dossier personnel que ses propres fichiers et le dossier du scan."""
+    mode = CFG.get("bac_a_sable_outils", "auto")
+    if mode in (False, "non") or not shutil.which("firejail"):
+        return []
+    h = Path.home()
+    opts = ["firejail", "--quiet", "--noprofile", "--caps.drop=all", "--nonewprivs", "--noroot", "--seccomp",
+            "--nogroups", "--nosound", "--no3d", "--private-tmp", "--private-dev", "--disable-mnt"]
+    for rel in (".local/bin", ".local/share/pipx", ".local/pipx", ".local/share/uv", ".malfrats", ".config/h8mail",
+                ".maigret", ".config/gallery-dl", ".config/instaloader", ".shodan", ".config/censys"):
+        if (h / rel).exists():
+            opts.append(f"--whitelist={h / rel}")
+    if (h / ".local").exists():
+        opts.append(f"--read-only={h / '.local'}")
+    opts.append(f"--whitelist={dossier}")
+    if fichier:
+        opts.append(f"--whitelist={fichier}")
+    return opts
+
+
+# --------------------------------------------------------------------------- santé des outils
+SANTE = [
+    ("Pseudos", "sherlock", ["sherlock", "--version"]), ("Pseudos", "maigret", ["maigret", "--version"]),
+    ("Pseudos", "socialscan", ["socialscan", "--help"]), ("Pseudos", "social-analyzer", ["social-analyzer", "--help"]),
+    ("E-mails", "holehe", ["holehe", "--help"]), ("E-mails", "h8mail", ["h8mail", "--help"]),
+    ("E-mails", "ghunt", ["ghunt", "--help"]),
+    ("Téléphones", "phoneinfoga", ["phoneinfoga", "version"]), ("Téléphones", "ignorant", ["ignorant", "--help"]),
+    ("Réseaux sociaux", "instaloader", ["instaloader", "--version"]), ("Réseaux sociaux", "toutatis", ["toutatis", "--help"]),
+    ("Réseaux sociaux", "gallery-dl", ["gallery-dl", "--version"]), ("Réseaux sociaux", "yt-dlp", ["yt-dlp", "--version"]),
+    ("Domaines", "theHarvester", ["theHarvester", "--help"]), ("Domaines", "subfinder", ["subfinder", "-version"]),
+    ("Domaines", "amass", ["amass", "-version"]), ("Domaines", "dnstwist", ["dnstwist", "--help"]),
+    ("Domaines", "dnsrecon", ["dnsrecon", "--help"]), ("Domaines", "whatweb", ["whatweb", "--version"]),
+    ("Domaines", "recon-ng", ["recon-ng", "--version"]), ("Domaines", "spiderfoot", ["spiderfoot", "--help"]),
+    ("Domaines", "shodan", ["shodan", "--help"]), ("Domaines", "censys", ["censys", "--help"]),
+    ("Domaines", "whois", ["whois", "--version"]), ("Domaines", "dig", ["dig", "-v"]),
+    ("Archives", "waybackpy", ["waybackpy", "--version"]), ("Archives", "waymore", ["waymore", "--help"]),
+    ("Archives", "gau", ["gau", "--version"]),
+    ("Médias", "exiftool", ["exiftool", "-ver"]), ("Médias", "tesseract", ["tesseract", "--version"]),
+    ("Médias", "ffmpeg", ["ffmpeg", "-version"]), ("Médias", "flameshot", ["flameshot", "--version"]),
+    ("Sécurité", "firejail", ["firejail", "--version"]), ("Sécurité", "gocryptfs", ["gocryptfs", "-version"]),
+    ("Sécurité", "keepassxc", ["keepassxc-cli", "--version"]),
+]
+FICHIER_SANTE = STATE_DIR / "sante.json"
+
+
+def tester_outil(entree):
+    cat, nom, cmd = entree
+    if not shutil.which(cmd[0]):
+        return {"categorie": cat, "nom": nom, "etat": "absent", "detail": "non installé"}
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=40, stdin=subprocess.DEVNULL)
+        sortie = (r.stdout + "\n" + r.stderr).strip()
+        casse = any(x in sortie for x in ("Traceback (most recent call last)", "ModuleNotFoundError", "ImportError",
+                                          "SyntaxError", "cannot execute", "error while loading shared"))
+        if r.returncode in (0, 1, 2) and sortie and not casse:
+            ligne = next((l.strip() for l in sortie.splitlines() if re.search(r"\d+\.\d+", l)), "")
+            return {"categorie": cat, "nom": nom, "etat": "ok", "detail": ligne[:70]}
+        derniere = [l for l in sortie.splitlines() if l.strip()][-1:] or [f"code {r.returncode}"]
+        return {"categorie": cat, "nom": nom, "etat": "erreur", "detail": derniere[0][:120]}
+    except subprocess.TimeoutExpired:
+        return {"categorie": cat, "nom": nom, "etat": "erreur", "detail": "ne répond pas (40 s)"}
+
+
+def lire_sante():
+    try:
+        return json.loads(FICHIER_SANTE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def cmd_outils(_a):
+    print(coul("Santé des outils", "1") + "  (test de lancement de chaque outil)")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        res = list(ex.map(tester_outil, SANTE))
+    teintes = {"ok": "32", "absent": "33", "erreur": "31"}
+    cat = None
+    for r in res:
+        if r["categorie"] != cat:
+            cat = r["categorie"]
+            print(coul(f"\n  {cat}", "1"))
+        print(f"    {coul(r['etat'].upper().ljust(7), teintes[r['etat']])} {r['nom']:<18} {r['detail']}")
+    n = {k: sum(1 for r in res if r["etat"] == k) for k in teintes}
+    print(f"\n  {n['ok']} opérationnel(s), {n['erreur']} en erreur, {n['absent']} absent(s).")
+    if n["erreur"] or n["absent"]:
+        print("  Réparer : sudo kitsune-maj   (ou sudo bash install.sh pour les absents)")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    FICHIER_SANTE.write_text(json.dumps({"date": horodatage(), "resultats": res}, ensure_ascii=False), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- fiches cibles et carte
+def fiches_cibles(d):
+    """Une fiche par piste racine : tout ce qui en découle, regroupé par type, avec chronologie et preuves liées."""
+    sels = selecteurs(d)
+    ids = {x["id"] for x in sels}
+    enfants = {}
+    for x in sels:
+        enfants.setdefault(x["lie_a"] if x["lie_a"] in ids else "", []).append(x)
+    chrono, preuves = lire_csv(d / "chronologie.csv"), registre_lignes(d)
+    fiches = []
+    for r in enfants.get("", []):
+        if r["statut"] == "ecarte":
+            continue
+        membres, file_ = [], [r]
+        while file_:
+            x = file_.pop(0)
+            membres.append(x)
+            file_ += enfants.get(x["id"], [])
+        actifs = [m for m in membres if m["statut"] != "ecarte"]
+        valeurs = [m["valeur"].lower() for m in actifs if len(m["valeur"]) >= 4]
+        slugs_ = [slug(m["valeur"])[:40] for m in actifs if len(slug(m["valeur"])) >= 4]
+        groupes = {}
+        for m in actifs[1:]:
+            groupes.setdefault(m["type"], []).append(m)
+        evts = [c for c in chrono if any(v in (c["evenement"] + " " + c["source"]).lower() for v in valeurs)]
+        prv = [{"fichier": p["fichier"], "sha256": p["sha256"], "source": p["source"], "horodatage": p["horodatage_utc"]}
+               for p in preuves if any(v in (p["source"] + " " + p["note"]).lower() for v in valeurs)
+               or any(sl in p["fichier"] for sl in slugs_)]
+        fiches.append({"racine": r, "groupes": groupes, "chronologie": evts, "preuves": prv[:300],
+                       "ecartes": [m for m in membres if m["statut"] == "ecarte"], "total": len(actifs)})
+    return fiches
+
+
+RE_COORD = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+
+
+def points_carte(d):
+    pts = []
+    for x in selecteurs(d):
+        m = RE_COORD.match(x["valeur"]) if x["type"] == "coordonnees" else None
+        if m:
+            lat, lon = float(m.group(1)), float(m.group(2))
+            if -90 <= lat <= 90 and -180 <= lon <= 180:
+                pts.append({"id": x["id"], "lat": lat, "lon": lon, "source": x["source"], "note": x["note"],
+                            "statut": x["statut"]})
+    return pts
 
 
 # --------------------------------------------------------------------------- extraction des pistes
@@ -1472,7 +1865,7 @@ def generer_dot(d, meta):
 def dot_vers_svg(dot):
     if not shutil.which("dot"):
         return None
-    r = subprocess.run(["dot", "-Tsvg"], input=dot, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["dot", "-Tsvg"], input=dot, capture_output=True, text=True, errors="replace", timeout=60)
     if r.returncode != 0:
         return None
     return r.stdout[r.stdout.find("<svg"):]
@@ -1492,6 +1885,24 @@ def cmd_graphe(a):
 
 
 # --------------------------------------------------------------------------- rapport
+def section_fiches(d, e):
+    fiches = [f for f in fiches_cibles(d) if f["total"] > 1]
+    if not fiches:
+        return ""
+    noms = {"pseudo": "Pseudos", "email": "E-mails", "telephone": "Téléphones", "url": "Comptes et pages",
+            "domaine": "Domaines", "ip": "Adresses IP", "personne": "Personnes", "organisation": "Organisations",
+            "image": "Images", "adresse": "Adresses", "coordonnees": "Coordonnées", "autre": "Autres"}
+    out = ["<h2>Fiches cibles</h2>"]
+    for f in fiches:
+        r = f["racine"]
+        out.append(f"<h3>{e(r['type'])} : {e(r['valeur'])}</h3><table>")
+        for t, ms in f["groupes"].items():
+            out.append(f"<tr><th style='width:22%'>{e(noms.get(t, t))}</th><td>"
+                       + "<br>".join(f"{e(m['valeur'])} <span class='meta'>({e(STATUTS.get(m['statut'], m['statut']))})</span>"
+                                     for m in ms) + "</td></tr>")
+        out.append(f"<tr><th>Chronologie liée</th><td>{len(f['chronologie'])} événement(s)</td></tr>"
+                   f"<tr><th>Preuves liées</th><td>{len(f['preuves'])} élément(s)</td></tr></table>")
+    return "\n".join(out)
 def cmd_rapport(a):
     d, meta = resoudre(a.enquete)
     e = html.escape
@@ -1546,6 +1957,7 @@ ul li input{{display:none}}
 <p class="meta">Rapport d'enquête OSINT · {e(TYPES.get(meta['type'], meta['type']))} · ouverte le {e(meta['cree_le'])}
 · rapport généré le {horodatage()}</p></div><div class="marque">{logo_html(40)}KITSUNE</div></header>
 <h2>Synthèse et notes</h2>{notes_html}
+{section_fiches(d, e)}
 <h2>Sélecteurs et liens</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}
 <h2>Chronologie</h2>{t_chr}
 <h2>Registre des preuves</h2>{integrite}{t_pre}
@@ -1694,6 +2106,9 @@ def main():
     s.add_argument("--fuseau")
     s.add_argument("--couleur", choices=list(COULEURS))
     s.add_argument("-s", "--selecteur", help="sélecteur de départ (pseudo, e-mail, domaine…)")
+    s.add_argument("--chiffrer", action="store_true", default=None, help="enquête chiffrée (coffre gocryptfs, mot de passe)")
+    s.add_argument("--en-clair", dest="chiffrer", action="store_false", help="ne pas chiffrer (si le chiffrement est le défaut)")
+    s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
 
     s = sub("ouvrir", cmd_ouvrir, "contrôler puis ouvrir le navigateur de l'enquête", ("open",))
     s.add_argument("nom")
@@ -1702,8 +2117,21 @@ def main():
     s.add_argument("--sans-firejail", action="store_true", help="ne pas isoler le navigateur")
     s.add_argument("--forcer", action="store_true", help="passer outre un contrôle bloquant (consigné)")
     s.add_argument("--essai", action="store_true", help="tout préparer sans lancer le navigateur")
+    s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
 
-    sub("fermer", cmd_fermer, "clore la session de l'enquête active", ("close",))
+    s = sub("fermer", cmd_fermer, "clore la session de l'enquête active (et la verrouiller si elle est chiffrée)", ("close",))
+    s.add_argument("--garder-ouverte", action="store_true", help="ne pas verrouiller l'enquête chiffrée")
+
+    s = sub("deverrouiller", cmd_deverrouiller, "déverrouiller une enquête chiffrée", ("unlock",))
+    s.add_argument("nom")
+    s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
+    s = sub("verrouiller", cmd_verrouiller, "verrouiller une enquête chiffrée (ou --tout)", ("lock",))
+    s.add_argument("nom", nargs="?")
+    s.add_argument("--tout", action="store_true")
+    s.add_argument("--panique", action="store_true", help=argparse.SUPPRESS)
+    s = sub("chiffrer", cmd_chiffrer, "convertir une enquête en clair en enquête chiffrée", ("encrypt",))
+    s.add_argument("nom")
+    s.add_argument("--mdp-stdin", action="store_true", help=argparse.SUPPRESS)
     sub("liste", cmd_liste, "lister les enquêtes", ("ls",))
     sub("statut", cmd_statut, "enquête active, VPN et IP de sortie", ("status",))
 
@@ -1784,6 +2212,8 @@ def main():
     sub("diagnostic", cmd_diagnostic, "contrôler l'anonymat du poste (VPN, IP, DNS, IPv6, kill-switch…)", ("diag",))
     sub("demo", cmd_demo, "créer une enquête de démonstration complète")
     sub("aide", cmd_aide, "ouvrir le guide utilisateur", ("help-guide",))
+
+    sub("outils", cmd_outils, "tester que chaque outil OSINT se lance encore (santé des outils)", ("sante",))
 
     s = sub("extraire", cmd_extraire, "repérer les nouvelles pistes dans un scan ou une capture")
     s.add_argument("chemin", nargs="?", help="dossier du scan ou de la capture (défaut : dernier scan)")

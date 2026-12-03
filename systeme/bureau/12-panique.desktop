@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PANIQUE
+Comment=Ferme les navigateurs d'enquête, verrouille les enquêtes chiffrées et l'écran (Ctrl+Alt+P)
+Exec=kitsune-panique
+Icon=process-stop
+Terminal=false
+X-Kitsune=true

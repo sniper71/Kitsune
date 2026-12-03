@@ -32,6 +32,11 @@ for f in "$SRC"/*.desktop; do
   command -v gio >/dev/null 2>&1 && \
     gio set "$n" metadata::xfce-exe-checksum "$(sha256sum "$n" | cut -d' ' -f1)" 2>/dev/null
 done
+# Ctrl+Alt+P → bouton panique (Xfce)
+if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-panique >/dev/null 2>&1; then
+  xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>p" -n -t string -s kitsune-panique 2>/dev/null \
+    || xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Alt>p" -s kitsune-panique 2>/dev/null
+fi
 # Touche Impr. écran → capture versée aux preuves (Xfce)
 if command -v xfconf-query >/dev/null 2>&1 && command -v kitsune-capture >/dev/null 2>&1; then
   xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/Print" -n -t string -s kitsune-capture 2>/dev/null \

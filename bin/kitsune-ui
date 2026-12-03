@@ -54,7 +54,7 @@ TACHES = {}
 VERROU = threading.Lock()
 
 
-def lancer_tache(args, titre):
+def lancer_tache(args, titre, entree=None):
     """Exécute `enquete ARGS` dans un fil séparé ; la sortie est consultable au fil de l'eau."""
     tid = secrets.token_hex(6)
     t = {"id": tid, "titre": titre, "lignes": [], "fini": False, "code": None, "debut": time.time()}
@@ -63,9 +63,13 @@ def lancer_tache(args, titre):
 
     def travail():
         try:
-            p = subprocess.Popen([sys.executable, str(ENQUETE)] + args, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+            p = subprocess.Popen([sys.executable, str(ENQUETE)] + args,
+                                 stdin=subprocess.PIPE if entree else subprocess.DEVNULL,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1,
                                  env=dict(os.environ, PYTHONUNBUFFERED="1"))
+            if entree:
+                p.stdin.write(entree)
+                p.stdin.close()
             for ligne in p.stdout:
                 t["lignes"].append(ligne.rstrip("\n"))
             t["code"] = p.wait()
@@ -82,9 +86,9 @@ def lancer_tache(args, titre):
     return tid
 
 
-def executer(args, delai=120):
-    r = subprocess.run([sys.executable, str(ENQUETE)] + args, stdin=subprocess.DEVNULL,
-                       capture_output=True, text=True, timeout=delai)
+def executer(args, delai=120, entree=None):
+    r = subprocess.run([sys.executable, str(ENQUETE)] + args, input=entree if entree else "",
+                       capture_output=True, text=True, errors="replace", timeout=delai)
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
@@ -105,7 +109,14 @@ def liste_enquetes():
             "cree_le": m.get("cree_le"), "description": m.get("description"),
             "pistes": sum(1 for s in sels if s["statut"] in ("a_explorer", "en_cours")),
             "preuves": len(E.registre_lignes(d)), "active": m["slug"] == act,
+            "chiffree": E.est_chiffree(m["slug"]), "verrouillee": False,
         })
+    for c in E.index_coffres():
+        if E.coffre_verrouille(c["slug"]):
+            res.append({"slug": c["slug"], "nom": c.get("nom") or c["slug"], "type": "", "statut": "verrouillee",
+                        "persona": None, "pays": None, "couleur": E.COULEURS.get(c.get("couleur") or "", "#666"),
+                        "pistes": 0, "preuves": 0, "active": False, "chiffree": True, "verrouillee": True})
+    res.sort(key=lambda x: x["nom"].lower())
     return res
 
 
@@ -117,6 +128,10 @@ def fichiers(dossier, base):
 
 
 def detail_enquete(slug):
+    if E.coffre_verrouille(slug):
+        c = next((x for x in E.index_coffres() if x["slug"] == slug), {"slug": slug})
+        return {"verrouillee": True, "meta": {"slug": slug, "nom": c.get("nom") or slug,
+                                              "couleur_hex": E.COULEURS.get(c.get("couleur") or "", "#666")}}
     d = E.racine() / slug
     meta = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
     scans = []
@@ -146,6 +161,8 @@ def detail_enquete(slug):
         "scans": scans, "captures": captures, "rapports": rapports,
         "telechargements": [f.relative_to(d).as_posix() for f in E.telechargements_non_enregistres(d)],
         "types_scan": list(E.SCANS), "types_selecteur": E.SEL_TYPES, "statuts": E.STATUTS,
+        "verrouillee": False, "chiffree": E.est_chiffree(slug),
+        "fiches": E.fiches_cibles(d), "points": E.points_carte(d),
         "dossier": str(d),
     }
 
@@ -159,6 +176,8 @@ def etat_general():
         "types": E.TYPES, "couleurs": list(E.COULEURS),
         "checklist": E.CHECKLIST_SESSION,
         "racine": str(E.racine()),
+        "chiffrement_disponible": shutil.which("gocryptfs") is not None,
+        "sante": E.lire_sante(),
     }
 
 
@@ -217,7 +236,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}") if n else {}
 
     def _slug(self, s):
-        if not SLUG_RE.match(s or "") or not (E.racine() / s / "enquete.json").is_file():
+        if not SLUG_RE.match(s or "") or not ((E.racine() / s / "enquete.json").is_file() or E.est_chiffree(s)):
             raise LookupError("enquête inconnue")
         return s
 
@@ -245,7 +264,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             page = PAGE.read_text(encoding="utf-8").replace("{{JETON}}", self.server.jeton)
             return self._envoyer(200, page, "text/html; charset=utf-8", {
                 "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-                                           "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                                           "style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; "
                                            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"})
 
         if chemin == "/logo.png":
@@ -337,13 +356,28 @@ class Gestionnaire(BaseHTTPRequestHandler):
                         "-s", b.get("selecteur") or "", "--empreinte", b.get("empreinte") or "uniforme"]
                 if b.get("empreinte") == "persona":
                     args += ["--langue", b.get("langue") or "fr-FR", "--fuseau", b.get("fuseau") or "Europe/Paris"]
+                entree = None
+                if b.get("chiffrer"):
+                    if len(b.get("mdp") or "") < 10:
+                        return self._erreur("mot de passe trop court (10 caractères minimum)")
+                    args += ["--chiffrer", "--mdp-stdin"]
+                    entree = b["mdp"] + "\n"
+                else:
+                    args += ["--en-clair"]
                 avant = {p.name for p in E.racine().iterdir()} if E.racine().is_dir() else set()
-                code, sortie = executer(args)
-                nouveau = sorted({p.name for p in E.racine().iterdir()} - avant)
+                code, sortie = executer(args, entree=entree)
+                nouveau = sorted(n for n in {p.name for p in E.racine().iterdir()} - avant if n[0] not in "._")
                 return self._json({"code": code, "sortie": sortie, "slug": nouveau[0] if nouveau else None},
                                   200 if code == 0 else 400)
             if chemin == "/api/demo":
                 return self._json({"tache": lancer_tache(["demo"], "Enquête de démonstration")})
+            if chemin == "/api/panique":
+                self._json({"ok": True})
+                subprocess.Popen(["kitsune-panique"], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+            if chemin == "/api/outils":
+                return self._json({"tache": lancer_tache(["outils"], "Santé des outils")})
             if chemin == "/api/diagnostic":
                 return self._json({"tache": lancer_tache(["diagnostic"], "Diagnostic d'anonymat")})
             if chemin == "/api/fermer":
@@ -360,6 +394,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
             b = self._corps_json()
             e = ["-e", slug]
+            if action == "deverrouiller":
+                code, sortie = executer(["deverrouiller", slug, "--mdp-stdin"], entree=(b.get("mdp") or "") + "\n")
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "verrouiller":
+                code, sortie = executer(["verrouiller", slug])
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "chiffrer":
+                if len(b.get("mdp") or "") < 10:
+                    return self._erreur("mot de passe trop court (10 caractères minimum)")
+                return self._json({"tache": lancer_tache(["chiffrer", slug, "--mdp-stdin"], "Chiffrement de l'enquête",
+                                                         entree=b["mdp"] + "\n")})
+            if E.coffre_verrouille(slug):
+                return self._erreur("enquête verrouillée : déverrouillez-la d'abord", 423)
             if action == "ouvrir":
                 args = ["ouvrir", slug, "-y"] + (["--forcer"] if b.get("forcer") else []) \
                        + (["--sans-vpn"] if b.get("sans_vpn") else [])

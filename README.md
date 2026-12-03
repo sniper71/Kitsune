@@ -24,6 +24,11 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Une seule enquête ouverte à la fois.
 - Kill-switch nftables : rien ne sort hors VPN.
 
+**Sécurité des données**
+- **Enquêtes chiffrées** (gocryptfs, AES-256) : chaque enquête peut être rangée dans un coffre, verrouillé à chaque fermeture de session. Une clé de secours est affichée une seule fois à la création. `enquete deverrouiller`, `verrouiller`, `chiffrer` (conversion d'une enquête existante).
+- **Bouton panique** (Ctrl+Alt+P, icône PANIQUE, bouton de l'interface) : ferme tous les navigateurs d'enquête, arrête l'interface, verrouille toutes les enquêtes chiffrées, vide le presse-papiers et verrouille l'écran.
+- **Outils enfermés** : chaque outil de scan tourne dans un bac à sable firejail (aucun privilège, seccomp). De votre dossier personnel, il ne voit que ses propres fichiers et le dossier du scan.
+
 **Garde-fous**
 - **Surveillance du VPN** : pendant une session, si le tunnel tombe, le navigateur de l'enquête est fermé immédiatement, avec une alerte et une entrée au journal.
 - Bandeau de couleur dans le navigateur : nom de l'enquête, persona, pays.
@@ -37,6 +42,11 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Tableau de bord à l'ouverture du navigateur : fiche de l'enquête, méthode avec cases à cocher, pistes, ressources.
 - **Lanceur de recherches** : vous tapez un pseudo, un e-mail, un domaine… et vous obtenez d'un coup 5 à 10 recherches prêtes à cliquer (dorks Google, plateformes, registres).
 - 9 guides : méthodologie, OPSEC, personne, pseudo, e-mail, téléphone, domaine, image, organisation. Plus une checklist OPSEC interactive.
+
+**Analyse**
+- **Fiches cibles** : pour chaque piste de départ, tout ce qui en découle, regroupé par type, avec la chronologie et les preuves liées. Dans l'interface et dans le rapport.
+- **Carte des lieux** : les coordonnées GPS des photos s'ajoutent automatiquement aux pistes. La carte (tuiles OpenStreetMap) ne se charge qu'à la demande.
+- **Santé des outils** (`enquete outils`, panneau de l'accueil) : quels outils fonctionnent encore. Mis à jour par `kitsune-maj`.
 
 **Automatisation**
 - **Pistes détectées automatiquement** : après chaque scan ou capture, Kitsune repère les e-mails, pseudos (profils), téléphones, sous-domaines et URL encore inconnus, et les propose en un clic (`enquete extraire`, ou « Pistes détectées » dans l'interface).
@@ -54,7 +64,7 @@ enquete demo          ← pour tout découvrir en 10 secondes   (« kitsune » m
 - Archive finale chiffrée (GPG AES-256).
 
 **Bureau prêt à l'emploi**
-- Raccourcis sur le bureau : Nouvelle enquête, Ouvrir une enquête, Mes enquêtes, Diagnostic, Boîte à outils, Tor Browser, Coffre de mots de passe, Capture d'écran, Assistant de configuration, Mise à jour, Guide utilisateur.
+- Raccourcis sur le bureau : Kitsune (interface), Nouvelle enquête, Ouvrir une enquête, Mes enquêtes, Diagnostic, Boîte à outils, Tor Browser, Coffre de mots de passe, Capture d'écran, Assistant de configuration, Mise à jour, Guide utilisateur, PANIQUE.
 
 **Une cinquantaine d'outils**, présentés dans `enquete guide outils` (ou le raccourci « Boîte à outils ») :
 - pseudos : Sherlock, Maigret, socialscan, social-analyzer ;
@@ -141,6 +151,10 @@ enquete archiver dupont-fraude --chiffrer
 | `pistes [--tout]` · `marquer ID STATUT` | suivre les pistes (à explorer, en cours, exploré, écarté) |
 | `scan TYPE VALEUR` | lancer les outils adaptés, ranger et hacher les résultats |
 | `extraire [DOSSIER] [--ajouter]` | repérer les nouvelles pistes dans un scan ou une capture |
+| `nouvelle NOM --chiffrer` | créer une enquête chiffrée (mot de passe demandé) |
+| `deverrouiller NOM` · `verrouiller NOM\|--tout` | ouvrir / refermer le coffre d'une enquête chiffrée |
+| `chiffrer NOM` | convertir une enquête en clair en enquête chiffrée |
+| `outils` | santé des outils OSINT |
 | `chrono [DATE "événement"]` | lister ou compléter la chronologie |
 | `graphe` · `rapport [--avec-opsec] [--ouvrir]` | graphe des liens · rapport HTML |
 | `note "texte"` | ligne de journal horodatée |
@@ -153,7 +167,7 @@ enquete archiver dupont-fraude --chiffrer
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 
-Autres commandes du poste : `kitsune-ui` (interface), `kitsune-capture` (capture vers les preuves), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
+Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour), `sudo kitsune-killswitch on|off|status`.
 
 ## Structure d'une enquête
 
@@ -180,6 +194,8 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-capture` (capture
 - `~/.config/kitsune/config.json` : dossier des enquêtes, service de vérification d'IP, noms d'interfaces VPN, VPN obligatoire ou non, firejail.
 
 ## Limites à connaître
+- **Enquêtes chiffrées** : un mot de passe oublié sans la clé de secours rend l'enquête irrécupérable. Pour que le bac à sable du navigateur accède à un coffre déverrouillé, `install.sh` active `user_allow_other` dans `/etc/fuse.conf`. gocryptfs applique alors les droits des fichiers : les autres comptes ne peuvent pas les lire, mais root le peut.
+- **Bac à sable des outils** : si firejail refuse de démarrer dans un environnement particulier, l'outil est relancé sans bac à sable. Kitsune l'affiche, et l'inscrit dans la sortie du scan.
 - L'outil prévient beaucoup d'erreurs, **pas toutes** : se connecter à un compte personnel reste possible.
 - Les scans interrogent les plateformes depuis votre IP de sortie (VPN). `enquete capture` contacte directement le site visé.
 - Dans une VM en NAT, l'adresse MAC visible sur le réseau local est celle de l'hôte.

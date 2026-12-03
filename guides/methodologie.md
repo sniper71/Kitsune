@@ -7,7 +7,7 @@
 - [ ] Le niveau de discrétion est choisi : passif strict (on ne touche pas aux serveurs de la cible) ou semi-passif
 
 ## 2. Préparer l'environnement
-1. `enquete nouvelle NOM` : une enquête = un dossier, un profil navigateur, une persona, une sortie VPN.
+1. `enquete nouvelle NOM --chiffrer` : une enquête = un dossier chiffré, un profil navigateur, une persona, une sortie VPN.
 2. Persona : créée et « vieillie » AVANT l'enquête, jamais reliée à votre identité réelle ni à une autre enquête.
 3. `enquete checklist` au moins une fois par enquête.
 4. `enquete ouvrir NOM` à chaque session : contrôles VPN/pays, puis navigateur isolé.
@@ -32,6 +32,7 @@
 ## 5. Documenter et restituer
 - Séparer clairement faits confirmés, hypothèses et pistes abandonnées
 - Chaque fait du rapport renvoie à une preuve du registre (nom de fichier + SHA-256)
+- Les « Fiches cibles » du rapport regroupent tout ce qui se rattache à chaque point de départ : relisez-les, elles révèlent les rattachements fragiles
 - `enquete verifier` avant de livrer : le registre doit être intègre
 - `enquete archiver NOM --chiffrer` en fin d'enquête
 

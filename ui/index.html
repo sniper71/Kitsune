@@ -68,7 +68,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
 .champ{display:flex;flex-direction:column;gap:3px;flex:1;min-width:140px}
 .champ label{font-size:11.5px;color:var(--gris);text-transform:uppercase;letter-spacing:.06em}
-input[type=text],input[type=url],input[type=date],select,textarea{background:#0e1014;border:1px solid #2f323b;border-radius:7px;padding:7px 10px;width:100%}
+input[type=text],input[type=url],input[type=date],input[type=password],select,textarea{background:#0e1014;border:1px solid #2f323b;border-radius:7px;padding:7px 10px;width:100%}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--rouge);box-shadow:0 0 0 2px rgba(224,38,58,.2)}
 textarea{font-family:"DejaVu Sans Mono",monospace;font-size:13px;min-height:420px;resize:vertical;line-height:1.5}
 input[type=checkbox]{accent-color:var(--rouge);width:16px;height:16px}
@@ -101,6 +101,21 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 .toasts{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:20}
 .toast{background:var(--carte2);border:1px solid var(--bord);border-left:4px solid var(--vert);padding:10px 14px;border-radius:8px;max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .toast.err{border-left-color:var(--rouge)}
+.panique{background:#7a0d18;border:1px solid var(--rouge);color:#fff;font-weight:700;letter-spacing:.08em;border-radius:7px;padding:6px 14px;cursor:pointer}
+.panique:hover{background:var(--rouge)}
+.cadenas{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-left:4px;opacity:.85}
+.verrou{max-width:460px;margin:70px auto;text-align:center}
+.verrou svg{width:64px;height:64px;color:var(--rouge)}
+.cle{font-family:"DejaVu Sans Mono",monospace;background:#07080a;border:1px solid var(--jaune);border-radius:8px;padding:12px;word-break:break-all;color:var(--jaune);user-select:all}
+.fiche{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:16px 20px;margin-bottom:16px}
+.fiche h3{margin:0 0 4px} .fiche .groupe{margin:10px 0} .fiche .groupe b{color:var(--rouge2);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.etq{display:inline-block;margin:3px 4px 0 0;padding:2px 9px;border-radius:10px;background:var(--carte2);border:1px solid var(--bord);font-size:13px}
+.carte-geo{position:relative;height:480px;overflow:hidden;background:#1a1c22;border-radius:12px;border:1px solid var(--bord)}
+.carte-geo img{position:absolute;width:256px;height:256px;user-select:none}
+.repere{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--rouge);border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,.6)}
+.repere span{position:absolute;left:14px;top:-4px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:0 5px;border-radius:4px;white-space:nowrap}
+.attrib{position:absolute;right:4px;bottom:2px;font-size:10.5px;background:rgba(255,255,255,.8);color:#333;padding:0 4px;border-radius:3px}
+.sante td{padding:4px 8px} .et-ok{color:var(--vert)} .et-erreur{color:var(--rouge2)} .et-absent{color:var(--jaune)}
 </style>
 </head>
 <body>
@@ -108,6 +123,7 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
   <img src="/logo.png" alt=""><span class="marque">KITSUNE</span>
   <span id="puce-vpn" class="puce"></span><span id="puce-active"></span>
   <span class="esp"></span>
+  <button class="panique" onclick="panique()" title="Ferme tout, verrouille les enquêtes et l'écran (Ctrl+Alt+P)">PANIQUE</button>
   <button class="btn" onclick="diagnostic()">Diagnostic d'anonymat</button>
   <button class="btn" onclick="quitter()" title="Arrêter l'interface">Quitter</button>
 </div>
@@ -125,6 +141,9 @@ summary{cursor:pointer} details ul{margin:8px 0 2px;padding-left:18px}
 "use strict";
 const JETON = "{{JETON}}";
 const S = { etat: null, slug: null, d: null, onglet: "pistes" };
+const CADENAS = `<svg class="cadenas" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg>`;
+const LIB_TYPES = { pseudo: "Pseudos", email: "E-mails", telephone: "Téléphones", url: "Comptes et pages", domaine: "Domaines",
+  ip: "Adresses IP", personne: "Personnes", organisation: "Organisations", image: "Images", adresse: "Adresses", coordonnees: "Coordonnées", autre: "Autres" };
 const LIB_TYPES_SCAN = { pseudo: "Pseudo", email: "E-mail", telephone: "Téléphone", domaine: "Domaine", image: "Image", organisation: "Organisation" };
 
 /* ------------------------------------------------------------------ utilitaires */
@@ -201,12 +220,13 @@ function rendreListe() {
   $("liste").innerHTML = L.length ? L.map(e => `
     <div class="lien-enq ${e.slug === S.slug ? "sel" : ""}" onclick="choisir('${h(e.slug)}')">
       <span class="pt" style="background:${h(e.couleur)}"></span>
-      <span class="n">${h(e.nom)}<br><small>${h(e.type)}${e.statut === "archivee" ? " · archivée" : ""}</small></span>
+      <span class="n">${h(e.nom)}${e.chiffree ? CADENAS : ""}<br><small>${e.verrouillee ? "verrouillée" : h(e.type)}${e.statut === "archivee" ? " · archivée" : ""}</small></span>
       ${e.active ? '<span class="badge-act">OUVERTE</span>' : ""}
     </div>`).join("") : `<div class="vide" style="padding:10px">Aucune enquête</div>`;
 }
 function rendreContenu() {
   if (!S.slug || !S.d) return rendreAccueil();
+  if (S.d.verrouillee) return rendreVerrouillee();
   rendreEnquete();
 }
 
@@ -217,26 +237,55 @@ function rendreAccueil() {
     $("contenu").innerHTML = `<div class="heros"><img src="/logo.png" alt=""><h1>KITSUNE</h1>
       <p>Chaque enquête a son propre navigateur, sa persona, sa sortie VPN, son journal et ses preuves. Rien ne fuit de l'une à l'autre.</p>
       <button class="btn p" onclick="fenetreNouvelle()">Créer ma première enquête</button>
-      <button class="btn" onclick="tache(poste('/api/demo'))">Essayer l'enquête de démonstration</button></div>`;
+      <button class="btn" onclick="tache(poste('/api/demo'))">Essayer l'enquête de démonstration</button></div>
+      <div style="max-width:820px;margin:auto">${blocSante()}</div>`;
     return;
   }
   $("contenu").innerHTML = `<h2 style="margin-top:0">Mes enquêtes</h2>
     <div class="grille">${L.map(e => `
       <div class="carte clic" onclick="choisir('${h(e.slug)}')" style="border-top:3px solid ${h(e.couleur)}">
         <h3>${h(e.nom)} ${e.active ? '<span class="badge-act">OUVERTE</span>' : ""}</h3>
-        <div class="meta">${h(S.etat.types[e.type] || e.type)}</div>
+        <div class="meta">${h(S.etat.types[e.type] || e.type || "")}</div>
         <div class="meta">Persona : ${h(e.persona || "aucune")} · sortie : ${h(e.pays || "libre")}${e.statut === "archivee" ? " · <b>archivée</b>" : ""}</div>
-        <div class="chiffres"><span><b>${e.pistes}</b> pistes ouvertes</span><span><b>${e.preuves}</b> preuves</span></div>
-      </div>`).join("")}</div>`;
+        <div class="chiffres">${e.verrouillee ? `<span>${CADENAS} chiffrée, verrouillée</span>` : `<span><b>${e.pistes}</b> pistes ouvertes</span><span><b>${e.preuves}</b> preuves</span>${e.chiffree ? `<span>${CADENAS} chiffrée</span>` : ""}`}</div>
+      </div>`).join("")}</div>${blocSante()}`;
+}
+
+/* ------------------------------------------------------------------ enquête verrouillée */
+function rendreVerrouillee() {
+  $("contenu").innerHTML = `<div class="verrou">${CADENAS.replace('class="cadenas"', "")}
+    <h2>${h(S.d.meta.nom)}</h2><p style="color:var(--gris)">Cette enquête est chiffrée et verrouillée. Son contenu est illisible sans son mot de passe.</p>
+    <form id="f-dev" class="form" style="justify-content:center"><div class="champ" style="max-width:300px"><input type="password" name="mdp" placeholder="Mot de passe de l'enquête" autofocus required autocomplete="current-password"></div>
+    <button class="btn p">Déverrouiller</button></form></div>`;
+  $("f-dev").onsubmit = async e => { e.preventDefault(); const mdp = new FormData(e.target).get("mdp"); e.target.reset();
+    try { await poste(urlE("deverrouiller"), { mdp }); toast("Enquête déverrouillée."); rafraichir(); } catch (err) { toast(err.message, true); } };
+}
+
+/* ------------------------------------------------------------------ santé des outils */
+function blocSante() {
+  const sa = S.etat.sante;
+  if (!sa) return `<div class="carte" style="margin-top:22px"><h3>Santé des outils</h3><p class="meta">Jamais vérifiée.</p>
+    <button class="btn p" onclick="tache(poste('/api/outils'))">Vérifier maintenant</button></div>`;
+  const n = k => sa.resultats.filter(r => r.etat === k).length;
+  const pb = sa.resultats.filter(r => r.etat !== "ok");
+  return `<div class="carte" style="margin-top:22px"><h3>Santé des outils
+      <span style="margin-left:auto;font-size:12.5px;font-weight:400;color:var(--gris)">vérifiée le ${h(dateCourte(sa.date))}</span></h3>
+    <div class="chiffres"><span class="et-ok"><b>${n("ok")}</b> opérationnels</span><span class="et-erreur"><b>${n("erreur")}</b> en erreur</span><span class="et-absent"><b>${n("absent")}</b> absents</span></div>
+    ${pb.length ? `<table class="sante" style="margin-top:10px">${pb.slice(0, 8).map(r => `<tr><td class="et-${r.etat}">${r.etat}</td><td><b>${h(r.nom)}</b></td><td style="color:var(--gris)">${h(r.detail)}</td></tr>`).join("")}</table>
+      ${pb.length > 8 ? `<p class="meta">… et ${pb.length - 8} autre(s) : voir « Tous les outils ».</p>` : ""}
+      <p class="meta">Réparer : icône « Mettre à jour Kitsune » (outils en erreur) ou réinstallation (outils absents).</p>` : ""}
+    <details style="margin-top:8px"><summary>Tous les outils</summary><table class="sante">${sa.resultats.map(r => `<tr><td class="et-${r.etat}">${r.etat}</td><td>${h(r.categorie)}</td><td><b>${h(r.nom)}</b></td><td style="color:var(--gris)">${h(r.detail)}</td></tr>`).join("")}</table></details>
+    <button class="btn" style="margin-top:10px" onclick="tache(poste('/api/outils'))">Vérifier à nouveau</button></div>`;
 }
 
 /* ------------------------------------------------------------------ enquête */
-const ONGLETS = [["pistes", "Pistes"], ["scans", "Scans"], ["preuves", "Preuves"], ["chrono", "Chronologie"],
-                 ["graphe", "Graphe"], ["notes", "Notes"], ["rapports", "Rapports"], ["journal", "Journal"]];
+const ONGLETS = [["pistes", "Pistes"], ["fiches", "Fiches cibles"], ["scans", "Scans"], ["preuves", "Preuves"], ["chrono", "Chronologie"],
+                 ["graphe", "Graphe"], ["carte", "Carte"], ["notes", "Notes"], ["rapports", "Rapports"], ["journal", "Journal"]];
 function rendreEnquete() {
   const d = S.d, m = d.meta, archivee = m.statut === "archivee";
   const cpt = { pistes: d.selecteurs.filter(s => ["a_explorer", "en_cours"].includes(s.statut)).length,
-                scans: d.scans.length, preuves: d.preuves.length, chrono: d.chronologie.length, rapports: d.rapports.length };
+                scans: d.scans.length, preuves: d.preuves.length, chrono: d.chronologie.length, rapports: d.rapports.length,
+                fiches: d.fiches.length, carte: d.points.length };
   const boutonSession = d.active
     ? `<button class="btn" onclick="fermerSession()">Fermer la session</button>`
     : `<button class="btn p" ${archivee ? "disabled" : ""} onclick="fenetreOuvrir()">Ouvrir la session</button>`;
@@ -244,16 +293,18 @@ function rendreEnquete() {
     <div class="tete"><div class="bande" style="background:${h(m.couleur_hex)}"></div>
       <div><h2>${h(m.nom)} ${d.active ? '<span class="badge-act">SESSION OUVERTE</span>' : ""}</h2>
         <div class="meta">${h(S.etat.types[m.type] || m.type)} · persona <b>${h(m.persona || "aucune")}</b> · sortie <b>${h(m.pays || "libre")}</b>
-        ${m.vpn ? ` · VPN <b>${h(m.vpn)}</b>` : ""} · empreinte ${h(m.empreinte)}${archivee ? " · <b>archivée</b>" : ""}</div>
+        ${m.vpn ? ` · VPN <b>${h(m.vpn)}</b>` : ""} · empreinte ${h(m.empreinte)}${archivee ? " · <b>archivée</b>" : ""}${d.chiffree ? ` · ${CADENAS} chiffrée` : ""}</div>
         ${m.description ? `<div class="meta">${h(m.description)}</div>` : ""}</div>
       <div class="actions">${boutonSession}
         <button class="btn" onclick="tache(poste(urlE('rapport'),{}), ()=>{S.onglet='rapports';rendreContenu()})">Rapport</button>
         <button class="btn" onclick="tache(poste(urlE('verifier')))">Vérifier les preuves</button>
+        ${d.chiffree ? (d.active ? "" : `<button class="btn" onclick="act('verrouiller',{},'Enquête verrouillée.')">${CADENAS} Verrouiller</button>`)
+          : (S.etat.chiffrement_disponible && !d.active ? `<button class="btn" onclick="fenetreChiffrer()">Chiffrer</button>` : "")}
         <button class="btn d" onclick="archiver()">Archiver</button></div></div>
     ${d.telechargements.length ? `<div class="alerte">${d.telechargements.length} fichier(s) téléchargé(s) dans le navigateur de l'enquête ne sont pas encore dans les preuves. <a href="#" onclick="S.onglet='preuves';rendreContenu();return false">Les verser</a></div>` : ""}
     <div class="onglets">${ONGLETS.map(([k, l]) => `<div class="onglet ${S.onglet === k ? "sel" : ""}" onclick="S.onglet='${k}';history.replaceState(null,'','#/'+S.slug+'/${k}');rendreContenu()">${l}${cpt[k] ? `<span class="cpt">${cpt[k]}</span>` : ""}</div>`).join("")}</div>
     <div id="onglet"></div>`;
-  ({ pistes: oPistes, scans: oScans, preuves: oPreuves, chrono: oChrono, graphe: oGraphe, notes: oNotes, rapports: oRapports, journal: oJournal })[S.onglet]();
+  ({ pistes: oPistes, fiches: oFiches, carte: oCarte, scans: oScans, preuves: oPreuves, chrono: oChrono, graphe: oGraphe, notes: oNotes, rapports: oRapports, journal: oJournal })[S.onglet]();
 }
 const urlE = a => `/api/enquete/${encodeURIComponent(S.slug)}/${a}`;
 async function act(a, corps, msg) {
@@ -374,6 +425,62 @@ async function pistesDetectees(dossier) {
   };
 }
 
+/* ---- Fiches cibles */
+function oFiches() {
+  const F = S.d.fiches;
+  if (!F.length) { $("onglet").innerHTML = `<div class="vide">Aucune fiche : ajoutez une piste de départ dans l'onglet Pistes.</div>`; return; }
+  $("onglet").innerHTML = `<p style="color:var(--gris);margin-top:0">Une fiche par piste de départ : tout ce qui en découle (via « Découle de »), regroupé par type, avec la chronologie et les preuves qui le mentionnent.</p>` +
+    F.map(f => `<div class="fiche"><h3>${h(f.racine.type)} : ${h(f.racine.valeur)}</h3>
+      <div class="meta" style="color:var(--gris)">${f.total} élément(s) relié(s) · ${f.chronologie.length} événement(s) · ${f.preuves.length} preuve(s)</div>
+      ${Object.entries(f.groupes).map(([t, ms]) => `<div class="groupe"><b>${h(LIB_TYPES[t] || t)}</b><br>
+        ${ms.map(m => `<span class="etq statut st-${h(m.statut)}" title="${h(m.source)}">${h(m.valeur)}</span>`).join("")}</div>`).join("")}
+      ${f.chronologie.length ? `<div class="groupe"><b>Chronologie</b>${f.chronologie.map(c => `<div><span class="mono">${h(c.date)}</span> ${h(c.evenement)}</div>`).join("")}</div>` : ""}
+      ${f.preuves.length ? `<div class="groupe"><b>Preuves</b>${f.preuves.slice(0, 12).map(p => `<div><a target="_blank" href="${fichierUrl(p.fichier)}">${h(p.fichier.split("/").pop())}</a> <span class="mono">${h(p.sha256.slice(0, 12))}…</span></div>`).join("")}
+        ${f.preuves.length > 12 ? `<div style="color:var(--gris)">… et ${f.preuves.length - 12} autre(s), onglet Preuves</div>` : ""}</div>` : ""}
+      ${f.ecartes.length ? `<details><summary>${f.ecartes.length} piste(s) écartée(s)</summary>${f.ecartes.map(m => `<span class="etq">${h(m.valeur)}</span>`).join("")}</details>` : ""}
+    </div>`).join("");
+}
+
+/* ---- Carte */
+function oCarte() {
+  const P = S.d.points;
+  $("onglet").innerHTML = `
+    <form class="form" id="f-pt"><div class="champ" style="max-width:260px"><label>Coordonnées (latitude, longitude)</label><input type="text" name="valeur" placeholder="48.8584, 2.2945" required></div>
+      <div class="champ"><label>Découle de</label><select name="lien"><option value="">—</option>${S.d.selecteurs.map(s => `<option value="${h(s.id)}">${h(s.id)} · ${h(s.valeur)}</option>`).join("")}</select></div>
+      <div class="champ" style="flex:2"><label>Source</label><input type="text" name="source"></div><button class="btn p">Ajouter le lieu</button></form>
+    ${P.length ? `<table><tr><th>ID</th><th>Coordonnées</th><th>Source</th><th>Voir</th></tr>${P.map(p => `<tr><td class="mono">${h(p.id)}</td>
+      <td><b>${p.lat}, ${p.lon}</b></td><td>${h(p.source)}</td><td style="white-space:nowrap">
+      <a class="btn s" target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}">OSM</a>
+      <a class="btn s" target="_blank" rel="noreferrer" href="https://www.google.com/maps?q=${p.lat},${p.lon}">Google</a>
+      <a class="btn s" target="_blank" rel="noreferrer" href="https://www.geoportail.gouv.fr/carte?c=${p.lon},${p.lat}&z=17">Géoportail</a></td></tr>`).join("")}</table>
+      <div class="alerte" style="margin-top:14px">Afficher la carte télécharge les fonds de carte depuis OpenStreetMap, via votre VPN : le serveur de cartes voit la zone affichée.
+        Les liens ci-dessus s'ouvrent dans ce navigateur, hors du profil d'enquête. <button class="btn s p" onclick="dessinerCarte()" style="margin-left:8px">Afficher la carte</button></div>
+      <div class="carte-geo" id="carte" style="display:none"></div>`
+    : `<div class="vide">Aucun lieu. Les coordonnées GPS trouvées dans les photos (scan d'image) s'ajoutent automatiquement. Vous pouvez aussi les saisir ci-dessus.</div>`}`;
+  $("f-pt").onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.type = "coordonnees"; act("ajouter", f, "Lieu ajouté."); };
+}
+function dessinerCarte() {
+  const el = $("carte"); el.style.display = "block";
+  const P = S.d.points, W = el.clientWidth, H = el.clientHeight;
+  const proj = (lat, lon, z) => { const n = 256 * 2 ** z, r = lat * Math.PI / 180;
+    return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n]; };
+  let z = 17, pts;
+  for (; z > 1; z--) { pts = P.map(p => proj(p.lat, p.lon, z));
+    const xs = pts.map(a => a[0]), ys = pts.map(a => a[1]);
+    if (Math.max(...xs) - Math.min(...xs) < W - 100 && Math.max(...ys) - Math.min(...ys) < H - 100) break; }
+  pts = P.map(p => proj(p.lat, p.lon, z));
+  const xs = pts.map(a => a[0]), ys = pts.map(a => a[1]);
+  const x0 = (Math.min(...xs) + Math.max(...xs)) / 2 - W / 2, y0 = (Math.min(...ys) + Math.max(...ys)) / 2 - H / 2, n = 2 ** z;
+  let html = "";
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W) / 256); tx++)
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H) / 256); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      html += `<img alt="" referrerpolicy="origin" src="https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png" style="left:${tx * 256 - x0}px;top:${ty * 256 - y0}px">`;
+    }
+  html += P.map((p, i) => `<div class="repere" style="left:${pts[i][0] - x0}px;top:${pts[i][1] - y0}px"><span>${h(p.id)}</span></div>`).join("");
+  el.innerHTML = html + `<div class="attrib">© contributeurs OpenStreetMap</div>`;
+}
+
 /* ---- Chronologie */
 function oChrono() {
   const d = S.d;
@@ -450,12 +557,47 @@ function fenetreNouvelle() {
     <div class="champ"><label>Empreinte du navigateur</label><select name="empreinte">
       <option value="uniforme">Uniforme : anti-pistage maximal, fuseau UTC, langue anglaise (recommandé)</option>
       <option value="persona">Persona : langue et fuseau français (comptes qui doivent « vivre »)</option></select></div>
+    <label class="coche" style="margin-top:10px"><input type="checkbox" name="chiffrer" id="ck-chiffrer" ${S.etat.chiffrement_disponible ? "" : "disabled"}>
+      <span><b>Chiffrer cette enquête</b> (recommandé) : son dossier sera illisible sans mot de passe, et verrouillé à chaque fermeture de session.
+      ${S.etat.chiffrement_disponible ? "" : "<br><span class='ko'>gocryptfs n'est pas installé.</span>"}</span></label>
+    <div class="form" id="bloc-mdp" style="display:none"><div class="champ"><label>Mot de passe de l'enquête (10 caractères min.)</label><input type="password" name="mdp" autocomplete="new-password"></div>
+      <div class="champ"><label>Confirmation</label><input type="password" name="mdp2" autocomplete="new-password"></div></div>
     <div class="pied"><button type="button" class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p">Créer</button></div></form>`);
+  v.querySelector("#ck-chiffrer").onchange = ev => { v.querySelector("#bloc-mdp").style.display = ev.target.checked ? "flex" : "none"; };
   v.querySelector("#f-new").onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.pays = (f.pays || "").toUpperCase();
-    try { const r = await poste("/api/nouvelle", f); v.remove(); toast("Enquête créée."); if (r.slug) S.slug = r.slug; S.onglet = "pistes"; rafraichir(); }
+    f.chiffrer = !!f.chiffrer;
+    if (f.chiffrer && (f.mdp || "").length < 10) { toast("Mot de passe trop court (10 caractères minimum).", true); return; }
+    if (f.chiffrer && f.mdp !== f.mdp2) { toast("Les deux mots de passe diffèrent.", true); return; }
+    delete f.mdp2;
+    try { const r = await poste("/api/nouvelle", f); v.remove(); toast("Enquête créée."); if (r.slug) S.slug = r.slug; S.onglet = "pistes";
+      montrerCle(r.sortie); rafraichir(); }
     catch (err) { toast(err.message, true); }
   };
+}
+function montrerCle(sortie) {
+  const m = String(sortie || "").match(/[0-9a-f]{8}(?:-[0-9a-f]{8}){7}/);
+  if (!m) return;
+  fenetre(`<h3>Clé de secours de l'enquête</h3>
+    <p>Si vous perdez le mot de passe, cette clé est le <b>seul</b> moyen de récupérer l'enquête. Copiez-la maintenant dans votre coffre KeePassXC :
+    elle ne sera plus jamais affichée.</p><div class="cle">${h(m[0])}</div>
+    <div class="pied"><button class="btn p" onclick="this.closest('.voile').remove()">Je l'ai rangée dans mon coffre</button></div>`, { fermable: false });
+}
+function fenetreChiffrer() {
+  const v = fenetre(`<h3>Chiffrer « ${h(S.d.meta.nom)} »</h3>
+    <p>Le contenu de l'enquête est copié dans un coffre chiffré (gocryptfs), puis l'ancienne copie en clair est supprimée.
+    L'enquête sera verrouillée à chaque fermeture de session.</p>
+    <div class="form"><div class="champ"><label>Mot de passe (10 caractères min.)</label><input type="password" id="m1" autocomplete="new-password"></div>
+      <div class="champ"><label>Confirmation</label><input type="password" id="m2" autocomplete="new-password"></div></div>
+    <div class="pied"><button class="btn" onclick="this.closest('.voile').remove()">Annuler</button><button class="btn p" id="go">Chiffrer</button></div>`);
+  v.querySelector("#go").onclick = () => { const a = v.querySelector("#m1").value, b = v.querySelector("#m2").value;
+    if (a.length < 10) { toast("Mot de passe trop court (10 caractères minimum).", true); return; }
+    if (a !== b) { toast("Les deux mots de passe diffèrent.", true); return; }
+    v.remove(); tache(poste(urlE("chiffrer"), { mdp: a })); };
+}
+async function panique() {
+  try { await poste("/api/panique"); } catch (e) { }
+  document.body.innerHTML = `<div class="heros"><h1>KITSUNE</h1><p>Mode panique : navigateurs fermés, enquêtes verrouillées, écran verrouillé.</p></div>`;
 }
 function fenetreOuvrir() {
   const m = S.d.meta;

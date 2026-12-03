@@ -5,7 +5,11 @@
 2. Réseau : VPN obligatoire, kill-switch nftables, IPv6 coupé, DNS via le tunnel. Une sortie (pays/interface) par persona.
 3. Navigateur : un profil Firefox par enquête, enfermé par firejail dans le dossier de l'enquête.
 4. Identité : une persona par enquête, avec son e-mail, son téléphone, ses comptes.
-5. Données : un dossier par enquête, registre de preuves chaîné, archive chiffrée à la fin.
+5. Données : un dossier par enquête, chiffré (coffre gocryptfs, verrouillé à chaque fermeture), registre de preuves chaîné, archive chiffrée à la fin.
+6. Outils : les outils de scan tournent dans un bac à sable firejail, sans accès à vos autres enquêtes.
+
+## En cas d'urgence
+- Ctrl+Alt+P (ou l'icône PANIQUE) : navigateurs fermés, enquêtes verrouillées, presse-papiers vidé, écran verrouillé.
 
 ## Ce que la VM ne protège PAS
 - Vos erreurs : se connecter à un compte personnel, réutiliser un pseudo, un style d'écriture reconnaissable

@@ -2,7 +2,8 @@
 
 > Légende : (P) passif, ne contacte pas la cible · (S) semi-passif, la cible peut voir votre IP de sortie · (C) clé API ou compte requis.
 > Lancez toujours ces outils depuis une enquête ouverte, VPN actif. Rangez leurs sorties : `enquete preuve FICHIER`.
-> `enquete scan TYPE VALEUR` lance déjà les principaux outils et range les résultats pour vous.
+> `enquete scan TYPE VALEUR` lance déjà les principaux outils, dans un bac à sable, et range les résultats pour vous.
+> `enquete outils` (ou le panneau « Santé des outils » de l'interface) vérifie que chaque outil fonctionne encore.
 
 ## Pseudonymes
 - `sherlock pseudo` : présence du pseudo sur 400+ sites (S)

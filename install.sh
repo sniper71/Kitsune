@@ -58,7 +58,7 @@ essayer "apt update" apt-get update
 etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
-         whois dnsutils graphviz bash-completion libnotify-bin)
+         whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat
@@ -99,7 +99,7 @@ chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
-for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture; do
+for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture kitsune-panique; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
 done
 mkdir -p /etc/kitsune
@@ -119,6 +119,12 @@ install -Dm644 "$DEST/systeme/menu/kitsune.menu" /etc/xdg/menus/applications-mer
 install -Dm644 "$DEST/systeme/menu/kitsune-assistant-autostart.desktop" /etc/xdg/autostart/kitsune-assistant.desktop
 install -Dm644 "$DEST/systeme/menu/kitsune-bureau-autostart.desktop" /etc/xdg/autostart/kitsune-bureau.desktop
 rm -f "$REAL_HOME/.config/kitsune/bureau-cree"   # raccourcis du bureau (re)créés à la prochaine session
+# Enquêtes chiffrées : autorise « allow_other » pour que le bac à sable firejail accède au coffre déverrouillé
+# (gocryptfs active alors les contrôles de droits : les autres comptes ne peuvent toujours pas lire les fichiers)
+if [[ -f /etc/fuse.conf ]] && ! grep -q '^user_allow_other' /etc/fuse.conf; then
+  sed -i 's/^#\s*user_allow_other/user_allow_other/' /etc/fuse.conf
+  grep -q '^user_allow_other' /etc/fuse.conf || echo user_allow_other >>/etc/fuse.conf
+fi
 # Lecture de l'état du kill-switch sans mot de passe (pour `enquete diagnostic`)
 echo 'ALL ALL=(root) NOPASSWD: /usr/local/sbin/kitsune-killswitch status' >/etc/sudoers.d/kitsune-killswitch
 chmod 440 /etc/sudoers.d/kitsune-killswitch
@@ -276,6 +282,9 @@ EOF
 fi
 
 # ---------------------------------------------------------------- bilan
+etape "Santé des outils"
+en_user env HOME="$REAL_HOME" enquete outils | tail -3 || true
+
 etape "Terminé"
 if ((${#ECHECS[@]})); then
   echo "Éléments en échec (${#ECHECS[@]}) — détail dans $LOG :"

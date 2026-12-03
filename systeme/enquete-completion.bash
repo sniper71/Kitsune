@@ -4,13 +4,13 @@ _enquete() {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   cmds="nouvelle ouvrir fermer liste statut note preuve capture verifier guide checklist archiver
-        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire dossier notes"
+        ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils deverrouiller verrouiller chiffrer dossier notes"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
   fi
   case "$prev" in
-    ouvrir|archiver|-e|--enquete)
+    ouvrir|archiver|deverrouiller|verrouiller|chiffrer|-e|--enquete)
       mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
     scan)
       mapfile -t COMPREPLY < <(compgen -W "pseudo email telephone domaine image organisation" -- "$cur"); return ;;

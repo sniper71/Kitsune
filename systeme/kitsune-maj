@@ -40,5 +40,7 @@ if command -v go >/dev/null && [[ -x /usr/local/bin/subfinder ]]; then
 fi
 
 date -u +"%Y-%m-%d %H:%M UTC" >/etc/kitsune/derniere-maj
+etape "Santé des outils"
+en_user enquete outils || true
 etape "Terminé"
 ((${#ECHECS[@]})) && printf 'Échecs : %s\n' "${ECHECS[*]}" || echo "Tout est à jour."

@@ -1,0 +1,35 @@
+#!/bin/bash
+# BOUTON PANIQUE — tout fermer et tout verrouiller immédiatement.
+#   Raccourci : Ctrl+Alt+P (ou l'icône « PANIQUE » du bureau, ou le bouton de l'interface)
+#   1. ferme tous les navigateurs d'enquête      4. vide le presse-papiers
+#   2. arrête l'interface Kitsune                 5. verrouille l'écran
+#   3. verrouille toutes les enquêtes chiffrées
+exec >/dev/null 2>&1
+
+# 1. navigateurs d'enquête (bac à sable firejail puis processus restants)
+if command -v firejail >/dev/null; then
+  for n in $(firejail --list | grep -o 'kitsune-[a-z0-9_-]*' | sort -u); do firejail --shutdown="$n" & done
+fi
+pkill -f -- "--class kitsune-"
+sleep 1
+pkill -9 -f -- "--class kitsune-"
+
+# 2. interface
+kitsune-ui --arreter
+
+# 3. enquêtes chiffrées (démontage immédiat, même si des fichiers sont ouverts)
+enquete verrouiller --tout --panique
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/kitsune/active.json"
+
+# 4. presse-papiers
+if command -v xclip >/dev/null; then
+  printf '' | xclip -selection clipboard; printf '' | xclip -selection primary
+fi
+command -v xsel >/dev/null && { xsel -bc; xsel -pc; }
+
+# 5. écran
+xflock4 || loginctl lock-session || light-locker-command -l || dm-tool lock
+
+command -v notify-send >/dev/null && notify-send -a Kitsune -i kitsune -u critical "Kitsune : mode panique" \
+  "Navigateurs fermés, enquêtes verrouillées, presse-papiers vidé, écran verrouillé."
+exit 0

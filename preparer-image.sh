@@ -104,6 +104,12 @@ fi
 
 # ---------------------------------------------------------------- 2. enquêtes
 titre "2/8  Enquêtes et données de travail"
+# Enquêtes chiffrées encore déverrouillées : démontage avant toute suppression
+while read -r mp; do
+  [[ "$mp" == "$H/Enquetes/"* ]] || continue
+  act fusermount3 -uz "$mp" 2>/dev/null || act fusermount -uz "$mp" 2>/dev/null
+  fait "coffre démonté : ${mp/#$H/\~}"
+done < <(awk '{print $2}' /proc/mounts)
 n=$(find "$H/Enquetes" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)
 if ((n > 0)); then
   echo "  $n élément(s) dans ~/Enquetes (enquêtes et archives)."

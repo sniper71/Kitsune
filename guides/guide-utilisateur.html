@@ -50,9 +50,11 @@ a{color:var(--rouge-doux)}
   <a href="#interface">L'interface Kitsune</a>
   <a href="#bureau">Le bureau</a>
   <a href="#enquete">Une enquête de A à Z</a>
+  <a href="#chiffrement">Enquêtes chiffrées</a>
+  <a href="#panique">Le bouton panique</a>
   <a href="#garde-fous">Les garde-fous</a>
   <a href="#regles">Les règles d'or</a>
-  <a href="#outils">Les outils</a>
+  <a href="#outils">Les outils et leur santé</a>
   <a href="#memo">Aide-mémoire</a>
   <a href="#faq">Questions fréquentes</a>
 </nav>
@@ -95,7 +97,11 @@ a{color:var(--rouge-doux)}
     <li><b>Scans</b> : la sortie des outils s'affiche en direct, puis les résultats sont rangés et consultables.
       Le bouton <b>Pistes détectées</b> liste ce que Kitsune a repéré dans les résultats : cochez, ajoutez.</li>
     <li><b>Preuves</b> : glissez-déposez un fichier pour le verser aux preuves, capturez une page par son adresse, versez les téléchargements du navigateur.</li>
+    <li><b>Fiches cibles</b> : pour chaque piste de départ, tout ce qui en découle (comptes, e-mails, téléphones, domaines, lieux) regroupé sur une fiche, avec la chronologie et les preuves qui s'y rapportent. Les fiches figurent aussi dans le rapport.</li>
+    <li><b>Carte</b> : les lieux de l'enquête. Les coordonnées GPS trouvées dans les photos s'ajoutent automatiquement. Le fond de carte n'est chargé (depuis OpenStreetMap) que si vous cliquez sur « Afficher la carte ».</li>
     <li><b>Chronologie</b>, <b>Graphe</b> des liens, <b>Notes</b> et <b>fiche persona</b> (Ctrl+S pour enregistrer), <b>Rapports</b>, <b>Journal</b>.</li>
+    <li>À l'accueil, le panneau <b>Santé des outils</b> indique quels outils fonctionnent encore.</li>
+    <li>En haut à droite, le bouton rouge <b>PANIQUE</b> (voir plus bas).</li>
   </ul>
   <p class="astuce">L'interface fonctionne uniquement sur votre machine (adresse 127.0.0.1) et est protégée par une clé secrète :
   aucun site web ne peut la piloter. Les pages capturées s'y affichent sans exécuter leurs scripts.</p>
@@ -115,6 +121,7 @@ a{color:var(--rouge-doux)}
     <tr><td>Coffre de mots de passe</td><td>KeePassXC : les identifiants de vos personas. Jamais dans le navigateur.</td></tr>
     <tr><td>Capture d'écran</td><td>Sélectionnez une zone, annotez, validez avec <kbd>Entrée</kbd> : l'image est <b>versée directement aux preuves</b> de l'enquête ouverte (horodatée, hachée). Aussi avec la touche <kbd>Impr. écran</kbd>.</td></tr>
     <tr><td>Assistant de configuration</td><td>Relance la configuration : mot de passe, VPN, kill-switch, mise à jour, diagnostic.</td></tr>
+    <tr><td><b style="color:var(--rouge-doux)">PANIQUE</b></td><td>Ferme tout et verrouille tout immédiatement. Aussi avec <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>.</td></tr>
     <tr><td>Mettre à jour Kitsune</td><td>Met à jour le système et tous les outils. À faire régulièrement.</td></tr>
     <tr><td>Guide Kitsune</td><td>Ce guide.</td></tr>
   </table>
@@ -130,7 +137,8 @@ a{color:var(--rouge-doux)}
     <li>le <b>type de cible</b> : personne, pseudo, e-mail, téléphone, domaine, image ou organisation ;</li>
     <li>la <b>persona</b> utilisée, une identité fictive réservée à cette enquête ;</li>
     <li>le <b>pays de sortie VPN</b> attendu (ex. <code>FR</code>) : Kitsune refusera d'ouvrir l'enquête depuis un autre pays ;</li>
-    <li>le <b>sélecteur de départ</b> : le pseudo, l'e-mail ou le domaine à partir duquel vous commencez.</li>
+    <li>le <b>sélecteur de départ</b> : le pseudo, l'e-mail ou le domaine à partir duquel vous commencez ;</li>
+    <li><b>Chiffrer cette enquête</b> (recommandé) : choisissez un mot de passe, voir <a href="#chiffrement">Enquêtes chiffrées</a>.</li>
   </ul>
   <p>Remplissez ensuite le <b>cadre</b> dans <code>notes/notes.md</code> : pourquoi cette enquête, et jusqu'où. Une enquête sans cadre dérive.</p>
 
@@ -191,6 +199,37 @@ enquete rapport --ouvrir</code></pre>
   <p>L'enquête est compressée et chiffrée par un mot de passe. Conservez-le dans votre coffre.</p>
 </section>
 
+<section id="chiffrement">
+  <h2>Enquêtes chiffrées</h2>
+  <p>Une enquête chiffrée est rangée dans un <b>coffre</b> (gocryptfs, AES-256). Tant qu'elle est verrouillée, son dossier est vide
+  et son contenu illisible : une VM copiée, volée ou mal effacée ne livre rien. Seuls son nom et sa couleur restent visibles.</p>
+  <ul>
+    <li><b>Créer</b> : cochez « Chiffrer cette enquête » et choisissez un mot de passe d'au moins 10 caractères. Une phrase de passe est idéale.</li>
+    <li><b>Clé de secours</b> : affichée <b>une seule fois</b> à la création. C'est le seul moyen de récupérer l'enquête si vous oubliez
+      le mot de passe. Rangez-la immédiatement dans le coffre KeePassXC.</li>
+    <li><b>Déverrouiller</b> : cliquez sur l'enquête (cadenas) et saisissez le mot de passe, ou <code>enquete deverrouiller NOM</code>.</li>
+    <li><b>Verrouillage automatique</b> : à la fermeture de la session, le navigateur de l'enquête est fermé et le coffre verrouillé.
+      Bouton <b>Verrouiller</b> ou <code>enquete verrouiller NOM</code> pour le faire à la main.</li>
+    <li><b>Chiffrer une enquête existante</b> : bouton <b>Chiffrer</b> dans son en-tête, ou <code>enquete chiffrer NOM</code>.
+      La copie en clair est supprimée après vérification.</li>
+  </ul>
+  <p class="astuce">Kitsune ne peut pas récupérer un mot de passe oublié sans la clé de secours : c'est le principe même du chiffrement.</p>
+</section>
+
+<section id="panique" class="alerte">
+  <h2>Le bouton panique</h2>
+  <p>Quelqu'un approche, un doute sur ce qui s'affiche, une alerte ? Appuyez sur <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>,
+  sur l'icône <b>PANIQUE</b> du bureau ou sur le bouton rouge de l'interface. En une seconde, Kitsune :</p>
+  <ol class="etapes">
+    <li>ferme tous les navigateurs d'enquête ;</li>
+    <li>arrête l'interface Kitsune ;</li>
+    <li>verrouille toutes les enquêtes chiffrées ;</li>
+    <li>vide le presse-papiers ;</li>
+    <li>verrouille l'écran.</li>
+  </ol>
+  <p class="astuce">Rien n'est perdu : vos enquêtes sont intactes. Le journal de chaque enquête mentionne l'activation du mode panique.</p>
+</section>
+
 <section id="garde-fous">
   <h2>Les garde-fous</h2>
   <p>Kitsune vous arrête avant les erreurs les plus courantes :</p>
@@ -234,6 +273,13 @@ enquete rapport --ouvrir</code></pre>
     <tr><td>une vidéo</td><td>yt-dlp, FFmpeg, MediaInfo</td></tr>
   </table>
   <p>Chaque type de cible a aussi son guide de méthode : <code>enquete guide pseudo</code>, <code>enquete guide email</code>…</p>
+  <h3>Santé des outils</h3>
+  <p>Les sites changent souvent, et un outil peut cesser de fonctionner du jour au lendemain. Le panneau <b>Santé des outils</b> de l'accueil
+  (ou <code>enquete outils</code>) lance chaque outil et indique s'il est <span style="color:#5fd38d">opérationnel</span>, en erreur ou absent.
+  Il est mis à jour à chaque <b>Mettre à jour Kitsune</b>.</p>
+  <h3>Outils enfermés</h3>
+  <p>Les outils de scan viennent d'Internet : c'est du code écrit par d'autres. Kitsune les lance dans un <b>bac à sable</b>.
+  Ils ne voient de votre dossier personnel que leurs propres fichiers et le dossier du scan en cours, et jamais vos autres enquêtes.</p>
 </section>
 
 <section id="memo">
@@ -246,6 +292,10 @@ enquete rapport --ouvrir</code></pre>
     <tr><td><code>enquete notes</code></td><td>ouvre les notes de l'enquête</td></tr>
     <tr><td><code>enquete graphe</code></td><td>graphe des liens entre pistes</td></tr>
     <tr><td><code>enquete extraire</code></td><td>pistes repérées dans le dernier scan</td></tr>
+    <tr><td><code>enquete deverrouiller NOM</code> / <code>verrouiller NOM</code></td><td>ouvrir / refermer le coffre d'une enquête chiffrée</td></tr>
+    <tr><td><code>enquete chiffrer NOM</code></td><td>chiffrer une enquête existante</td></tr>
+    <tr><td><code>enquete outils</code></td><td>santé des outils</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>panique</td></tr>
     <tr><td><code>enquete checklist</code></td><td>checklist de sécurité complète</td></tr>
     <tr><td><code>enquete guide</code></td><td>tous les guides de méthode</td></tr>
     <tr><td><code>enquete --help</code></td><td>toutes les commandes</td></tr>
@@ -263,6 +313,11 @@ enquete rapport --ouvrir</code></pre>
   <h3>Où sont mes fichiers ?</h3>
   <p>Dans <b>Mes enquêtes</b>. Chaque enquête a ses dossiers <code>notes</code>, <code>preuves</code>,
   <code>captures</code>, <code>exports</code> (scans, rapports) et <code>navigateur/Downloads</code>.</p>
+  <h3>J'ai oublié le mot de passe d'une enquête chiffrée.</h3>
+  <p>Sans la clé de secours affichée à la création, l'enquête est irrécupérable. Avec elle, un utilisateur avancé peut réinitialiser le mot de passe
+  (<code>gocryptfs -passwd -masterkey=CLÉ ~/Enquetes/.coffres/NOM</code>).</p>
+  <h3>« Bac à sable du navigateur désactivé » à l'ouverture d'une enquête chiffrée.</h3>
+  <p>Le système n'autorise pas encore le bac à sable à accéder aux coffres. Relancez la mise à jour de Kitsune, puis verrouillez et déverrouillez l'enquête.</p>
   <h3>Mon navigateur d'enquête s'est fermé tout seul.</h3>
   <p>C'est la surveillance du VPN : le tunnel est tombé. Le journal de l'enquête le mentionne. Reconnectez le VPN, puis rouvrez la session.</p>
   <h3>La capture d'écran ne va pas dans les preuves.</h3>
