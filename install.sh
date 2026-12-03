@@ -209,7 +209,7 @@ if [[ $OUTILS == 1 ]]; then
   # theHarvester exige un Python plus récent que celui de Debian : uv installe un Python
   # dédié (sans toucher au système), sauf si le paquet Debian est disponible.
   # shodan a besoin de setuptools (pkg_resources), absent des environnements Python 3.12+
-  essayer "pipx:shodan (setuptools)" en_user pipx inject shodan setuptools
+  essayer "pipx:shodan (setuptools)" en_user pipx inject --force shodan "setuptools<81"
   if ! command -v theHarvester >/dev/null && ! command -v theharvester >/dev/null; then
     essayer "pipx:uv" en_user pipx install --force uv
     essayer "theHarvester (uv, Python 3.14)" en_user uv tool install --force --python 3.14 \

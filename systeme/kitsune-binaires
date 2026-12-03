@@ -44,6 +44,6 @@ ECHECS=0
 installer sundowndev/phoneinfoga   'Linux_x86_64\.tar\.gz$'  phoneinfoga  || ECHECS=$((ECHECS + 1))
 installer projectdiscovery/subfinder 'linux_amd64\.zip$'     subfinder    || ECHECS=$((ECHECS + 1))
 installer lc/gau                    'linux_amd64\.tar\.gz$'  gau          || ECHECS=$((ECHECS + 1))
-installer owasp-amass/amass         '[Ll]inux_amd64\.zip$'   amass        || ECHECS=$((ECHECS + 1))
+installer owasp-amass/amass         '[Ll]inux_(amd64|x86_64)\.(zip|tar\.gz)$' amass        || ECHECS=$((ECHECS + 1))
 installer tomnomnom/waybackurls     'linux-amd64.*\.tgz$'    waybackurls  || ECHECS=$((ECHECS + 1))
 exit "$ECHECS"
