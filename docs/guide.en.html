@@ -103,7 +103,7 @@ a{color:var(--rouge-doux)}
     <li><b>Update</b> the tools.</li>
     <li><b>Check the diagnostic</b>: everything must be <span style="color:#5fd38d">OK</span>.</li>
     <li><b>Try the demo</b>: it creates a complete sample investigation so you can discover the tool safely.</li>
-    <li><b>Do an exercise</b>: <b>Training</b> button in the interface. Three fictitious cases, offline, with answers: the best way to learn.</li>
+    <li><b>Do an exercise</b>: <b>Training</b> button in the interface. Six fictitious cases, offline, with answers: the best way to learn.</li>
   </ol>
   <p class="astuce">Tip: if you use Kitsune in a virtual machine, take a <b>snapshot</b> once these steps are done.
   Restore it between two sensitive investigations.</p>
@@ -254,6 +254,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>Sign</b>: the report is digitally signed. Send the <code>.asc</code> file and your public key <code>cle-publique-XXXX.asc</code> with it:
       the recipient can prove the report was not altered. Give them your key fingerprint through another channel (<code>enquete signature</code>);</li>
     <li><b>Trusted timestamp</b>: an independent authority certifies the date of the register and of the report (see <a href="#traceability">Traceability</a>);</li>
+    <li><b>Template</b> (<code>--gabarit</code>): order and titles of sections depending on use — <i>standard</i>; <i>judiciaire</i> (legal « findings report »: scope and method,
+      timeline and evidence register first); <i>journalistique</i> (« verification file »: summary, narrative, timeline, sources); <i>entreprise</i> (« due diligence »: entities first);</li>
     <li><b>Report language</b>: « English » translates headings, labels and gradings for foreign partners (<code>--langue en</code>); your notes stay as you wrote them;</li>
     <li><b>Redacted version</b> (<code>--caviarder</code>): for wider distribution, e-mails, numbers, IBANs, IP addresses, people's names
       and discarded leads (namesakes) are masked everywhere, graph included. List under « Do not mask » the leads to keep visible (often the target, e.g. <code>S001</code>).
@@ -307,6 +309,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td>1. The fake bank e-mail</td><td>Taking a phishing e-mail apart: spoofed sender, originating server, SPF/DKIM/DMARC, trap domain, payment address.</td></tr>
     <tr><td>2. The holiday photo</td><td>Reading a photo's metadata: camera, date, GPS position on the map; finding the same photo recropped.</td></tr>
     <tr><td>3. The forum username</td><td>Pivoting from one username to another (forum → blog → another site), with detected leads, variants and search.</td></tr>
+    <tr><td>4. The deleted post</td><td>Dating two deleted posts from their link alone, and telling which came first.</td></tr>
+    <tr><td>5. Two shops, one owner?</td><td>Linking fraudulent sites through their advertising IDs, without accusing the site that merely looks like them.</td></tr>
+    <tr><td>6. The too-perfect image</td><td>Spotting an image that declares itself AI-generated, and understanding what missing metadata does not prove.</td></tr>
   </table>
   <p>Answer in the investigation's <b>Exercise</b> tab. A <b>Hint</b> is available for each question, and the <b>answers</b> explain the method.</p>
 </section>
@@ -318,7 +323,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       differently), Kitsune warns you and shows it in the lead list. <code>enquete croiser --toutes</code> lists all common points.
       Locked encrypted investigations are not consulted.</li>
     <li><b>Search</b> (Search tab, <code>enquete chercher TEXT</code>): in notes, log, leads, scan results,
-      captured pages and even the addresses of their links. Tick « All investigations » to widen it.</li>
+      captured pages and even the addresses of their links. Tick « All investigations » to widen it.
+      <b>Text in images</b> is found too: Kitsune reads (OCR, on your machine) screenshots and added images during the session and on closing.
+      « Read text in images » button in the Evidence tab (<code>enquete ocr</code>) for images already there. Reading may contain errors.</li>
     <li><b>Watch</b>: <b>Watch</b> button on a lead (web page, username, e-mail, domain, organisation, crypto address). Kitsune checks it at the chosen interval
       and reports what changed: page text modified, new accounts, subdomains… An alert appears at the top of the Leads tab,
       with a link to the differences (added to the evidence). The automatic check runs every hour, only when the VPN is up and the investigation unlocked.</li>
@@ -399,6 +406,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       in the investigation at once; names can be added to the leads in one click. The author is often the computer account or the original template: a clue to cross-check.</li>
     <li><b>Phone number</b> (<code>enquete numero "+44 20 7946 0958"</code>, and automatically in a phone scan): country, type (mobile, landline, premium, VoIP), original carrier,
       area, time zone and every way of writing it to search in quotes, computed offline. The carrier is the original one: the number may have been ported.</li>
+    <li><b>Look-alike domains</b> (« Look-alikes » button on a domain lead; <code>enquete sosies example.com [--surveiller]</code>): already registered domain names imitating an
+      organisation's (doubled letter, « l » turned into « 1 », other extension…), with their IP address and mail server. « Search and watch » alerts you to each <b>new</b> look-alike:
+      often the sign of a phishing campaign being prepared.</li>
     <li><b>Import</b> (« Import… » button in the Leads tab; <code>enquete importer FILE</code>): leads in bulk from a CSV table (columns <code>type</code>, <code>valeur</code>,
       optionally <code>source</code>, <code>lie_a</code>, <code>note</code>), or places from a KML (Google Earth) or GPX (GPS) file. The imported file is added to the evidence.</li>
   </ul>
@@ -428,6 +438,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       An item consistent with every hypothesis is « non-diagnostic »: it decides nothing.</li>
   </ol>
   <p>Then look for what could refute the leading hypothesis. The table and ranking appear in the report.</p>
+  <p><b>One-page portrait</b> (button in the Target sheets tab; <code>enquete portrait [S001] [--pdf] [--caviarder]</code>): everything known about a target on one page — names,
+  usernames, contacts, accounts, places, profile photos, first and last dated trace, gradings, leading hypothesis. Handy for a briefing; each line refers to the full report.</p>
   <p><b>Reproducibility appendix</b>: every report ends with the list of tools run (exact command, date, exit code, sandbox, version) and other operations. Another analyst can retrace the same path.</p>
   <p><b>Executive summary</b> (Reports tab; <code>enquete synthese</code>): one page for a decision-maker, with the conclusion in one or two sentences, the <b>confidence level</b>
   on a probability scale (from « remote » to « almost certain », with the percentage range), three key findings and your recommendations. « Produce the summary » creates a page
@@ -529,6 +541,10 @@ enquete purger NAME                       # permanent deletion (confirmation ask
       Check by hand: <code>enquete version</code>.</li>
     <li><b>Tools</b> update themselves every week, only when a VPN is active (so as never to reveal your real address).
       By hand: « Mettre à jour Kitsune » icon, or <code>sudo kitsune-maj</code>.</li>
+    <li><b>Workstation self-test</b> (button in the Tool health panel; <code>enquete autotest</code>): full real-world check — Firefox and the capture extension, sandbox,
+      encrypted vaults, VPN, kill-switch, IPv6, DNS, Tor, programs (OCR, PDF, phone numbers…), folder permissions, backup, tool health. Each issue comes with the command that fixes it.
+      The report contains no IP address or home folder: send it when asking for help.</li>
+    <li><b>Unexpected errors</b> are recorded (without home folder or e-mail addresses) in a log shown by <code>enquete erreurs</code> or the « Unexpected errors » button in the Tool health panel.</li>
     <li><b>No Internet?</b> <b>Network</b> button at the top right (or <code>enquete reseau</code>, or « Diagnostic réseau » in the menu):
       Kitsune tests each step and shows the probable cause with the command to run. In a virtual machine, the most frequent fix
       is to restart the host computer (VirtualBox networking sometimes freezes after sleep or a Wi-Fi change).</li>
@@ -721,6 +737,10 @@ enquete purger NAME                       # permanent deletion (confirmation ask
     <tr><td><code>enquete authenticite IMAGE</code> · <code>enquete meteo LAT LON DATE</code></td><td>image provenance and retouching · historical weather</td></tr>
     <tr><td><code>enquete importer FILE</code> · <code>enquete exporter kml|gpx</code></td><td>CSV/KML/GPX import · map export</td></tr>
     <tr><td><code>enquete sauvegarde-auto activer --vers FOLDER</code></td><td>automatic encrypted backup</td></tr>
+    <tr><td><code>enquete ocr</code> · <code>enquete sosies example.com --surveiller</code></td><td>text in images · look-alike domains and watch</td></tr>
+    <tr><td><code>enquete portrait S001 --pdf</code></td><td>one-page portrait of a target</td></tr>
+    <tr><td><code>enquete rapport --gabarit judiciaire|journalistique|entreprise</code></td><td>report templates</td></tr>
+    <tr><td><code>enquete autotest</code> · <code>enquete erreurs</code></td><td>full workstation check · unexpected errors log</td></tr>
     <tr><td>All commands</td><td><code>enquete guide commandes</code> (French)</td></tr>
     <tr><td><code>enquete controle</code></td><td>quality check before the report</td></tr>
     <tr><td><code>enquete sauvegarder</code> · <code>enquete restaurer FILE</code></td><td>encrypted backup</td></tr>
@@ -795,6 +815,11 @@ enquete purger NAME                       # permanent deletion (confirmation ask
   <p>In VirtualBox, menu <i>Devices → USB</i>, tick the stick to give it to the VM. It then appears in the list; otherwise type its folder (often <code>/media/osint/NAME</code>).</p>
   <h3>« Signature NON VÉRIFIÉE » when receiving an investigation.</h3>
   <p>You do not have the sender's public key yet: <code>enquete signature importer THEIR-KEY.asc</code>, check its fingerprint with them by phone, then receive the package again.</p>
+  <h3>Something does not work and I do not know why.</h3>
+  <p>Run the <b>Workstation self-test</b> (Tool health panel, or <code>enquete autotest</code>): it says what is wrong and the command that fixes it.
+  If the problem persists, send the self-test report and the error log (<code>enquete erreurs --detail</code>): they contain no IP address or home folder.</p>
+  <h3>Search does not find text visible in a screenshot.</h3>
+  <p>Text in images is read by OCR a few seconds after the capture (and when the session closes). For older images: « Read text in images » (Evidence tab).</p>
   <h3>The fingerprint check is red.</h3>
   <p>The time zone or language seen by websites does not match the investigation settings, or WebRTC is active. Close the session, check « Browser fingerprint »
   in the investigation Settings, then reopen it. Never work with an inconsistent browser.</p>

@@ -67,7 +67,7 @@ Avant de démarrer, dans la configuration de la VM :
 | Phrase de passe du disque (demandée au démarrage) | {{PHRASE_DISQUE}} — l'assistant propose de la changer : faites-le, elle est connue de tous |
 
 L'**assistant de configuration** s'ouvre tout seul et vous guide en 10 minutes : nouveau mot de passe, import de votre VPN WireGuard (fichier `.conf` de votre fournisseur), kill-switch, mise à jour, diagnostic d'anonymat, enquête de démonstration.
-Ensuite : icône **Kitsune** du bureau pour l'interface, **Guide Kitsune** pour le mode d'emploi, et le bouton **Formation** pour trois exercices guidés.
+Ensuite : icône **Kitsune** du bureau pour l'interface, **Guide Kitsune** pour le mode d'emploi, et le bouton **Formation** pour six exercices guidés.
 
 > Conseil : une fois l'assistant terminé, prenez un **instantané** de la VM (VirtualBox : *Machine → Prendre un instantané*). Restaurez-le entre deux enquêtes sensibles.
 

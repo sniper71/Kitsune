@@ -25,6 +25,7 @@
 - Horodatage certifié : uniquement l'empreinte SHA-256 du registre, à l'autorité d'horodatage (via le VPN).
 - Veille : les mêmes requêtes que vos scans, à intervalle régulier, seulement si le VPN est actif. Un intervalle très court finit par se remarquer.
 - Historique (Wayback Machine) : l'adresse étudiée est envoyée à Internet Archive (via le VPN). Photos de profil : téléchargées depuis le site de la plateforme (via le VPN).
+- Domaines sosies (`enquete sosies`) : des milliers de requêtes DNS vers des noms proches de celui étudié (via le VPN) ; le domaine visé ne voit rien, mais un serveur DNS peut voir la rafale.
 - Icône d'un site (`enquete favicon`) : le site cible est contacté (via le VPN), comme une visite. Météo historique : les coordonnées et la date sont envoyées à Open-Meteo (via le VPN).
 - Déplier un lien : chaque étape de redirection est contactée (via le VPN). **Un lien de suivi envoyé à vous seul prévient son auteur** dès la première étape : dans le doute, `enquete deplier --hors-ligne`, qui n'utilise aucune connexion.
 - Traduction, transcription, résumés par IA, calcul du soleil, datation des identifiants, hypothèses, caviardage, identifiants publicitaires, auteurs des documents, analyse de numéro, authenticité des images, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.

@@ -76,6 +76,7 @@ def lancer_tache(args, titre, entree=None):
                 t["lignes"].append(ligne.rstrip("\n"))
             t["code"] = p.wait()
         except Exception as e:  # noqa: BLE001
+            E.noter_erreur(f"interface tâche {titre}", e)
             t["lignes"].append(f"[x] {e}")
             t["code"] = 1
         t["fini"] = True
@@ -155,7 +156,7 @@ def detail_enquete(slug):
         for c in sorted(cd.iterdir(), reverse=True):
             if c.is_dir():
                 captures.append({"nom": c.name, "fichiers": fichiers(c, d)})
-    rapports = [f for f in fichiers(d / "exports", d) if f["nom"].startswith(("rapport_", "synthese_"))]
+    rapports = [f for f in fichiers(d / "exports", d) if f["nom"].startswith(("rapport_", "synthese_", "portrait_"))]
     securises = list(reversed(fichiers(d / "exports" / "securises", d)))
     rapports.reverse()
     lire = lambda p: p.read_text(encoding="utf-8") if p.is_file() else ""  # noqa: E731
@@ -246,6 +247,7 @@ def etat_general():
         "cles": etat_cles(),
         "maj": E.lire_maj(),
         "taches_proches": E.taches_proches(),
+        "erreurs": len(E.lire_erreurs(1000)),
         "conservation": {"mois": int(E.CFG.get("conservation_mois") or 0), "a_traiter": E.a_conserver()},
         "pause": E.verifier_pause(notifier_=False),
         "rappel_pause_min": int(E.CFG.get("rappel_pause_min") or 0),
@@ -405,6 +407,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 t_, v_, expl = E.detecter_type((q.get("v") or [""])[0])
                 return self._json({"type": t_, "valeur": v_, "explication": expl,
                                    "scan": t_ in E.SCANS and t_ not in E.SCAN_FICHIER})
+            if chemin == "/api/erreurs":
+                return self._json({"erreurs": E.lire_erreurs(30), "fichier": str(E.FICHIER_ERREURS).replace(str(Path.home()), "~")})
             if chemin == "/api/dater":
                 return self._json({"dates": E.dater_identifiant((q.get("v") or [""])[0], (q.get("p") or [""])[0] or None)})
             if chemin == "/api/soleil":
@@ -494,7 +498,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         except LookupError as e:
             return self._erreur(str(e), 404)
         except Exception as e:  # noqa: BLE001
-            return self._erreur(f"erreur interne : {e}", 500)
+            E.noter_erreur(f"interface GET {self.path.split('?')[0]}", e)
+            return self._erreur(f"erreur interne : {e} (notée dans le journal d'erreurs)", 500)
 
     def _servir_fichier(self, reste):
         parties = urllib.parse.unquote(reste).split("/", 1)
@@ -570,6 +575,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return
             if chemin == "/api/outils":
                 return self._json({"tache": lancer_tache(["outils"], "Santé des outils")})
+            if chemin == "/api/autotest":
+                return self._json({"tache": lancer_tache(["autotest"], "Autotest du poste")})
+            if chemin == "/api/erreurs":
+                if self._corps_json().get("effacer"):
+                    executer(["erreurs", "--effacer"])
+                return self._json({"ok": True})
             if chemin == "/api/maj":
                 if not ouvrir_terminal("Mise à jour de Kitsune", ["sudo", "/usr/local/sbin/kitsune-maj", "kitsune"]):
                     return self._erreur("aucun terminal disponible : lancez « sudo kitsune-maj kitsune »")
@@ -753,6 +764,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 args = ["rapport"] + e + (["--avec-opsec"] if b.get("avec_opsec") else []) + (["--pdf"] if b.get("pdf") else []) \
                     + (["--signer"] if b.get("signer") else []) + (["--horodater"] if b.get("horodater") else []) \
                     + (["--langue", "en"] if b.get("langue") == "en" else []) \
+                    + (["--gabarit", b["gabarit"]] if b.get("gabarit") in ("judiciaire", "journalistique", "entreprise") else []) \
                     + (["--caviarder"] + (["--garder", str(b["garder"])] if b.get("garder") else []) if b.get("caviarder") else [])
                 return self._json({"tache": lancer_tache(args, "Génération du rapport")})
             if action == "synthese":
@@ -786,6 +798,17 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json({"tache": lancer_tache(args, f"Historique : {v}")})
             if action == "avatars":
                 return self._json({"tache": lancer_tache(["avatars"] + e + (["--toutes"] if b.get("toutes") else []), "Photos de profil")})
+            if action == "portrait":
+                args = ["portrait"] + ([str(b["piste"])] if b.get("piste") else []) + e + (["--pdf"] if b.get("pdf") else [])
+                return self._json({"tache": lancer_tache(args, "Portrait d'une page")})
+            if action == "ocr":
+                return self._json({"tache": lancer_tache(["ocr"] + e, "Lecture du texte des images")})
+            if action == "sosies":
+                v = str(b.get("valeur") or "").strip()
+                if not v:
+                    return self._erreur("domaine obligatoire")
+                args = ["sosies", v] + e + (["--surveiller", "--frequence", str(float(b.get("frequence") or 24))] if b.get("surveiller") else [])
+                return self._json({"tache": lancer_tache(args, f"Domaines sosies : {v}")})
             if action == "favicon":
                 v = str(b.get("valeur") or "").strip()
                 if not v:
@@ -950,7 +973,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         except (ValueError, json.JSONDecodeError) as ex:
             return self._erreur(str(ex))
         except Exception as ex:  # noqa: BLE001
-            return self._erreur(f"erreur interne : {ex}", 500)
+            E.noter_erreur(f"interface POST {self.path.split('?')[0]}", ex)
+            return self._erreur(f"erreur interne : {ex} (notée dans le journal d'erreurs)", 500)
 
     def _personas(self, reste, b):
         if reste == "init":

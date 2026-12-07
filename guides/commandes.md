@@ -61,6 +61,12 @@ La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une 
 | `authenticite IMAGE` | provenance déclarée (C2PA, IA) et analyse de retouche (ELA) |
 | `meteo LAT LON AAAA-MM-JJ [--heure HH:MM]` | météo historique (Open-Meteo) |
 | `importer FICHIER.csv\|.kml\|.gpx` · `exporter kml\|gpx` | import de pistes ou de lieux · export de la carte |
+| `ocr [IMAGE]` | lire le texte des images de l'enquête (captures, preuves) pour la recherche |
+| `sosies DOMAINE [--surveiller --frequence 24]` | domaines enregistrés qui imitent un domaine, avec veille |
+| `portrait [S001] [--pdf] [--caviarder]` | portrait d'une page d'une cible |
+| `rapport --gabarit judiciaire\|journalistique\|entreprise` | gabarit du rapport |
+| `autotest [--hors-ligne]` | contrôle complet du poste en conditions réelles |
+| `erreurs [--detail] [--effacer]` | journal des erreurs inattendues |
 | `sauvegarde-auto [activer --vers DOSSIER --jours 7\|lancer\|desactiver]` · `restaurer F --cle-secours CLE` | sauvegarde automatique chiffrée pour votre clé |
 | `outils-perso` | vos outils ajoutés aux scans |
 | `style-rapport --logo F --organisation X --mentions Y --couleur #RRGGBB` | rapports à votre image |

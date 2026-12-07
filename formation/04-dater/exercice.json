@@ -1,0 +1,51 @@
+{
+ "titre": "Le message supprimé",
+ "niveau": "débutant",
+ "duree": "10 min",
+ "type": "pseudo",
+ "contexte": "Une rumeur a circulé dans un quartier. Sur un forum, deux personnes se disputent : qui l'a lancée en premier ? Les deux publications d'origine ont été supprimées, il ne reste que leurs liens.",
+ "methode": [
+  "Ouvrez la page capturée (onglet Preuves, dossier materiel) et relevez les deux liens.",
+  "Onglet Chronologie → « Dater un identifiant ou un lien » : collez chaque lien (ou enquete dater LIEN).",
+  "Ajoutez les deux dates à la chronologie, puis comparez."
+ ],
+ "fichiers": [
+  "fil-forum.html"
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "À quelle date le message X de @lune_rousse a-t-il été publié ? (AAAA-MM-JJ)",
+   "accepte": [
+    "2023-03-14",
+    "14/03/2023",
+    "14 mars 2023"
+   ],
+   "indice": "L'identifiant d'un message X contient sa date de publication : « Dater un identifiant ».",
+   "explication": "L'identifiant 'snowflake' du message X donne le 14 mars 2023 à 09:26 UTC, même si le message est supprimé."
+  },
+  {
+   "id": "q2",
+   "question": "À quelle date la vidéo TikTok a-t-elle été publiée ? (AAAA-MM-JJ)",
+   "accepte": [
+    "2022-11-05",
+    "05/11/2022",
+    "5 novembre 2022"
+   ],
+   "indice": "Même méthode avec le lien TikTok.",
+   "explication": "Les 32 premiers bits de l'identifiant TikTok sont un horodatage Unix : 5 novembre 2022 à 18:02 UTC."
+  },
+  {
+   "id": "q3",
+   "question": "Quelle publication est la plus ancienne : « x » ou « tiktok » ?",
+   "accepte": [
+    "tiktok",
+    "la vidéo tiktok",
+    "la vidéo"
+   ],
+   "indice": "Comparez les deux dates.",
+   "explication": "La vidéo TikTok précède de plus de quatre mois le message X : sophie.l a raison. Une date calculée ne dit pas QUI a publié : vérifiez aussi l'auteur par une autre source."
+  }
+ ],
+ "bilan": "Dater un identifiant fonctionne hors ligne et même pour un contenu supprimé. C'est un indice solide sur la date, pas sur l'auteur."
+}

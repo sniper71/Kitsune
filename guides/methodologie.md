@@ -35,6 +35,7 @@
 12. Relier des comptes : `enquete avatars` (même photo de profil) ; un lien suspect : `enquete deplier LIEN` avant de l'ouvrir.
 13. Relier des sites : `enquete traceurs --toutes` (même identifiant Analytics ou AdSense), `enquete favicon DOMAINE` (même icône sur d'autres serveurs) ; des documents : `enquete auteurs`.
 14. Vérifier une image avant de s'appuyer dessus : `enquete authenticite IMAGE` (provenance, IA, retouche), `enquete meteo` et `enquete soleil` pour la date et le lieu.
+15. Une organisation ciblée par de l'hameçonnage : `enquete sosies DOMAINE --surveiller` signale chaque nouveau domaine qui l'imite.
 
 ## 4. Vérifier
 - Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »
@@ -54,7 +55,8 @@
 - Passage de relais à un collègue : `enquete transmettre --pour SA-CLE.asc` (chiffré, signé, registre vérifié à l'arrivée)
 - Brouillon de synthèse : `enquete resumer` (IA locale, option) ; chaque affirmation se vérifie dans les sources
 - Note de synthèse pour le décideur : `enquete synthese` — conclusion, niveau de confiance sur l'échelle de probabilité (quasi certain 95–99 %, très probable 80–95 %, probable 55–80 %, à peu près égal 45–55 %, improbable 20–45 %, très improbable 5–20 %, quasiment exclu 1–5 %), trois éléments clés
-- Destinataires étrangers : `enquete rapport --langue en` ; diffusion large : `--caviarder`
+- Destinataires étrangers : `enquete rapport --langue en` ; diffusion large : `--caviarder` ; usage judiciaire, journalistique ou entreprise : `--gabarit`
+- Briefing rapide sur une cible : `enquete portrait S001` (une page)
 
 ## Pièges classiques
 - Ouvrir un compte personnel « juste deux minutes » dans le navigateur d'enquête

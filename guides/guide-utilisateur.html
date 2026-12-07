@@ -101,7 +101,7 @@ a{color:var(--rouge-doux)}
     <li><b>Mettez à jour</b> les outils.</li>
     <li><b>Vérifiez le diagnostic</b> : tout doit être <span style="color:#5fd38d">OK</span>.</li>
     <li><b>Essayez la démonstration</b> : elle crée une enquête d'exemple complète pour découvrir l'outil sans risque.</li>
-    <li><b>Faites un exercice</b> : bouton <b>Formation</b> de l'interface. Trois cas fictifs, hors ligne, avec correction : le meilleur moyen d'apprendre.</li>
+    <li><b>Faites un exercice</b> : bouton <b>Formation</b> de l'interface. Six cas fictifs, hors ligne, avec correction : le meilleur moyen d'apprendre.</li>
   </ol>
   <p class="astuce">Conseil : si vous utilisez Kitsune dans une machine virtuelle, prenez un <b>instantané (snapshot)</b>
   une fois ces étapes terminées. Restaurez-le entre deux enquêtes sensibles.</p>
@@ -246,6 +246,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>Signer</b> : le rapport est signé numériquement. Transmettez avec lui le fichier <code>.asc</code> et votre clé publique <code>cle-publique-XXXX.asc</code> :
       le destinataire pourra prouver que le rapport n'a pas été modifié. Communiquez-lui l'empreinte de votre clé par un autre canal (<code>enquete signature</code>) ;</li>
     <li><b>Horodatage certifié</b> : une autorité indépendante atteste la date du registre et du rapport (voir <a href="#tracabilite">Traçabilité</a>) ;</li>
+    <li><b>Gabarit</b> (<code>--gabarit</code>) : l'ordre et les titres des sections selon l'usage — <i>standard</i> ; <i>judiciaire</i> (« Rapport de constatations » :
+      cadre et méthode de collecte, chronologie et registre des preuves en tête) ; <i>journalistique</i> (« Dossier de vérification » : synthèse, récit, chronologie, sources) ;
+      <i>entreprise</i> (« due diligence » : entités et éléments relevés d'abord) ;</li>
     <li><b>Langue du rapport</b> : « Anglais » traduit les titres, libellés et cotations pour des partenaires étrangers (<code>--langue en</code>) ; vos notes restent telles que vous les avez écrites ;</li>
     <li><b>Version caviardée</b> (<code>--caviarder</code>) : pour une diffusion plus large, les e-mails, numéros, IBAN, adresses IP, noms des personnes
       et pistes écartées (homonymes) sont masqués partout, graphe compris. Indiquez dans « Ne pas masquer » les pistes à garder visibles (souvent la cible, ex. <code>S001</code>).
@@ -299,6 +302,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td>1. L'e-mail de la fausse banque</td><td>Démonter un hameçonnage : expéditeur usurpé, serveur d'origine, SPF/DKIM/DMARC, domaine piège, adresse de paiement.</td></tr>
     <tr><td>2. La photo de vacances</td><td>Lire les métadonnées d'une photo : appareil, date, position GPS sur la carte.</td></tr>
     <tr><td>3. Le pseudo du forum</td><td>Pivoter d'un identifiant à l'autre (forum → blog → autre site), avec les pistes détectées et la recherche.</td></tr>
+    <tr><td>4. Le message supprimé</td><td>Dater deux publications supprimées à partir de leur seul lien, et dire laquelle est la plus ancienne.</td></tr>
+    <tr><td>5. Deux boutiques, un propriétaire ?</td><td>Relier des sites frauduleux par leurs identifiants publicitaires, sans accuser le site qui leur ressemble seulement.</td></tr>
+    <tr><td>6. L'image trop parfaite</td><td>Repérer une image qui se déclare générée par IA, et comprendre ce que l'absence de métadonnées ne prouve pas.</td></tr>
   </table>
   <p>Répondez dans l'onglet <b>Exercice</b> de l'enquête. Un <b>Indice</b> est disponible pour chaque question, et le <b>corrigé</b> explique la méthode.</p>
 </section>
@@ -310,7 +316,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       autrement), Kitsune vous prévient et l'indique dans la liste des pistes. <code>enquete croiser --toutes</code> liste tous les points communs.
       Les enquêtes chiffrées verrouillées ne sont pas consultées.</li>
     <li><b>Recherche</b> (onglet Recherche, <code>enquete chercher TEXTE</code>) : dans les notes, le journal, les pistes, les résultats des scans,
-      les pages capturées et même les adresses de leurs liens. Cochez « Toutes les enquêtes » pour élargir.</li>
+      les pages capturées et même les adresses de leurs liens. Cochez « Toutes les enquêtes » pour élargir.
+      <b>Le texte des images</b> est trouvé aussi : Kitsune lit (OCR, sur votre machine) les captures d'écran et les images versées, pendant la session et à la fermeture.
+      Bouton « Lire le texte des images » de l'onglet Preuves (<code>enquete ocr</code>) pour les images déjà présentes. La lecture peut comporter des erreurs.</li>
     <li><b>Veille</b> : bouton <b>Veiller</b> sur une piste (page web, pseudo, e-mail, domaine, organisation, adresse crypto). Kitsune la contrôle à l'intervalle choisi
       et signale ce qui a changé : texte de la page modifié, nouveaux comptes, sous-domaines… Une alerte apparaît en haut de l'onglet Pistes,
       avec un lien vers les différences (versées aux preuves). Le contrôle automatique a lieu chaque heure, seulement si le VPN est actif et l'enquête déverrouillée.</li>
@@ -428,6 +436,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>Numéro de téléphone</b> (<code>enquete numero "06 12 34 56 78"</code>, et automatiquement dans le scan d'un numéro) : pays, type (mobile, fixe, surtaxé, VoIP),
       opérateur d'attribution, zone, fuseau et toutes les façons de l'écrire à rechercher entre guillemets, calculés sans connexion.
       L'opérateur est celui d'origine : le numéro a pu être porté ailleurs.</li>
+    <li><b>Domaines sosies</b> (bouton « Sosies » sur une piste domaine ; <code>enquete sosies exemple.fr [--surveiller]</code>) : les noms de domaine déjà enregistrés
+      qui imitent celui d'une organisation (lettre doublée, « l » devenu « 1 », autre extension…), avec leur adresse IP et leur serveur de messagerie.
+      « Chercher et surveiller » vous alerte (notification et bandeau de veille) à chaque <b>nouveau</b> sosie enregistré : souvent le signe d'une campagne d'hameçonnage en préparation.</li>
     <li><b>Importer</b> (bouton « Importer… » de l'onglet Pistes ; <code>enquete importer FICHIER</code>) : des pistes en masse depuis un tableau CSV (colonnes <code>type</code>,
       <code>valeur</code>, et si besoin <code>source</code>, <code>lie_a</code>, <code>note</code>), ou des lieux depuis un fichier KML (Google Earth) ou GPX (GPS).
       Le fichier importé est versé aux preuves.</li>
@@ -459,6 +470,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       Un élément cohérent avec toutes les hypothèses est « non diagnostique » : il ne départage rien.</li>
   </ol>
   <p>Cherchez ensuite ce qui pourrait réfuter l'hypothèse en tête. Le tableau et le classement figurent dans le rapport.</p>
+  <p><b>Portrait d'une page</b> (bouton dans l'onglet Fiches cibles ; <code>enquete portrait [S001] [--pdf] [--caviarder]</code>) : tout ce qu'on sait d'une cible sur une page —
+  noms, pseudos, contacts, comptes, lieux, photos de profil, première et dernière trace datée, cotations, hypothèse qui se détache. Pratique pour un briefing ; chaque ligne renvoie au rapport complet.</p>
   <p><b>Annexe de reproductibilité</b> : chaque rapport se termine par la liste des outils lancés (commande exacte, date, code retour, bac à sable, version) et des autres opérations
   (captures, historiques, analyses d'images…). Un autre analyste peut refaire le même chemin, ce qui renforce le dossier.</p>
   <p><b>Note de synthèse</b> (onglet Rapports ; <code>enquete synthese</code>) : une page pour un décideur, avec la conclusion en une ou deux phrases,
@@ -533,6 +546,12 @@ enquete purger NOM                        # suppression définitive (confirmatio
       Vérifier à la main : <code>enquete version</code>.</li>
     <li><b>Les outils</b> se mettent à jour seuls chaque semaine, seulement quand un VPN est actif (pour ne jamais révéler votre adresse réelle).
       À la main : icône « Mettre à jour Kitsune », ou <code>sudo kitsune-maj</code>.</li>
+    <li><b>Autotest du poste</b> (bouton dans le panneau Santé des outils ; <code>enquete autotest</code>) : contrôle complet en conditions réelles — Firefox et l'extension de capture,
+      bac à sable, coffres chiffrés, VPN, kill-switch, IPv6, DNS, Tor, programmes (OCR, PDF, numéros…), droits du dossier des enquêtes, sauvegarde, santé des outils.
+      Chaque point à revoir est accompagné de la commande qui le règle. Le rapport (<code>~/.local/state/kitsune/autotest-….txt</code>) ne contient ni adresse IP ni dossier personnel :
+      transmettez-le en cas de problème.</li>
+    <li><b>Erreurs inattendues</b> : quand une commande ou l'interface rencontre une erreur imprévue, elle est notée (sans dossier personnel ni adresse e-mail) dans un journal
+      consultable par <code>enquete erreurs</code> ou par le bouton « Erreurs inattendues » qui apparaît alors dans le panneau Santé des outils.</li>
     <li><b>Plus d'Internet ?</b> Bouton <b>Réseau</b> en haut à droite (ou <code>enquete reseau</code>, ou « Diagnostic réseau » dans le menu) :
       Kitsune teste chaque étape et affiche la cause probable avec la commande à lancer. Dans une machine virtuelle, la solution la plus fréquente
       est de redémarrer l'ordinateur hôte (le réseau de VirtualBox se bloque parfois après une veille ou un changement de Wi-Fi).</li>
@@ -727,6 +746,10 @@ enquete purger NOM                        # suppression définitive (confirmatio
     <tr><td><code>enquete authenticite IMAGE</code> · <code>enquete meteo LAT LON DATE</code></td><td>provenance et retouche d'une image · météo historique</td></tr>
     <tr><td><code>enquete importer FICHIER</code> · <code>enquete exporter kml|gpx</code></td><td>import CSV/KML/GPX · export de la carte</td></tr>
     <tr><td><code>enquete sauvegarde-auto activer --vers DOSSIER</code></td><td>sauvegarde automatique chiffrée</td></tr>
+    <tr><td><code>enquete ocr</code> · <code>enquete sosies exemple.fr --surveiller</code></td><td>texte des images · domaines sosies et veille</td></tr>
+    <tr><td><code>enquete portrait S001 --pdf</code></td><td>portrait d'une page d'une cible</td></tr>
+    <tr><td><code>enquete rapport --gabarit judiciaire|journalistique|entreprise</code></td><td>gabarits de rapport</td></tr>
+    <tr><td><code>enquete autotest</code> · <code>enquete erreurs</code></td><td>contrôle complet du poste · journal des erreurs inattendues</td></tr>
     <tr><td>Toutes les commandes</td><td><code>enquete guide commandes</code></td></tr>
     <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, mise à jour, retour arrière</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
@@ -800,6 +823,12 @@ enquete purger NOM                        # suppression définitive (confirmatio
   Pour la lancer tout de suite : <code>enquete sauvegarde-auto lancer</code>.</p>
   <h3>Le numéro analysé n'affiche ni opérateur ni zone.</h3>
   <p>L'analyse complète demande la bibliothèque libphonenumber (installée par <code>install.sh</code>, paquet <code>python3-phonenumbers</code>). Sans elle, Kitsune applique des règles simplifiées.</p>
+  <h3>Quelque chose ne fonctionne pas et je ne sais pas pourquoi.</h3>
+  <p>Lancez l'<b>Autotest du poste</b> (panneau Santé des outils, ou <code>enquete autotest</code>) : il indique ce qui cloche et la commande qui le règle.
+  Si le problème persiste, transmettez le rapport d'autotest et le journal d'erreurs (<code>enquete erreurs --detail</code>) : ils ne contiennent ni adresse IP ni dossier personnel.</p>
+  <h3>La recherche ne trouve pas un texte visible sur une capture d'écran.</h3>
+  <p>Le texte des images est lu par OCR quelques secondes après la capture (et à la fermeture de la session). Pour les images plus anciennes : bouton « Lire le texte des images » (onglet Preuves).
+  L'OCR a besoin de <code>tesseract-ocr-fra</code> pour les accents ; une écriture stylisée ou une image floue peuvent être mal lues.</p>
   <h3>Le contrôle d'empreinte est rouge.</h3>
   <p>Le fuseau ou la langue vus par les sites ne correspondent pas aux réglages de l'enquête, ou WebRTC est actif. Fermez la session, vérifiez « Empreinte du navigateur »
   dans les Réglages de l'enquête, puis rouvrez-la. Si le problème persiste après une mise à jour, signalez-le : ne travaillez pas avec un navigateur incohérent.</p>

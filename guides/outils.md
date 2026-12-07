@@ -89,6 +89,10 @@
 - `enquete numero NUMERO` : analyse hors ligne d'un numéro, libphonenumber (local)
 - `enquete authenticite IMAGE` : Content Credentials (C2PA), marques d'IA, analyse ELA (local) ; `c2patool` (option) vérifie les signatures C2PA
 - `enquete meteo LAT LON DATE` : météo historique, Open-Meteo (P)
+- `enquete ocr` : texte des images, Tesseract (local)
+- `enquete sosies DOMAINE` : domaines sosies enregistrés, dnstwist (P)
+- `enquete portrait` : portrait d'une page d'une cible (local)
+- `enquete autotest` · `enquete erreurs` : contrôle du poste, journal des erreurs (local ; l'autotest interroge le service de vérification d'IP si le VPN est actif)
 - `enquete croiser [--toutes]` : pistes communes entre enquêtes (local)
 - `enquete traduire FICHIER` : traduction hors ligne, Argos Translate (local ; modèle téléchargé au premier usage)
 - `enquete surveiller ajouter S001` : veille sur une piste (P)

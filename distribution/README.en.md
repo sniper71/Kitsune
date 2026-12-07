@@ -63,7 +63,7 @@ Before starting: shared clipboard and drag-and-drop **disabled**, **no** shared 
 | Disk passphrase (asked at boot) | {{PHRASE_DISQUE}} — the assistant offers to change it: do so, everyone knows it |
 
 The **setup assistant** opens by itself and guides you in 10 minutes: new password, import of your WireGuard VPN (`.conf` file from your provider), kill-switch, update, anonymity check, demo investigation.
-Then: the **Kitsune** desktop icon for the interface, **Guide Kitsune** for the manual (English version linked at the top), and **Training** for three guided exercises.
+Then: the **Kitsune** desktop icon for the interface, **Guide Kitsune** for the manual (English version linked at the top), and **Training** for six guided exercises.
 
 > Tip: once the assistant is done, take a **snapshot** of the VM and restore it between sensitive investigations.
 

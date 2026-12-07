@@ -1,0 +1,58 @@
+{
+ "titre": "Deux boutiques, un propriétaire ?",
+ "niveau": "intermédiaire",
+ "duree": "15 min",
+ "type": "domaine",
+ "contexte": "Plusieurs personnes ont payé sur des boutiques en ligne qui n'ont jamais livré. Trois sites ont été visités et capturés. Lesquels sont tenus par la même personne ?",
+ "methode": [
+  "Onglet Pistes → bouton « Identifiants publicitaires » (ou enquete traceurs).",
+  "Un même identifiant Google Analytics (UA-XXXXXXX, sans le dernier numéro) ou AdSense (pub-…) sur deux sites désigne très souvent le même propriétaire.",
+  "Notez aussi ce qui n'est PAS partagé."
+ ],
+ "fichiers": [
+  {
+   "nom": "boutique-1.html",
+   "vers": "captures/auto"
+  },
+  {
+   "nom": "boutique-2.html",
+   "vers": "captures/auto"
+  },
+  {
+   "nom": "boutique-3.html",
+   "vers": "captures/auto"
+  }
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "Quel identifiant Google Analytics les sites liés partagent-ils ? (UA-…)",
+   "accepte": [
+    "UA-48213907"
+   ],
+   "indice": "Le compte est la partie UA-XXXXXXXX ; le dernier chiffre numérote seulement le site dans ce compte.",
+   "explication": "UA-48213907 apparaît sur deux boutiques (propriétés -2 et -5 du même compte)."
+  },
+  {
+   "id": "q2",
+   "question": "Quel identifiant AdSense est commun ? (pub-…)",
+   "accepte": [
+    "pub-7302918845561290",
+    "ca-pub-7302918845561290"
+   ],
+   "indice": "Il figure dans l'adresse du script publicitaire.",
+   "explication": "Le même compte AdSense encaisse les revenus publicitaires des deux sites : un second lien, indépendant du premier."
+  },
+  {
+   "id": "q3",
+   "question": "Quel site n'est PAS relié aux deux autres ? (nom de domaine)",
+   "accepte": [
+    "jardin-officiel.example",
+    "jardin officiel"
+   ],
+   "indice": "Il a ses propres identifiants.",
+   "explication": "jardin-officiel.example a des identifiants différents : le nom ressemblant ne suffit pas à le relier (et l'accuser serait une erreur grave)."
+  }
+ ],
+ "bilan": "Deux identifiants indépendants (Analytics et AdSense) relient les deux boutiques : indice fort. À recouper ensuite (whois, hébergement, mentions légales) avant toute conclusion."
+}

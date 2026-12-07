@@ -38,6 +38,7 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 
 **Méthode**
 - **Croisement entre enquêtes** : une piste déjà présente dans une autre enquête est signalée à l'ajout et marquée « aussi dans… » (les numéros de téléphone écrits différemment sont reconnus).
+- **Texte des images** : captures d'écran et images lues par OCR sur la machine, trouvées par la recherche.
 - **Recherche plein texte** dans une enquête ou dans toutes (notes, journal, pistes, scans, captures, liens des pages).
 - **Veille sur cible** : une page, un pseudo, un domaine… contrôlé régulièrement ; Kitsune signale ce qui change (lignes ajoutées ou retirées, nouveaux comptes, nouveaux sous-domaines) et verse les différences aux preuves. Tâche horaire, seulement si le VPN est actif.
 - **Exports** vers Gephi et yEd (GraphML), Maltego (table CSV) et MISP (événement JSON avec marquage TLP).
@@ -48,6 +49,7 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Même photo de profil** (`enquete avatars`) : les photos de profil des pages visitées sont récupérées et comparées pour relier des comptes, dans l'enquête ou entre enquêtes.
 - **Déplier un lien** (`enquete deplier`) : suivre les redirections d'un lien raccourci ou piégé sans l'ouvrir dans un navigateur, avec les signaux d'alerte (domaine qui imite, adresse IP, vocabulaire d'hameçonnage).
 - **Identifiants publicitaires partagés** (`enquete traceurs`) : Analytics, AdSense, Facebook Pixel… repérés dans les pages capturées ; deux sites qui partagent un identifiant ont souvent le même propriétaire.
+- **Domaines sosies** (`enquete sosies`) : domaines enregistrés qui imitent celui d'une organisation, avec veille et alerte à chaque nouveau.
 - **Icône d'un site** (`enquete favicon`) : empreintes Shodan, Censys, FOFA pour trouver les serveurs de la même infrastructure.
 - **Auteurs des documents** (`enquete auteurs`) : métadonnées de tous les PDF et documents Office, noms ajoutables aux pistes.
 - **Numéro de téléphone hors ligne** (`enquete numero`) : pays, type, opérateur d'origine, écritures à rechercher.
@@ -60,6 +62,8 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Contrôle qualité** avant le rapport : cadre vide, preuves sans source, pistes non cotées, registre non horodaté, téléchargements non versés… avec une note sur 100.
 - **Note de synthèse** d'une page pour un décideur (`enquete synthese`) : conclusion, niveau de confiance sur une échelle de probabilité, éléments clés ; reprise en tête du rapport.
 - **Rapport en anglais** (`enquete rapport --langue en`) pour des partenaires étrangers.
+- **Gabarits de rapport** : standard, judiciaire (constatations), journalistique (vérification), entreprise (due diligence).
+- **Portrait d'une page** d'une cible : identités, contacts, lieux, photos, première et dernière trace.
 - **Annexe de reproductibilité** dans chaque rapport : outils, commandes exactes, dates, versions.
 - **Fuseau probable** de la cible déduit de ses heures d'activité.
 - **Rapport caviardé** (`--caviarder`) : e-mails, numéros, IBAN, adresses IP, noms des tiers et pistes écartées masqués pour une diffusion élargie.
@@ -97,6 +101,8 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 **Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
 
 **Entretien et fiabilité**
+- **Autotest du poste** : contrôle complet en conditions réelles, avec la commande qui corrige chaque point.
+- **Journal des erreurs inattendues**, sans données personnelles, à transmettre pour un diagnostic.
 - **Diagnostic réseau** (bouton « Réseau », `enquete reseau`) : pas d'Internet ? Kitsune vérifie la carte, l'adresse IPv4, le DHCP, la passerelle, le DNS (UDP et TCP), le kill-switch et l'IPv6, puis affiche la cause probable et la commande pour réparer.
 - **Mises à jour depuis l'interface** : un bandeau annonce une nouvelle version publiée sur GitHub, « Mettre à jour » ouvre un terminal (`sudo kitsune-maj kitsune`). La version précédente est conservée : `sudo kitsune-maj retour`.
 - **Outils mis à jour chaque semaine** automatiquement, seulement si un VPN est actif (`/var/log/kitsune-maj.log`).
@@ -107,7 +113,7 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Frise chronologique** interactive.
 
 **Formation**
-- **Mode formation** : 3 exercices guidés (e-mail d'hameçonnage, photo à géolocaliser, pivot à partir d'un pseudo) sur des cibles entièrement fictives, hors ligne, avec indices et corrigé. Idéal pour débuter, ou pour une école.
+- **Mode formation** : 6 exercices guidés (e-mail d'hameçonnage, photo à géolocaliser, pivot à partir d'un pseudo, message supprimé à dater, boutiques frauduleuses à relier, image générée par IA) sur des cibles entièrement fictives, hors ligne, avec indices et corrigé. Idéal pour débuter, ou pour une école.
 
 **Personas (sock puppets)**
 - Répertoire central chiffrable (`enquete persona`, bouton « Personas » de l'interface) : fiche d'identité fictive, comptes par plateforme (âge, statut, entrée KeePassXC, jamais de mot de passe), historique d'usage.

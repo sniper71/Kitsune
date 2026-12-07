@@ -1,0 +1,56 @@
+{
+ "titre": "L'image trop parfaite",
+ "niveau": "débutant",
+ "duree": "10 min",
+ "type": "image",
+ "contexte": "Deux images d'un « rassemblement devant la mairie » circulent. L'une serait une vraie photo de témoin, l'autre aurait été fabriquée. Les fichiers d'origine ont été récupérés.",
+ "methode": [
+  "Onglet Preuves → bouton « Authenticité » à côté de chaque image (ou enquete authenticite materiel/FICHIER).",
+  "Lisez la provenance déclarée (Content Credentials, mention d'IA, logiciel).",
+  "Regardez l'analyse de retouche, en gardant en tête qu'elle n'est qu'un indice."
+ ],
+ "fichiers": [
+  "affiche-rassemblement.jpg",
+  "photo-temoin.jpg"
+ ],
+ "questions": [
+  {
+   "id": "q1",
+   "question": "Quel fichier se déclare généré par une IA ? (nom du fichier)",
+   "accepte": [
+    "affiche-rassemblement.jpg",
+    "affiche-rassemblement",
+    "affiche"
+   ],
+   "indice": "Cherchez « trainedAlgorithmicMedia » ou un manifeste C2PA.",
+   "explication": "affiche-rassemblement.jpg porte un manifeste C2PA déclarant une création par IA (trainedAlgorithmicMedia)."
+  },
+  {
+   "id": "q2",
+   "question": "Quel générateur est indiqué ?",
+   "accepte": [
+    "DALL-E",
+    "DALL·E",
+    "dalle",
+    "OpenAI",
+    "DALL-E 3",
+    "OpenAI DALL-E"
+   ],
+   "indice": "Ligne « générateur » de la provenance.",
+   "explication": "Le champ claim_generator indique OpenAI DALL-E 3. Sans c2patool, la signature n'est pas vérifiée : le manifeste pourrait être falsifié."
+  },
+  {
+   "id": "q3",
+   "question": "L'absence de métadonnées d'IA sur photo-temoin.jpg prouve-t-elle qu'elle est authentique ? (oui/non)",
+   "accepte": [
+    "non",
+    "non, rien",
+    "ça ne prouve rien",
+    "rien"
+   ],
+   "indice": "Que font les réseaux sociaux aux métadonnées ?",
+   "explication": "Non : les métadonnées se retirent en une seconde (et les réseaux sociaux les suppriment). Une image sans provenance n'est ni vraie ni fausse : il faut la recouper (recherche inversée, soleil, météo, lieu)."
+  }
+ ],
+ "bilan": "La provenance déclarée est un indice fort quand elle est présente et signée ; son absence ne prouve rien. L'authenticité d'une image se construit par recoupements."
+}
