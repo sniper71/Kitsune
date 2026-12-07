@@ -99,11 +99,11 @@ mkdir -p "$DEST/outils"
 # Version installée conservée : retour arrière possible avec « sudo kitsune-maj retour »
 if [[ -f "$DEST/bin/enquete" ]]; then
   rm -rf /opt/kitsune.precedent && mkdir -p /opt/kitsune.precedent
-  for d in bin firefox formation guides reseau systeme tests ui; do [[ -d "$DEST/$d" ]] && cp -a "$DEST/$d" /opt/kitsune.precedent/; done
+  for d in bin distribution firefox formation guides reseau systeme tests ui; do [[ -d "$DEST/$d" ]] && cp -a "$DEST/$d" /opt/kitsune.precedent/; done
   for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
 fi
 mkdir -p /etc/kitsune && echo "$SRC" >/etc/kitsune/source
-for d in bin firefox formation guides reseau systeme tests ui; do
+for d in bin distribution firefox formation guides reseau systeme tests ui; do
   [[ -d "$SRC/$d" ]] || continue
   rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"
 done

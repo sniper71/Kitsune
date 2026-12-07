@@ -113,6 +113,60 @@ for paire in "guide-utilisateur.html:guide.html" "guide-utilisateur.en.html:guid
     || { echo "ÉCHEC : docs/ pas à jour (bash docs/maj-site.sh)"; exit 1; }
 done
 
+etape "Pivots (1.7) : dater, déplier, photos de profil"
+E dater "https://www.tiktok.com/@a/video/7106594312292453675" | attendu "2022-06-07"
+E dater "https://x.com/u/status/1585341984679469056" --ajouter -e essai-a >/dev/null
+grep -q "2022-10-26" "$T/Enquetes/essai-a/chronologie.csv"
+E deplier --hors-ligne "https://www.google.com/url?q=https://l.facebook.com/l.php?u=https%3A%2F%2Fxn--pypal-4ve.com%2Flogin" | attendu "xn--pypal-4ve.com/login"
+PORT=$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")
+python3 - "$PORT" <<'SRV' &
+import http.server, sys
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _r(self, corps):
+        if self.path == "/court": self.send_response(301); self.send_header("Location", "/page"); self.end_headers()
+        elif self.path == "/page":
+            self.send_response(200); self.send_header("Content-Type", "text/html"); self.end_headers()
+            if corps: self.wfile.write(b'<meta http-equiv="refresh" content="0; url=/fin">')
+        else:
+            self.send_response(200); self.send_header("Content-Type", "text/plain"); self.end_headers()
+    def do_HEAD(self): self._r(False)
+    def do_GET(self): self._r(True)
+http.server.HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+SRV
+SRV_PID=$!; sleep 1
+NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 E deplier "http://127.0.0.1:$PORT/court" --sans-vpn -e essai-a 2>/dev/null | attendu "Destination finale : http://127.0.0.1:$PORT/fin"
+kill "$SRV_PID" 2>/dev/null || true
+mkdir -p "$T/Enquetes/essai-a/captures/auto"
+printf '<!-- Kitsune\n     adresse : https://forum.exemple.test/u/jdoe -->\n<meta property="og:image" content="https://forum.exemple.test/a.jpg">' > "$T/Enquetes/essai-a/captures/auto/p1.html"
+python3 -I -c "import sys;sys.path.insert(0,'$ICI/bin');from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module();from pathlib import Path;c=E.avatars_candidats(Path('$T/Enquetes/essai-a'));assert c and c[0]['image']=='https://forum.exemple.test/a.jpg', c"
+
+etape "Rigueur et conformité (1.7) : hypothèses, synthèse, rapports anglais et caviardé, conservation"
+E hypotheses ajouter "Même personne" -e essai-a >/dev/null && E hypotheses ajouter "Homonymes" -e essai-a >/dev/null
+E hypotheses element "Même photo de profil" --ref S001 -e essai-a >/dev/null
+E hypotheses evaluer E1 H1 CC -e essai-a >/dev/null && E hypotheses evaluer E1 H2 I -e essai-a >/dev/null
+E hypotheses -e essai-a | attendu "1. H1"
+E synthese -e essai-a --conclusion "Joignable au 06 12 34 56 78 et à lune.rousse@exemple.test." --confiance probable --cle "Photo" --generer | attendu "Note de synthèse"
+E rapport -e essai-a --langue en --caviarder --garder S001 >/dev/null
+R=$(ls -t "$T"/Enquetes/essai-a/exports/rapport_*_caviarde_en.html | head -1)
+grep -q "Competing hypotheses" "$R" && grep -q "Redacted version" "$R"
+if grep -q "06 12 34 56 78\|lune.rousse@exemple.test" "$R"; then echo "ÉCHEC : données non caviardées"; exit 1; fi
+E nouvelle "Ancienne" -t pseudo -p "" --pays "" --vpn "" -d test -s x --en-clair >/dev/null 2>&1
+touch -d "2020-01-01" "$T/Enquetes/ancienne/journal.md" "$T/Enquetes/ancienne/enquete.json" "$T/Enquetes/ancienne/notes/notes.md"
+E conservation | attendu "Ancienne"
+E purger ancienne --confirmer ancienne | attendu "supprimée"
+test ! -e "$T/Enquetes/ancienne" && grep -q ancienne "$T/Enquetes/_purges.csv"
+grep -q "data-kitsune-net\|Contrôle d'empreinte" "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/tableau-de-bord.html"
+
+etape "Publication : fichiers du dépôt de distribution"
+head -c 2048 /dev/urandom > "$T/essai.ova"
+cp -r "$ICI" "$T/source" && rm -rf "$T/source/dist"
+( cd "$T/source" && GNUPGHOME="$T/gpg-vide" bash publier.sh "$T/essai.ova" --depot-image proprio/Kitsune-image --phrase-disque "phrase-essai" >/dev/null )
+D7="$T/source/dist/kitsune-$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$ICI/bin/enquete")"
+grep -q "proprio/Kitsune-image" "$D7/depot-image/README.md" && grep -q "phrase-essai" "$D7/depot-image/README.md"
+if grep -q "{{" "$D7"/depot-image/*.md; then echo "ÉCHEC : modèle non rempli"; exit 1; fi
+grep -q "SHA256SUMS\|sha256sum" "$D7/NOTES.md" && test -s "$D7/SHA256SUMS"
+
 etape "Interface : démarrage, jeton, accès refusé sans jeton"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null
 read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")

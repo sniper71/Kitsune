@@ -7,7 +7,8 @@ _enquete() {
         ajouter pistes marquer chrono scan graphe rapport diagnostic demo aide extraire outils persona securiser jetable deverrouiller verrouiller chiffrer dossier notes
         croiser chercher horodater signature coter surveiller exporter cles traduire formation
         modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer
-        reseau version outils-perso style-rapport analyser tache profil-horaire variantes similaires pause"
+        reseau version outils-perso style-rapport analyser tache profil-horaire variantes similaires pause
+        dater historique avatars deplier hypotheses synthese conservation purger"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -45,6 +46,16 @@ _enquete() {
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
     guide)
       mapfile -t COMPREPLY < <(compgen -W "$(find /opt/kitsune/guides -name '*.md' -printf '%f\n' 2>/dev/null | sed 's/\.md$//')" -- "$cur"); return ;;
+    hypotheses)
+      mapfile -t COMPREPLY < <(compgen -W "voir ajouter element evaluer retirer" -- "$cur"); return ;;
+    conservation)
+      mapfile -t COMPREPLY < <(compgen -W "voir regle prolonger" -- "$cur"); return ;;
+    --confiance)
+      mapfile -t COMPREPLY < <(compgen -W "quasi-certain tres-probable probable egal improbable tres-improbable quasi-exclu" -- "$cur"); return ;;
+    --plateforme)
+      mapfile -t COMPREPLY < <(compgen -W "x discord tiktok instagram mastodon linkedin bluesky" -- "$cur"); return ;;
+    purger)
+      mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' ! -name '.*' -printf '%f\n' 2>/dev/null) $(find "$racine/_archives" -maxdepth 1 -name '*.tar.gz*' ! -name '*.sha256' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
     --sortie)
       mapfile -t COMPREPLY < <(compgen -W "vpn tor" -- "$cur"); return ;;
     --flou)

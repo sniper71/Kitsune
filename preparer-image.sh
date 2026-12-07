@@ -207,6 +207,24 @@ suppr /var/log/kitsune-install.log /var/lib/NetworkManager/*.lease /var/lib/Netw
      ! -name '.font-unix' -exec rm -rf --one-file-system {} + 2>/dev/null && fait "/tmp et /var/tmp vidés"
 ((SIMU)) || date -u +"Kitsune — image préparée le %F" >>/etc/kitsune/version 2>/dev/null
 
+# Dépôt source : il reste dans l'image pour la mise à jour intégrée (sudo kitsune-maj kitsune),
+# mais sans vos identifiants git/GitHub ni vos fichiers de publication (dist/ peut contenir des OVA).
+SRC="$(cat /etc/kitsune/source 2>/dev/null || true)"
+if [[ -n "$SRC" && -d "$SRC/.git" ]]; then
+  origine="$(git -C "$SRC" remote get-url origin 2>/dev/null || true)"
+  case "$origine" in
+    https://github.com/*) fait "dépôt source conservé pour les mises à jour : $origine" ;;
+    git@*|ssh://*) alerte "le dépôt source utilise une adresse SSH ($origine) : les utilisateurs ne pourront pas mettre à jour. Corrigez : git -C $SRC remote set-url origin https://github.com/PROPRIO/Kitsune.git" ;;
+    *) alerte "le dépôt source n'a pas d'adresse GitHub publique (origin = ${origine:-aucune})" ;;
+  esac
+  [[ -z "$(git -C "$SRC" status --porcelain --untracked-files=no 2>/dev/null)" ]] || alerte "modifications locales dans $SRC : la mise à jour intégrée (git pull) échouera"
+  suppr "$SRC/dist"
+  act git -C "$SRC" config --unset-all user.name 2>/dev/null; act git -C "$SRC" config --unset-all user.email 2>/dev/null
+else
+  alerte "dépôt source introuvable (/etc/kitsune/source) : la mise à jour intégrée de Kitsune ne fonctionnera pas dans l'image"
+fi
+suppr "$H/.gitconfig" "$H/.git-credentials" "$H/.config/gh" "$H/.config/git/credentials"
+
 # ---------------------------------------------------------------- 7. vérification
 titre "7/8  Vérification finale"
 [[ ! -s /etc/machine-id ]] && fait "machine-id vide" || alerte "machine-id non vide"

@@ -2,6 +2,30 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.7] — 2026-12-07
+
+**Pivots**
+- **Dater un identifiant** (onglet Chronologie, `enquete dater`) : date de création cachée dans les identifiants X/Twitter, Discord, TikTok, Instagram, Mastodon, LinkedIn et Bluesky, calculée hors ligne, ajoutable à la chronologie.
+- **Historique d'une page ou d'un domaine** (bouton « Historique », `enquete historique`) : versions archivées par la Wayback Machine, comparaison de deux dates (versions et différences versées aux preuves), anciennes adresses d'un domaine.
+- **Même photo de profil** (onglet Preuves, `enquete avatars`) : photos de profil des pages capturées récupérées et comparées, dans l'enquête ou entre enquêtes.
+- **Déplier un lien** (bouton « Déplier », `enquete deplier`) : redirections suivies une à une sans navigateur, enveloppes Google/Facebook/Outlook retirées, signaux d'hameçonnage.
+
+**Rigueur**
+- **Hypothèses concurrentes** (nouvel onglet Hypothèses, `enquete hypotheses`) : méthode ACH, classement par éléments contradictoires, éléments non diagnostiques signalés ; tableau dans le rapport.
+- **Note de synthèse** d'une page (onglet Rapports, `enquete synthese`) : conclusion, niveau de confiance sur une échelle de probabilité, éléments clés ; reprise en tête du rapport.
+- **Rapport en anglais** (`enquete rapport --langue en`).
+
+**Conformité et sécurité**
+- **Rapport caviardé** (`--caviarder --garder S001`) : e-mails, numéros, IBAN, IP, noms des tiers et pistes écartées masqués, graphe compris.
+- **Durée de conservation** (RGPD) : enquêtes inactives depuis 12 mois signalées à l'accueil ; suppression définitive avec registre des suppressions, ou prolongation motivée (`enquete conservation`, `enquete purger`).
+- **Contrôle d'empreinte** à chaque ouverture de session, sur le tableau de bord du navigateur : fuseau, langue et WebRTC comparés aux réglages de l'enquête.
+
+**Documentation et dépôts**
+- Le dépôt source est désormais présenté comme **dépôt de construction depuis Debian 13** (README refait, en français et en anglais).
+- **Dépôt de distribution** séparé pour l'image : modèles dans `distribution/` (README fr/en, catalogue `CONTENU.md`) ; `publier.sh` les remplit, pousse le dépôt et crée la version (`--depot-image`, `--phrase-disque`).
+- `preparer-image.sh` vérifie que le dépôt source reste utilisable pour la mise à jour intégrée et retire vos identifiants git/GitHub et le dossier `dist/`.
+- Référence complète des commandes : `guides/commandes.md` (`enquete guide commandes`). Site : boutons « Télécharger l'image » et « Construire depuis Debian ».
+
 ## [1.6] — 2026-12-03
 
 **Organiser son travail**
