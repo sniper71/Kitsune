@@ -2,6 +2,23 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.9] — 2026-12-07
+
+**Fiabilité**
+- **Code découpé en 21 fichiers thématiques** (`lib/enquete/00-socle.py` … `20-ocr-sosies-portrait.py`), chargés dans l'ordre par `bin/enquete` : même comportement, corrections plus sûres. `install.sh`, la mise à jour et le retour arrière copient le nouveau dossier `lib/`.
+- **Essai de l'interface** (`tests/interface.py`, Playwright) : chaque vue, chaque onglet et les principales fenêtres sont ouverts, en français et en anglais ; la moindre erreur JavaScript fait échouer l'essai (aussi sur GitHub Actions).
+- **Autotest du poste** (panneau Santé des outils, `enquete autotest`) : contrôle complet en conditions réelles (Firefox, extension, firejail, gocryptfs, VPN, kill-switch, IPv6, DNS, Tor, programmes, droits, sauvegarde) avec la commande qui corrige chaque point ; rapport sans adresse IP ni dossier personnel.
+- **Journal d'erreurs** (`enquete erreurs`, bouton dans le panneau Santé) : toute erreur inattendue de la ligne de commande ou de l'interface est notée avec sa trace, dossier personnel et e-mails masqués.
+- **Interface plus rapide** sur les grosses enquêtes : fiches cibles et croisement entre enquêtes mis en cache et recalculés seulement quand leurs fichiers changent (fiches cibles environ 6 fois plus rapides sur 300 pistes et 400 preuves).
+
+**Fonctions**
+- **Texte des images** (OCR) : captures d'écran et images lues sur la machine pendant la session et à la fermeture ; la recherche plein texte les trouve (`enquete ocr`, bouton de l'onglet Preuves).
+- **Domaines sosies** (bouton « Sosies », `enquete sosies [--surveiller]`) : domaines enregistrés qui imitent un domaine, avec veille et notification à chaque nouveau sosie.
+- **Portrait d'une page** d'une cible (onglet Fiches cibles, `enquete portrait`) : identités, contacts, lieux, photos de profil, première et dernière trace.
+- **Gabarits de rapport** (`rapport --gabarit judiciaire|journalistique|entreprise`) : ordre et titres des sections selon l'usage, section « cadre et méthode de collecte ».
+- **Trois nouveaux exercices** : dater un message supprimé, relier deux boutiques frauduleuses, repérer une image générée par IA (6 au total).
+- Le portrait et la note de synthèse n'affichent une hypothèse « retenue » que si elle se détache vraiment (pas en cas d'égalité).
+
 ## [1.8] — 2026-12-07
 
 **Relier des sites et des documents**

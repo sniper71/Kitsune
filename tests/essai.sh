@@ -13,7 +13,7 @@ attendu() { grep -- "$1" >/dev/null || { echo "ÉCHEC : « $1 » attendu"; exit 
 
 etape "Syntaxe des scripts et du code"
 for f in "$ICI"/install.sh "$ICI"/preparer-image.sh "$ICI"/publier.sh "$ICI"/reseau/killswitch.sh $(grep -l '^#!.*bash' "$ICI"/systeme/* 2>/dev/null); do bash -n "$f"; done
-python3 -m py_compile "$ICI/bin/enquete" "$ICI/bin/kitsune-ui"; rm -rf "$ICI/bin/__pycache__"
+python3 -m py_compile "$ICI/bin/enquete" "$ICI/bin/kitsune-ui" "$ICI"/lib/enquete/*.py; rm -rf "$ICI/bin/__pycache__" "$ICI/lib/enquete/__pycache__"
 python3 -c "import json,glob; [json.load(open(f)) for f in glob.glob('$ICI/formation/*/exercice.json') + glob.glob('$ICI/firefox/*.json') + ['$ICI/firefox/capture/manifest.json']]"
 
 etape "Démonstration, registre, rapport signé"
@@ -195,6 +195,34 @@ SA=$(ls "$T"/usb/kitsune-sauvegarde-auto-*.tar.gpg | head -1)
 ( export HOME="$T/vierge2" XDG_STATE_HOME="$T/vierge2/etat"; mkdir -p "$HOME"
   echo "secours-essai-123" | python3 "$ICI/bin/enquete" restaurer "$SA" --mdp-stdin | attendu "Restaurée : essai-a" )
 
+etape "Fiabilité et fonctions (1.9) : OCR, sosies, portrait, gabarits, exercices, journal d'erreurs, autotest"
+for f in "$ICI"/lib/enquete/[0-9][0-9]-*.py; do python3 -m py_compile "$f"; done; rm -rf "$ICI/lib/enquete/__pycache__"
+if command -v tesseract >/dev/null && python3 -c "import PIL" 2>/dev/null; then
+  python3 -c "
+from PIL import Image, ImageDraw, ImageFont
+im = Image.new('RGB', (900, 160), 'white'); d = ImageDraw.Draw(im)
+try: f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 40)
+except OSError: f = None
+d.text((20, 50), 'Identifiant secret : renard1987', fill='black', font=f); im.save('$EA/captures/auto/ecran.png')"
+  E ocr -e essai-a | attendu "image(s) lue(s)"
+  E chercher renard1987 -e essai-a | attendu "ecran.png.ocr.txt"
+fi
+mkdir -p "$T/fauxbin" && printf '#!/bin/sh\necho %s\n' "'[{\"fuzzer\":\"*original\",\"domain\":\"exemple.test\"},{\"fuzzer\":\"homoglyph\",\"domain\":\"exemp1e.test\",\"dns_a\":[\"192.0.2.7\"],\"dns_mx\":[\"mx.exemp1e.test\"]}]'" > "$T/fauxbin/dnstwist" && chmod +x "$T/fauxbin/dnstwist"
+PATH="$T/fauxbin:$PATH" E sosies exemple.test --sans-vpn --surveiller -e essai-a 2>&1 | attendu "exemp1e.test"
+grep -q '~sosies' "$EA/surveillance.json"
+E portrait -e essai-a | attendu "Portrait"
+E rapport -e essai-a --gabarit judiciaire >/dev/null && grep -q "Cadre et méthode de collecte" "$(ls -t "$EA"/exports/rapport_*_judiciaire.html | head -1)"
+E formation commencer 4 >/dev/null && E formation repondre 4 q1 2023-03-14 | attendu "Bonne réponse"
+E formation commencer 5 >/dev/null && E traceurs -e formation-05-boutiques | attendu "UA-48213907" && E formation repondre 5 q3 jardin-officiel.example | attendu "Bonne réponse"
+E formation commencer 6 >/dev/null && E formation repondre 6 q1 affiche-rassemblement.jpg | attendu "Bonne réponse"
+python3 -I -c "from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module()
+try: 1/0
+except Exception as x: E.noter_erreur('essai', x, contexte='jean@exemple.test')"
+E erreurs --detail | attendu "ZeroDivisionError"
+if grep -q "jean@exemple.test" "$XDG_STATE_HOME/kitsune/erreurs.log"; then echo "ÉCHEC : e-mail non masqué dans le journal d'erreurs"; exit 1; fi
+E erreurs --effacer >/dev/null
+E autotest --hors-ligne 2>&1 | attendu "contrôle(s)"
+
 etape "Publication : fichiers du dépôt de distribution"
 head -c 2048 /dev/urandom > "$T/essai.ova"
 cp -r "$ICI" "$T/source" && rm -rf "$T/source/dist"
@@ -204,12 +232,14 @@ grep -q "proprio/Kitsune-image" "$D7/depot-image/README.md" && grep -q "phrase-e
 if grep -q "{{" "$D7"/depot-image/*.md; then echo "ÉCHEC : modèle non rempli"; exit 1; fi
 grep -q "SHA256SUMS\|sha256sum" "$D7/NOTES.md" && test -s "$D7/SHA256SUMS"
 
-etape "Interface : démarrage, jeton, accès refusé sans jeton"
+etape "Interface : démarrage, jeton, accès refusé sans jeton, chaque vue sans erreur JavaScript"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null
 read -r P K < <(python3 -c "import json;e=json.load(open('$XDG_STATE_HOME/kitsune/ui.json'));print(e['port'],e['jeton'])")
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$P/api/etat"); [[ "$code" == 403 ]]
 curl -s -H "Cookie: kt=$K" -H "X-Kitsune: $K" "http://127.0.0.1:$P/api/enquete/essai-a" | attendu '"croises"'
 curl -s -H "Cookie: kt=$K" -H "X-Kitsune: $K" "http://127.0.0.1:$P/api/formation" | attendu '"exercices"'
+python3 "$ICI/tests/interface.py" "$P" "$K" demo | tee "$T/interface.txt" | tail -3
+grep -q "0 erreur(s) JavaScript\|ignoré" "$T/interface.txt"
 python3 "$ICI/bin/kitsune-ui" --arreter >/dev/null
 
 printf '\n\033[32mTous les essais sont passés (%d étapes).\033[0m\n' "$n"

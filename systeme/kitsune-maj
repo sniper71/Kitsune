@@ -34,11 +34,11 @@ case "$MODE" in
     PREC=/opt/kitsune.precedent
     [[ -d "$PREC/bin" ]] || { echo "Aucune version précédente conservée."; exit 1; }
     etape "Retour de Kitsune $(VERSION_DE "$DEST") à $(VERSION_DE "$PREC")"
-    for d in bin firefox formation guides reseau systeme tests ui; do
+    for d in bin distribution firefox formation guides lib reseau systeme tests ui; do
       [[ -d "$PREC/$d" ]] || continue
       rm -rf "${DEST:?}/$d"; cp -a "$PREC/$d" "$DEST/"
     done
-    for f in README.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$PREC/$f" ]] && cp -a "$PREC/$f" "$DEST/"; done
+    for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$PREC/$f" ]] && cp -a "$PREC/$f" "$DEST/"; done
     sudo -u "$U" -H env XDG_STATE_HOME="$H/.local/state" /usr/local/bin/kitsune-ui --arreter >/dev/null 2>&1 || true
     etape "Kitsune $(VERSION_DE "$DEST") rétabli. Rouvrez l'interface."
     exit 0 ;;

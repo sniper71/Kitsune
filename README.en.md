@@ -60,7 +60,7 @@ enquete version         # installed version
 enquete diagnostic      # anonymity: VPN, IP, DNS, IPv6, kill-switch, firejail…
 enquete outils          # tool health (optional tools not installed show in grey)
 enquete demo            # complete sample investigation
-bash ~/Kitsune/tests/essai.sh   # end-to-end test, offline (19 steps)
+bash ~/Kitsune/tests/essai.sh   # end-to-end test, offline (20 steps)
 ```
 
 ## 4. Update a built machine
@@ -106,7 +106,9 @@ Rebuild the image regularly: OSINT tools break when websites change. Between ima
 ## Developing Kitsune
 
 - **Version**: `VERSION` at the top of `bin/enquete`, plus a section in `CHANGELOG.md` (used for the release notes).
-- **Tests**: `bash tests/essai.sh` before every push; GitHub Actions runs it on each push.
+- **Code**: `bin/enquete` loads, in order and into one namespace, the thematic files of `lib/enquete/` (`00-socle.py` … `20-ocr-sosies-portrait.py`); `VERSION` stays at the top of `bin/enquete`.
+- **Tests**: `bash tests/essai.sh` before every push (commands, then the interface through `tests/interface.py` when Playwright is installed); GitHub Actions runs it on each push.
+- **Diagnosis** on a real machine: `enquete autotest` and `enquete erreurs --detail` (no IP address or home folder).
 - **Documentation**: user guide in French and English (`guides/guide-utilisateur*.html`), method guides (`guides/*.md`), catalogue `distribution/CONTENU.md`, command reference `guides/commandes.md`.
 - **Website** (GitHub Pages, `docs/`): run `bash docs/maj-site.sh` after changing a guide (the test fails otherwise). Enable it in *Settings → Pages*, branch `main`, folder `/docs`.
 
@@ -114,7 +116,7 @@ Rebuild the image regularly: OSINT tools break when websites change. Between ima
 |---|---|
 | `install.sh` · `preparer-image.sh` · `publier.sh` | install on Debian 13 · clean before export · publish an OVA |
 | `distribution/` | templates of the distribution repository files |
-| `bin/enquete` · `bin/kitsune-ui` · `ui/index.html` | command-line tool · local web interface |
+| `bin/enquete` · `lib/enquete/` · `bin/kitsune-ui` · `ui/index.html` | command-line tool and its 21 thematic files · local web interface |
 | `firefox/` | browser hardening, dashboard; `capture/`: automatic capture extension |
 | `reseau/` | nftables kill-switch, isolated VPN (`kitsune-netns`) |
 | `systeme/` | assistant, updates, panic, capture, quick note, timers, menus, completion |

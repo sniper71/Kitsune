@@ -9,7 +9,8 @@ _enquete() {
         modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer
         reseau version outils-perso style-rapport analyser tache profil-horaire variantes similaires pause
         dater historique avatars deplier hypotheses synthese conservation purger
-        traceurs favicon auteurs numero authenticite meteo importer sauvegarde-auto"
+        traceurs favicon auteurs numero authenticite meteo importer sauvegarde-auto
+        ocr sosies portrait autotest erreurs"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -47,6 +48,8 @@ _enquete() {
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
     guide)
       mapfile -t COMPREPLY < <(compgen -W "$(find /opt/kitsune/guides -name '*.md' -printf '%f\n' 2>/dev/null | sed 's/\.md$//')" -- "$cur"); return ;;
+    --gabarit)
+      mapfile -t COMPREPLY < <(compgen -W "standard judiciaire journalistique entreprise" -- "$cur"); return ;;
     sauvegarde-auto)
       mapfile -t COMPREPLY < <(compgen -W "voir activer lancer desactiver" -- "$cur"); return ;;
     hypotheses)

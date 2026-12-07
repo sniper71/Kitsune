@@ -66,7 +66,8 @@ enquete version         # version installée
 enquete diagnostic      # anonymat : VPN, IP, DNS, IPv6, kill-switch, firejail…
 enquete outils          # santé des outils (les options non installées apparaissent en gris)
 enquete demo            # enquête d'exemple complète
-bash ~/Kitsune/tests/essai.sh   # essai de bout en bout, sans réseau (19 étapes)
+enquete autotest        # contrôle complet du poste réel (navigateur, bac à sable, réseau, Tor, programmes)
+bash ~/Kitsune/tests/essai.sh   # essai de bout en bout, sans réseau (20 étapes)
 ```
 
 ## 4. Mettre à jour une machine construite
@@ -128,7 +129,9 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 ## Faire évoluer Kitsune
 
 - **Numéro de version** : `VERSION` en tête de `bin/enquete`, et une section dans `CHANGELOG.md` (reprise dans les notes de version).
-- **Essais** : `bash tests/essai.sh` avant chaque envoi ; GitHub le relance à chaque `push` (onglet *Actions*).
+- **Code** : `bin/enquete` charge dans l'ordre les fichiers thématiques de `lib/enquete/` (`00-socle.py` … `20-ocr-sosies-portrait.py`), dans un même espace de noms ; `VERSION` reste en tête de `bin/enquete` (les postes en service la lisent sur GitHub).
+- **Essais** : `bash tests/essai.sh` avant chaque envoi (commandes, puis interface avec `tests/interface.py` si Playwright est installé : `pip install playwright && playwright install chromium`) ; GitHub le relance à chaque `push` (onglet *Actions*).
+- **Diagnostic** sur une machine réelle : `enquete autotest` et `enquete erreurs --detail` (sans adresse IP ni dossier personnel).
 - **Documentation** : guide utilisateur en français et en anglais (`guides/guide-utilisateur*.html`), guides de méthode (`guides/*.md`), catalogue `distribution/CONTENU.md`, référence des commandes `guides/commandes.md`.
 - **Site** (GitHub Pages, dossier `docs/`) : `bash docs/maj-site.sh` après toute modification d'un guide (l'essai échoue sinon). Activation : *Settings → Pages*, branche `main`, dossier `/docs`.
 
@@ -141,10 +144,10 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 | `publier.sh` | publication d'une OVA : empreintes, signature, découpage, notes de version et fichiers du dépôt de distribution |
 | `distribution/` | modèles des fichiers du dépôt de distribution : README (fr, en), CONTENU (catalogue des fonctions et outils) |
 | `CHANGELOG.md` | journal des versions |
-| `tests/essai.sh` · `.github/workflows/` | essai de bout en bout, relancé par GitHub à chaque envoi |
+| `tests/essai.sh` · `tests/interface.py` · `.github/workflows/` | essai de bout en bout et essai de l'interface, relancés par GitHub à chaque envoi |
 | `formation/` | exercices du mode formation (données fictives) |
 | `config.json` | réglages par défaut (VPN obligatoire, capture WARC, modèle de transcription…) |
-| `bin/enquete` | l'outil en ligne de commande (toutes les fonctions) |
+| `bin/enquete` · `lib/enquete/` | l'outil en ligne de commande : lanceur et ses 21 fichiers thématiques |
 | `bin/kitsune-ui` · `ui/index.html` | l'interface graphique locale |
 | `systeme/` | scripts du poste : assistant, mises à jour, panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
