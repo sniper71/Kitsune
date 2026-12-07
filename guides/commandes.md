@@ -54,6 +54,14 @@ La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une 
 | `synthese [--conclusion "…" --confiance probable --cle "…"] [--generer --pdf]` | note de synthèse d'une page |
 | `rapport --langue en` · `rapport --caviarder --garder S001` | rapport en anglais · version caviardée |
 | `conservation [regle 12\|prolonger NOM --mois 6 --motif "…"]` · `purger NOM` | durée de conservation (RGPD) · suppression définitive inscrite au registre |
+| `traceurs [--toutes] [--ajouter]` | identifiants publicitaires (Analytics, AdSense, Pixel…) partagés entre sites |
+| `favicon DOMAINE\|URL\|FICHIER` | empreinte de l'icône d'un site pour Shodan, Censys, FOFA, ZoomEye |
+| `auteurs [--ajouter]` | auteur, société, logiciel et dates de tous les documents de l'enquête |
+| `numero NUMERO [--pays FR]` | pays, type, opérateur d'origine et écritures d'un numéro, hors ligne |
+| `authenticite IMAGE` | provenance déclarée (C2PA, IA) et analyse de retouche (ELA) |
+| `meteo LAT LON AAAA-MM-JJ [--heure HH:MM]` | météo historique (Open-Meteo) |
+| `importer FICHIER.csv\|.kml\|.gpx` · `exporter kml\|gpx` | import de pistes ou de lieux · export de la carte |
+| `sauvegarde-auto [activer --vers DOSSIER --jours 7\|lancer\|desactiver]` · `restaurer F --cle-secours CLE` | sauvegarde automatique chiffrée pour votre clé |
 | `outils-perso` | vos outils ajoutés aux scans |
 | `style-rapport --logo F --organisation X --mentions Y --couleur #RRGGBB` | rapports à votre image |
 | `jetable` | navigateur jetable hors enquête |

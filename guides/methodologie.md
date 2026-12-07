@@ -33,6 +33,8 @@
 10. Pivots supplémentaires : `enquete variantes` (pseudos proches), `enquete similaires --toutes` (une même photo ailleurs), `enquete profil-horaire` (rythme de la cible, à prendre comme un indice).
 11. Dater et remonter le temps : `enquete dater LIEN` (date cachée dans les identifiants X, Discord, TikTok, Instagram…), `enquete historique URL` (versions archivées, comparaison de deux dates).
 12. Relier des comptes : `enquete avatars` (même photo de profil) ; un lien suspect : `enquete deplier LIEN` avant de l'ouvrir.
+13. Relier des sites : `enquete traceurs --toutes` (même identifiant Analytics ou AdSense), `enquete favicon DOMAINE` (même icône sur d'autres serveurs) ; des documents : `enquete auteurs`.
+14. Vérifier une image avant de s'appuyer dessus : `enquete authenticite IMAGE` (provenance, IA, retouche), `enquete meteo` et `enquete soleil` pour la date et le lieu.
 
 ## 4. Vérifier
 - Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »

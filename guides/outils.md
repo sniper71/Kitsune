@@ -83,6 +83,12 @@
 - `enquete avatars` : photos de profil des pages capturées et comptes qui partagent la même (P)
 - `enquete deplier LIEN` : redirections d'un lien sans l'ouvrir (P ; `--hors-ligne` : local)
 - `enquete hypotheses` · `enquete synthese` : analyse des hypothèses concurrentes, note de synthèse (local)
+- `enquete traceurs` : identifiants publicitaires partagés entre sites (local)
+- `enquete favicon DOMAINE` : empreinte de l'icône pour Shodan, Censys, FOFA (P ; local pour un fichier)
+- `enquete auteurs` : métadonnées de tous les documents (local)
+- `enquete numero NUMERO` : analyse hors ligne d'un numéro, libphonenumber (local)
+- `enquete authenticite IMAGE` : Content Credentials (C2PA), marques d'IA, analyse ELA (local) ; `c2patool` (option) vérifie les signatures C2PA
+- `enquete meteo LAT LON DATE` : météo historique, Open-Meteo (P)
 - `enquete croiser [--toutes]` : pistes communes entre enquêtes (local)
 - `enquete traduire FICHIER` : traduction hors ligne, Argos Translate (local ; modèle téléchargé au premier usage)
 - `enquete surveiller ajouter S001` : veille sur une piste (P)

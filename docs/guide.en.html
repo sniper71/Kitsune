@@ -55,6 +55,8 @@ a{color:var(--rouge-doux)}
   <a href="#method">Cross-check, search, watch</a>
   <a href="#organise">Organising your work</a>
   <a href="#pivots">Dating, going back in time, linking</a>
+  <a href="#link-sites">Linking sites and documents</a>
+  <a href="#image">Verifying an image</a>
   <a href="#conclude">Hypotheses and summary</a>
   <a href="#retention">Retention period</a>
   <a href="#sensitive">Disturbing content, sensitive sites</a>
@@ -338,7 +340,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       The preview under the notes turns them into links (the lead lights up in the Leads tab, the evidence opens), and so does the report.</li>
     <li><b>Activity hours</b> (Timeline tab, <code>enquete profil-horaire</code>): from events dated with a time, Kitsune draws the hours
       and days when the target is active. Activity concentrated between 9 pm and midnight hints at a time zone or a lifestyle; it is only a clue,
-      to be cross-checked with the rest (times are read as you entered them: always record them in the same time zone, preferably UTC).</li>
+      to be cross-checked with the rest (times are read as you entered them: always record them in the same time zone, preferably UTC).
+      With at least 12 events, Kitsune suggests a <b>probable time zone</b>, assuming the target sleeps around 1–7 am: one more clue, to handle with care (night work, travel, scheduled posts).</li>
     <li><b>Username variants</b> (button in the Leads tab, <code>enquete variantes</code>): Kitsune looks through scan results and captured pages
       for usernames close to the ones you follow (<i>lune.rousse</i>, <i>lune_rousse42</i>, <i>lunerousse</i>…). One click adds them as linked leads.
       A variant may belong to someone else: check before concluding.</li>
@@ -383,6 +386,37 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   </ul>
 </section>
 
+<section id="link-sites">
+  <h2>Linking sites and documents</h2>
+  <ul>
+    <li><b>Advertising IDs</b> (Leads tab button; <code>enquete traceurs [--toutes]</code>): Kitsune extracts from captured pages the Google Analytics, Tag Manager, AdSense,
+      Facebook Pixel, Yandex Metrica, Hotjar, Clarity, TikTok Pixel and Amazon Associates IDs. <b>Two sites carrying the same ID very often share an owner or manager</b>
+      (shown in red): a classic pivot against networks of fake sites or fraudulent shops. PublicWWW, DNSlytics and BuiltWith links (open them in the investigation browser) find other sites
+      carrying it. Cross-check: a web agency may manage several clients from its own account.</li>
+    <li><b>Site icon</b> (« Icon » button on a domain or URL lead; <code>enquete favicon example.com</code>): Kitsune retrieves the site icon (added to the evidence) and computes
+      the hashes used by Shodan, Censys, FOFA and ZoomEye. The queries shown list servers displaying the same icon: often the same infrastructure, sometimes only the same software.</li>
+    <li><b>Document authors</b> (Evidence tab button; <code>enquete auteurs [--ajouter]</code>): author, last editor, company, software and dates of every PDF and Office document
+      in the investigation at once; names can be added to the leads in one click. The author is often the computer account or the original template: a clue to cross-check.</li>
+    <li><b>Phone number</b> (<code>enquete numero "+44 20 7946 0958"</code>, and automatically in a phone scan): country, type (mobile, landline, premium, VoIP), original carrier,
+      area, time zone and every way of writing it to search in quotes, computed offline. The carrier is the original one: the number may have been ported.</li>
+    <li><b>Import</b> (« Import… » button in the Leads tab; <code>enquete importer FILE</code>): leads in bulk from a CSV table (columns <code>type</code>, <code>valeur</code>,
+      optionally <code>source</code>, <code>lie_a</code>, <code>note</code>), or places from a KML (Google Earth) or GPX (GPS) file. The imported file is added to the evidence.</li>
+  </ul>
+</section>
+
+<section id="image">
+  <h2>Verifying an image</h2>
+  <p><b>Authenticity</b> button next to each image in the Evidence tab (<code>enquete authenticite FILE</code>):</p>
+  <ul>
+    <li><b>Declared provenance</b>: Kitsune reads <b>Content Credentials</b> (C2PA manifests, increasingly added by cameras, Adobe, OpenAI, Google…), IPTC « digital source type »
+      (« trainedAlgorithmicMedia » declares an AI-generated image), software names and generation parameters left by Stable Diffusion, Midjourney, DALL·E, Firefly…
+      If <code>c2patool</code> is installed, the manifest signature is verified; otherwise its content is read without proof of authenticity. No information proves nothing:
+      social networks strip this metadata.</li>
+    <li><b>Error level analysis (ELA)</b>: the image is re-saved as JPEG and the differences amplified. An area clearly brighter than the rest, with sharp edges, may have been pasted
+      or retouched. Sharp edges, text and very detailed areas are naturally brighter. Mostly useful for JPEG photos; a clue, never proof.</li>
+  </ul>
+</section>
+
 <section id="conclude">
   <h2>Hypotheses and summary</h2>
   <p><b>Competing hypotheses</b> (Hypotheses tab; <code>enquete hypotheses</code>): the ACH method used by intelligence analysts, against confirmation bias.</p>
@@ -394,6 +428,7 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       An item consistent with every hypothesis is « non-diagnostic »: it decides nothing.</li>
   </ol>
   <p>Then look for what could refute the leading hypothesis. The table and ranking appear in the report.</p>
+  <p><b>Reproducibility appendix</b>: every report ends with the list of tools run (exact command, date, exit code, sandbox, version) and other operations. Another analyst can retrace the same path.</p>
   <p><b>Executive summary</b> (Reports tab; <code>enquete synthese</code>): one page for a decision-maker, with the conclusion in one or two sentences, the <b>confidence level</b>
   on a probability scale (from « remote » to « almost certain », with the percentage range), three key findings and your recommendations. « Produce the summary » creates a page
   (and a PDF), in French or English; the conclusion also appears at the top of the full report.</p>
@@ -436,6 +471,9 @@ enquete purger NAME                       # permanent deletion (confirmation ask
       On the command line: <code>enquete soleil 48.69 6.18 2024-07-14 --ombre 90</code> gives the times when shadows point east.</li>
     <li><b>Overpass Turbo</b>: ready-made queries to find a combination of features (a church near a bridge, a shop sign read on the photo…).
       <b>Copy the link and open it in the investigation browser</b>, move the map to the suspected area: the query searches the visible area.</li>
+    <li><b>Historical weather</b> (Map tab; <code>enquete meteo LAT LON YYYY-MM-DD --heure 14:00</code>): temperature, rain, snow, clouds and wind hour by hour from Open-Meteo reanalyses
+      (queried through the VPN). A « sunny » photo dated on a rainy day deserves a second look. 10–25 km grid: a very local shower may not show.</li>
+    <li><b>Exchanging places</b> (Map tab): KML (Google Earth, QGIS) or GPX (GPS) export, KML or GPX import.</li>
     <li><b>Reverse image search</b>: button next to each image in the Evidence tab. The image is copied to the investigation browser's Downloads,
       ready to be dropped into Google Lens, Yandex, Bing and TinEye. Yandex excels at places and faces, TinEye finds the first appearance.</li>
     <li><b>Similar photos</b>: see <a href="#organise">Organising your work</a>, to find the same image elsewhere in your files.</li>
@@ -448,6 +486,9 @@ enquete purger NAME                       # permanent deletion (confirmation ask
     <li><b>Backup</b> (home page card, <code>enquete sauvegarder</code>): plug in a USB stick (in VirtualBox: <i>Devices → USB</i>), choose a password:
       all your investigations, personas and API keys are copied into an encrypted archive. Encrypted investigations stay encrypted inside it.
       Kitsune reminds you to back up if the last backup is more than 7 days old. Restore: <code>enquete restaurer FILE</code>.</li>
+    <li><b>Automatic backup</b> (same card; <code>enquete sauvegarde-auto activer --vers /media/osint/STICK</code>): whenever the drive is plugged in and the last backup is more than
+      7 days old, Kitsune backs everything up, encrypted for your key: no password to type. The last 4 are kept. On activation, a password-protected <b>recovery key</b>
+      (<code>kitsune-cle-de-secours.asc.gpg</code>) is written to the drive: on another machine, <code>enquete restaurer FILE</code> finds it and asks for that password.</li>
     <li><b>Hand over an investigation</b> to a colleague who uses Kitsune: they send you their public key (<code>enquete signature exporter</code>),
       you choose that file in the Reports tab, « Send the investigation to a colleague ». The <code>.kitsune</code> package is encrypted for them only and signed by you.
       They receive it through the « Backup » card on the home page (« Receive an investigation »): Kitsune checks your signature and that the evidence register is identical.
@@ -675,6 +716,11 @@ enquete purger NAME                       # permanent deletion (confirmation ask
     <tr><td><code>enquete hypotheses</code> · <code>enquete synthese --generer</code></td><td>competing hypotheses · executive summary</td></tr>
     <tr><td><code>enquete rapport --langue en</code> · <code>--caviarder --garder S001</code></td><td>report in English · redacted version</td></tr>
     <tr><td><code>enquete conservation</code> · <code>enquete purger NAME</code></td><td>retention period · permanent deletion</td></tr>
+    <tr><td><code>enquete traceurs --toutes</code> · <code>enquete favicon example.com</code></td><td>shared advertising IDs · icon hash for Shodan/Censys</td></tr>
+    <tr><td><code>enquete auteurs --ajouter</code> · <code>enquete numero "+44…"</code></td><td>document authors · offline phone number analysis</td></tr>
+    <tr><td><code>enquete authenticite IMAGE</code> · <code>enquete meteo LAT LON DATE</code></td><td>image provenance and retouching · historical weather</td></tr>
+    <tr><td><code>enquete importer FILE</code> · <code>enquete exporter kml|gpx</code></td><td>CSV/KML/GPX import · map export</td></tr>
+    <tr><td><code>enquete sauvegarde-auto activer --vers FOLDER</code></td><td>automatic encrypted backup</td></tr>
     <tr><td>All commands</td><td><code>enquete guide commandes</code> (French)</td></tr>
     <tr><td><code>enquete controle</code></td><td>quality check before the report</td></tr>
     <tr><td><code>enquete sauvegarder</code> · <code>enquete restaurer FILE</code></td><td>encrypted backup</td></tr>

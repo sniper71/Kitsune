@@ -250,7 +250,8 @@ def etat_general():
         "pause": E.verifier_pause(notifier_=False),
         "rappel_pause_min": int(E.CFG.get("rappel_pause_min") or 0),
         "style_rapport": {k: v for k, v in E.style_rapport().items() if k != "logo_data"} | {"logo": bool(E.style_rapport().get("logo_data"))},
-        "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None)},
+        "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None),
+                       "auto": {k: v for k, v in (E.charger_json(E.FICHIER_CONFIG_UTIL, {}).get("sauvegarde_auto") or {}).items() if k != "empreinte"}},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
     }
 
@@ -420,6 +421,29 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if chemin == "/api/overpass":
                 return self._json({"modeles": [{"cle": k, "libelle": v[0], "requete": v[1], "texte": "{texte}" in v[1]}
                                                for k, v in E.OVERPASS_MODELES.items()]})
+            m = re.match(r"^/api/enquete/([^/]+)/(traceurs|auteurs|authenticite)$", chemin)
+            if m:
+                d_ = E.racine() / self._slug(m.group(1))
+                if m.group(2) == "traceurs":
+                    toutes = (q.get("toutes") or [""])[0] == "1"
+                    dossiers = sorted(f.parent for f in E.racine().glob("*/enquete.json")) if toutes else [d_]
+                    tous = E.traceurs_communs(dossiers)
+                    return self._json({"traceurs": [{"id": k, **v} for k, v in sorted(tous.items(), key=lambda kv: -len(kv[1]["sites"]))],
+                                       "pivots": E.PIVOTS_TRACEUR})
+                if m.group(2) == "auteurs":
+                    return self._json({"documents": E.auteurs_documents(d_)})
+                rel = (q.get("f") or [""])[0]
+                f_ = (d_ / rel).resolve()
+                if d_.resolve() not in f_.parents or not f_.is_file():
+                    return self._erreur("fichier invalide")
+                dest = d_ / "exports" / "authenticite" / f"{E.horodatage_fichier()}_{E.slug(f_.stem)[:40]}_ela.png"
+                try:
+                    ela = E.analyse_ela(f_, dest)
+                    ela["fichier"] = str(dest.relative_to(d_))
+                except (RuntimeError, OSError) as err:
+                    ela = {"erreur": str(err)}
+                E.journal(d_, f"Authenticité de {f_.name} (interface)")
+                return self._json({"provenance": E.provenance_image(f_), "ela": ela})
             m = re.match(r"^/api/enquete/([^/]+)/variantes$", chemin)
             if m:
                 return self._json({"variantes": E.variantes_pseudos(E.racine() / self._slug(m.group(1)))})
@@ -608,6 +632,18 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("mot de passe trop court (10 caractères minimum)")
                 return self._json({"tache": lancer_tache(["sauvegarder", "--toutes", "--vers", vers, "--mdp-stdin"],
                                                          "Sauvegarde chiffrée", entree=b["mdp"] + "\n")})
+            if chemin == "/api/sauvegarde-auto":
+                b = self._corps_json()
+                if b.get("action") == "desactiver":
+                    code, sortie = executer(["sauvegarde-auto", "desactiver"])
+                    return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+                vers = (b.get("vers") or "").strip()
+                if not vers or not Path(vers).expanduser().is_dir():
+                    return self._erreur("dossier de destination introuvable")
+                if len(b.get("mdp") or "") < 10:
+                    return self._erreur("mot de passe trop court (10 caractères minimum)")
+                return self._json({"tache": lancer_tache(["sauvegarde-auto", "activer", "--vers", vers, "--jours", str(int(b.get("jours") or 7)),
+                                                          "--mdp-stdin"], "Sauvegarde automatique", entree=b["mdp"] + "\n")})
             if chemin == "/api/recevoir":
                 n = int(self.headers.get("Content-Length") or 0)
                 if n <= 0 or n > MAX_DEPOT:
@@ -677,6 +713,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
             if action == "preuve-depot":  # corps brut = contenu du fichier
                 return self._depot(slug, urllib.parse.parse_qs(u.query))
+            if action == "importer":      # corps brut = CSV, KML ou GPX
+                return self._depot(slug, urllib.parse.parse_qs(u.query), importer=True)
 
             b = self._corps_json()
             e = ["-e", slug]
@@ -748,6 +786,25 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self._json({"tache": lancer_tache(args, f"Historique : {v}")})
             if action == "avatars":
                 return self._json({"tache": lancer_tache(["avatars"] + e + (["--toutes"] if b.get("toutes") else []), "Photos de profil")})
+            if action == "favicon":
+                v = str(b.get("valeur") or "").strip()
+                if not v:
+                    return self._erreur("domaine obligatoire")
+                return self._json({"tache": lancer_tache(["favicon", v] + e, f"Empreinte de l'icône : {v}")})
+            if action == "meteo":
+                try:
+                    lat, lon = float(b["lat"]), float(b["lon"])
+                    jour = E.dt.date.fromisoformat(str(b["date"])).isoformat()
+                except (KeyError, ValueError):
+                    return self._erreur("latitude, longitude et date (AAAA-MM-JJ) obligatoires")
+                args = ["meteo", str(lat), str(lon), jour] + e + (["--heure", str(b["heure"])] if b.get("heure") else [])
+                return self._json({"tache": lancer_tache(args, f"Météo du {jour}")})
+            if action == "traceurs-ajouter":
+                code, sortie = executer(["traceurs", "--ajouter"] + e + (["--toutes"] if b.get("toutes") else []))
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "auteurs-ajouter":
+                code, sortie = executer(["auteurs", "--ajouter"] + e, delai=300)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if action == "deplier":
                 v = str(b.get("valeur") or "").strip()
                 if not v:
@@ -766,7 +823,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 code, sortie = executer(args)
                 return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if action == "exporter":
-                if b.get("format") not in ("graphml", "maltego", "misp"):
+                if b.get("format") not in ("graphml", "maltego", "misp", "kml", "gpx"):
                     return self._erreur("format inconnu")
                 code, sortie = executer(["exporter", b["format"]] + e + (["--tlp", b["tlp"]] if b.get("tlp") in ("clear", "green", "amber", "red") else []))
                 return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
@@ -951,7 +1008,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             except E.ErreurPersona as ex:
                 return self._erreur(str(ex))
 
-    def _depot(self, slug, q):
+    def _depot(self, slug, q, importer=False):
         n = int(self.headers.get("Content-Length") or 0)
         if n <= 0 or n > MAX_DEPOT:
             return self._erreur("fichier vide ou trop volumineux (500 Mo max)")
@@ -969,10 +1026,13 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     break
                 h.write(bloc)
                 reste -= len(bloc)
-        args = ["preuve", str(f), "--deplacer", "-e", slug]
-        for cle, opt in (("source", "-s"), ("note", "-n")):
-            if (q.get(cle) or [""])[0]:
-                args += [opt, q[cle][0]]
+        if importer:
+            args = ["importer", str(f), "-e", slug]
+        else:
+            args = ["preuve", str(f), "--deplacer", "-e", slug]
+            for cle, opt in (("source", "-s"), ("note", "-n")):
+                if (q.get(cle) or [""])[0]:
+                    args += [opt, q[cle][0]]
         code, sortie = executer(args)
         shutil.rmtree(tmp, ignore_errors=True)
         return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)

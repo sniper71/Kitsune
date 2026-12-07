@@ -59,6 +59,8 @@ a{color:var(--rouge-doux)}
   <a href="#isole">Plusieurs enquêtes à la fois</a>
   <a href="#organiser">Organiser son travail</a>
   <a href="#pivots">Dater, remonter le temps, relier</a>
+  <a href="#relier-sites">Relier des sites et des documents</a>
+  <a href="#image">Vérifier une image</a>
   <a href="#conclure">Hypothèses et synthèse</a>
   <a href="#conservation">Durée de conservation</a>
   <a href="#sensible">Contenus choquants, sites sensibles</a>
@@ -330,7 +332,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       L'aperçu sous les notes en fait des liens (la piste s'éclaire dans l'onglet Pistes, la preuve s'ouvre), et le rapport aussi.</li>
     <li><b>Profil horaire</b> (onglet Chronologie, <code>enquete profil-horaire</code>) : à partir des événements datés avec une heure, Kitsune dessine les heures
       et les jours où la cible est active. Une activité concentrée entre 21 h et minuit suggère un fuseau ou un rythme de vie ; ce n'est qu'un indice,
-      à croiser avec le reste (les heures sont lues telles que vous les avez saisies : notez-les toujours dans le même fuseau, de préférence UTC).</li>
+      à croiser avec le reste (les heures sont lues telles que vous les avez saisies : notez-les toujours dans le même fuseau, de préférence UTC).
+      Avec au moins 12 événements, Kitsune propose un <b>fuseau probable</b> en supposant que la cible dort vers 1 h–7 h : un indice de plus, à prendre avec prudence
+      (travail de nuit, voyages, publications programmées).</li>
     <li><b>Variantes des pseudos</b> (bouton dans l'onglet Pistes, <code>enquete variantes</code>) : Kitsune cherche dans les résultats de scans et les pages capturées
       les identifiants proches de ceux que vous suivez (<i>lune.rousse</i>, <i>lune_rousse42</i>, <i>lunerousse</i>…). Un clic les ajoute comme pistes liées.
       Une variante peut appartenir à quelqu'un d'autre : vérifiez avant de conclure.</li>
@@ -377,6 +381,10 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       En ligne de commande : <code>enquete soleil 48.69 6.18 2024-07-14 --ombre 90</code> donne les heures où les ombres pointent vers l'est.</li>
     <li><b>Overpass Turbo</b> : des requêtes prêtes à l'emploi pour trouver une combinaison d'éléments (une église près d'un pont, une enseigne lue sur la photo…).
       <b>Copiez le lien et ouvrez-le dans le navigateur de l'enquête</b>, placez la carte sur la zone suspectée : la recherche porte sur la vue affichée.</li>
+    <li><b>Météo historique</b> (onglet Carte ; <code>enquete meteo LAT LON AAAA-MM-JJ --heure 14:00</code>) : température, pluie, neige, nuages et vent heure par heure,
+      d'après les réanalyses Open-Meteo (interrogées par le VPN). Une photo « au soleil » datée d'un jour de pluie sur la région mérite un second regard.
+      Maille de 10 à 25 km : une averse très locale peut ne pas apparaître.</li>
+    <li><b>Échanger des lieux</b> (onglet Carte) : export KML (Google Earth, QGIS) ou GPX (GPS), import de fichiers KML ou GPX.</li>
     <li><b>Recherche inversée</b> : bouton à côté de chaque image de l'onglet Preuves. L'image est copiée dans les Téléchargements du navigateur de l'enquête,
       prête à être déposée dans Google Lens, Yandex, Bing et TinEye. Yandex excelle sur les lieux et les visages, TinEye retrouve la première apparition.</li>
   </ul>
@@ -403,6 +411,43 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   </ul>
 </section>
 
+<section id="relier-sites">
+  <h2>Relier des sites et des documents</h2>
+  <ul>
+    <li><b>Identifiants publicitaires</b> (bouton de l'onglet Pistes ; <code>enquete traceurs [--toutes]</code>) : Kitsune relève dans les pages capturées les identifiants
+      Google Analytics, Google Tag Manager, AdSense, Facebook Pixel, Yandex Metrica, Hotjar, Clarity, TikTok Pixel et Amazon Partenaires.
+      <b>Deux sites qui portent le même identifiant ont très souvent le même propriétaire ou gestionnaire</b> (affiché en rouge) : c'est un pivot classique contre les réseaux
+      de faux sites ou de boutiques frauduleuses. Les liens PublicWWW, DNSlytics et BuiltWith (à ouvrir dans le navigateur de l'enquête) cherchent d'autres sites qui le portent.
+      À recouper : une agence web peut gérer plusieurs clients avec son propre compte.</li>
+    <li><b>Icône du site</b> (bouton « Icône » sur une piste domaine ou adresse ; <code>enquete favicon exemple.fr</code>) : Kitsune récupère l'icône du site (versée aux preuves)
+      et calcule les empreintes utilisées par Shodan, Censys, FOFA et ZoomEye. Les requêtes affichées listent les serveurs qui montrent la même icône :
+      souvent la même infrastructure (serveurs de test, panneaux d'administration, sites miroirs), parfois seulement le même logiciel.</li>
+    <li><b>Auteurs des documents</b> (bouton de l'onglet Preuves ; <code>enquete auteurs [--ajouter]</code>) : auteur, dernier modificateur, société, logiciel et dates de tous les PDF
+      et documents Office de l'enquête, d'un coup. Les noms trouvés s'ajoutent aux pistes d'un clic. Souvent, l'auteur est le compte de l'ordinateur
+      ou celui du modèle de départ : un indice à recouper.</li>
+    <li><b>Numéro de téléphone</b> (<code>enquete numero "06 12 34 56 78"</code>, et automatiquement dans le scan d'un numéro) : pays, type (mobile, fixe, surtaxé, VoIP),
+      opérateur d'attribution, zone, fuseau et toutes les façons de l'écrire à rechercher entre guillemets, calculés sans connexion.
+      L'opérateur est celui d'origine : le numéro a pu être porté ailleurs.</li>
+    <li><b>Importer</b> (bouton « Importer… » de l'onglet Pistes ; <code>enquete importer FICHIER</code>) : des pistes en masse depuis un tableau CSV (colonnes <code>type</code>,
+      <code>valeur</code>, et si besoin <code>source</code>, <code>lie_a</code>, <code>note</code>), ou des lieux depuis un fichier KML (Google Earth) ou GPX (GPS).
+      Le fichier importé est versé aux preuves.</li>
+  </ul>
+</section>
+
+<section id="image">
+  <h2>Vérifier une image</h2>
+  <p>Bouton <b>Authenticité</b> à côté de chaque image de l'onglet Preuves (<code>enquete authenticite FICHIER</code>) :</p>
+  <ul>
+    <li><b>Provenance déclarée</b> : Kitsune lit les <b>Content Credentials</b> (manifeste C2PA, de plus en plus ajouté par les appareils photo, Adobe, OpenAI, Google…),
+      les mentions IPTC « source numérique » (une image « trainedAlgorithmicMedia » se déclare générée par IA), les logiciels et les paramètres de génération laissés par
+      Stable Diffusion, Midjourney, DALL·E, Firefly… Si l'outil <code>c2patool</code> est installé, la signature du manifeste est vérifiée ; sinon, son contenu est lu sans
+      garantie d'authenticité. L'absence d'information ne prouve rien : les réseaux sociaux retirent ces métadonnées.</li>
+    <li><b>Analyse du niveau d'erreur (ELA)</b> : l'image est réenregistrée en JPEG et les différences amplifiées. Une zone nettement plus claire que le reste,
+      avec des bords francs, a pu être collée ou retouchée. Contours nets, textes et zones très détaillées sont naturellement plus clairs. Utile surtout pour les photos JPEG ; un indice, jamais une preuve.</li>
+  </ul>
+  <p>Pour situer et dater la même photo : <a href="#geoloc">Géolocaliser une photo</a> (soleil, ombres, météo du jour), et <code>enquete similaires</code> pour la retrouver ailleurs.</p>
+</section>
+
 <section id="conclure">
   <h2>Hypothèses et synthèse</h2>
   <p><b>Hypothèses concurrentes</b> (onglet Hypothèses ; <code>enquete hypotheses</code>) : la méthode ACH des analystes du renseignement, contre le biais de confirmation.</p>
@@ -414,6 +459,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       Un élément cohérent avec toutes les hypothèses est « non diagnostique » : il ne départage rien.</li>
   </ol>
   <p>Cherchez ensuite ce qui pourrait réfuter l'hypothèse en tête. Le tableau et le classement figurent dans le rapport.</p>
+  <p><b>Annexe de reproductibilité</b> : chaque rapport se termine par la liste des outils lancés (commande exacte, date, code retour, bac à sable, version) et des autres opérations
+  (captures, historiques, analyses d'images…). Un autre analyste peut refaire le même chemin, ce qui renforce le dossier.</p>
   <p><b>Note de synthèse</b> (onglet Rapports ; <code>enquete synthese</code>) : une page pour un décideur, avec la conclusion en une ou deux phrases,
   le <b>niveau de confiance</b> sur une échelle de probabilité (de « quasiment exclu » à « quasi certain », avec la fourchette en pourcentage), trois éléments clés
   et vos recommandations. « Produire la note » crée une page (et un PDF) ; la conclusion apparaît aussi en tête du rapport complet.
@@ -442,6 +489,10 @@ enquete purger NOM                        # suppression définitive (confirmatio
     <li><b>Sauvegarde</b> (carte de l'accueil, <code>enquete sauvegarder</code>) : branchez une clé USB (dans VirtualBox : <i>Périphériques → USB</i>), choisissez un mot de passe :
       toutes vos enquêtes, vos personas et vos clés API sont copiées dans une archive chiffrée. Les enquêtes chiffrées y restent chiffrées.
       Kitsune vous rappelle de sauvegarder si la dernière date de plus de 7 jours. Restauration : <code>enquete restaurer FICHIER</code>.</li>
+    <li><b>Sauvegarde automatique</b> (même carte, « Sauvegarde automatique » ; <code>enquete sauvegarde-auto activer --vers /media/osint/CLE</code>) : dès que le support est branché
+      et que la dernière sauvegarde date de plus de 7 jours, Kitsune sauvegarde tout, chiffré pour votre clé : aucun mot de passe à taper. Les 4 dernières sont gardées.
+      À l'activation, une <b>clé de secours</b> (<code>kitsune-cle-de-secours.asc.gpg</code>) protégée par un mot de passe est écrite sur le support : sur un autre poste,
+      <code>enquete restaurer FICHIER</code> la trouve et demande ce mot de passe. Rangez ce mot de passe dans KeePassXC.</li>
     <li><b>Transmettre une enquête</b> à un collègue qui utilise Kitsune : il vous envoie sa clé publique (<code>enquete signature exporter</code>),
       vous choisissez ce fichier dans l'onglet Rapports, « Transmettre l'enquête à un collègue ». Le paquet <code>.kitsune</code> est chiffré pour lui seul et signé par vous.
       Il le reçoit par la carte « Sauvegarde » de l'accueil (« Recevoir une enquête ») : Kitsune vérifie votre signature et que le registre des preuves est identique.
@@ -671,6 +722,11 @@ enquete purger NOM                        # suppression définitive (confirmatio
     <tr><td><code>enquete hypotheses</code> · <code>enquete synthese --generer</code></td><td>hypothèses concurrentes · note de synthèse</td></tr>
     <tr><td><code>enquete rapport --langue en</code> · <code>--caviarder --garder S001</code></td><td>rapport en anglais · version caviardée</td></tr>
     <tr><td><code>enquete conservation</code> · <code>enquete purger NOM</code></td><td>durée de conservation · suppression définitive</td></tr>
+    <tr><td><code>enquete traceurs --toutes</code> · <code>enquete favicon exemple.fr</code></td><td>identifiants publicitaires partagés · icône pour Shodan/Censys</td></tr>
+    <tr><td><code>enquete auteurs --ajouter</code> · <code>enquete numero "06…"</code></td><td>auteurs des documents · analyse d'un numéro hors ligne</td></tr>
+    <tr><td><code>enquete authenticite IMAGE</code> · <code>enquete meteo LAT LON DATE</code></td><td>provenance et retouche d'une image · météo historique</td></tr>
+    <tr><td><code>enquete importer FICHIER</code> · <code>enquete exporter kml|gpx</code></td><td>import CSV/KML/GPX · export de la carte</td></tr>
+    <tr><td><code>enquete sauvegarde-auto activer --vers DOSSIER</code></td><td>sauvegarde automatique chiffrée</td></tr>
     <tr><td>Toutes les commandes</td><td><code>enquete guide commandes</code></td></tr>
     <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, mise à jour, retour arrière</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
@@ -739,6 +795,11 @@ enquete purger NOM                        # suppression définitive (confirmatio
   En dernier recours : <code>sudo systemctl status tor</code>. Si Tor est bloqué par votre réseau, repassez l'enquête en sortie VPN.</p>
   <h3>Le mode flou ne s'applique pas.</h3>
   <p>Le réglage est pris en compte à la prochaine ouverture de session : fermez la session puis rouvrez-la.</p>
+  <h3>« Sauvegarde automatique » ne se lance jamais.</h3>
+  <p>Elle se déclenche au contrôle horaire, seulement si le support est branché (dans VirtualBox : <i>Périphériques → USB</i>) et monté au même endroit qu'à l'activation.
+  Pour la lancer tout de suite : <code>enquete sauvegarde-auto lancer</code>.</p>
+  <h3>Le numéro analysé n'affiche ni opérateur ni zone.</h3>
+  <p>L'analyse complète demande la bibliothèque libphonenumber (installée par <code>install.sh</code>, paquet <code>python3-phonenumbers</code>). Sans elle, Kitsune applique des règles simplifiées.</p>
   <h3>Le contrôle d'empreinte est rouge.</h3>
   <p>Le fuseau ou la langue vus par les sites ne correspondent pas aux réglages de l'enquête, ou WebRTC est actif. Fermez la session, vérifiez « Empreinte du navigateur »
   dans les Réglages de l'enquête, puis rouvrez-la. Si le problème persiste après une mise à jour, signalez-le : ne travaillez pas avec un navigateur incohérent.</p>

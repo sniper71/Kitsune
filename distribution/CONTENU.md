@@ -47,6 +47,11 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Historique d'une page ou d'un domaine** (`enquete historique`) : versions archivées par la Wayback Machine, comparaison de deux dates, liste des anciennes adresses d'un domaine ; versions et différences versées aux preuves.
 - **Même photo de profil** (`enquete avatars`) : les photos de profil des pages visitées sont récupérées et comparées pour relier des comptes, dans l'enquête ou entre enquêtes.
 - **Déplier un lien** (`enquete deplier`) : suivre les redirections d'un lien raccourci ou piégé sans l'ouvrir dans un navigateur, avec les signaux d'alerte (domaine qui imite, adresse IP, vocabulaire d'hameçonnage).
+- **Identifiants publicitaires partagés** (`enquete traceurs`) : Analytics, AdSense, Facebook Pixel… repérés dans les pages capturées ; deux sites qui partagent un identifiant ont souvent le même propriétaire.
+- **Icône d'un site** (`enquete favicon`) : empreintes Shodan, Censys, FOFA pour trouver les serveurs de la même infrastructure.
+- **Auteurs des documents** (`enquete auteurs`) : métadonnées de tous les PDF et documents Office, noms ajoutables aux pistes.
+- **Numéro de téléphone hors ligne** (`enquete numero`) : pays, type, opérateur d'origine, écritures à rechercher.
+- **Import / export** : pistes en masse depuis un CSV, lieux depuis KML ou GPX ; carte exportée en KML ou GPX.
 - **Coffre chiffré des clés API** (Shodan, Hunter, Censys, Numverify, IntelX…) : les clés sont transmises aux seuls outils lancés par Kitsune et n'apparaissent jamais dans les preuves.
 
 **Organisation et qualité**
@@ -55,6 +60,8 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Contrôle qualité** avant le rapport : cadre vide, preuves sans source, pistes non cotées, registre non horodaté, téléchargements non versés… avec une note sur 100.
 - **Note de synthèse** d'une page pour un décideur (`enquete synthese`) : conclusion, niveau de confiance sur une échelle de probabilité, éléments clés ; reprise en tête du rapport.
 - **Rapport en anglais** (`enquete rapport --langue en`) pour des partenaires étrangers.
+- **Annexe de reproductibilité** dans chaque rapport : outils, commandes exactes, dates, versions.
+- **Fuseau probable** de la cible déduit de ses heures d'activité.
 - **Rapport caviardé** (`--caviarder`) : e-mails, numéros, IBAN, adresses IP, noms des tiers et pistes écartées masqués pour une diffusion élargie.
 - **Durée de conservation** (RGPD) : les enquêtes sans activité depuis 12 mois sont signalées à l'accueil ; suppression définitive avec registre des suppressions, ou prolongation motivée (`enquete conservation`, `enquete purger`).
 
@@ -71,10 +78,15 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Sortie Tor par enquête** : le navigateur passe par Tor, derrière le VPN ; sortie vérifiée par check.torproject.org à l'ouverture, Tor arrêté à la fermeture.
 
 **Sauvegarde et travail en équipe**
+- **Sauvegarde automatique** chiffrée pour votre clé dès que le support est branché, avec clé de secours pour restaurer ailleurs.
 - **Sauvegarde chiffrée** (AES-256) de tout (enquêtes, personas, clés API) vers une clé USB ou un disque externe, restaurable sur un autre poste. Les enquêtes chiffrées restent chiffrées dans la sauvegarde. Rappel sur l'accueil au-delà de 7 jours.
 - **Transmettre une enquête** à un collègue : paquet chiffré pour sa clé, signé par la vôtre ; à la réception, Kitsune vérifie la signature et que le registre des preuves est identique à celui de l'expéditeur. Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.
 
+**Vérifier une image**
+- **Authenticité** (`enquete authenticite`) : Content Credentials (C2PA), marques de génération par IA, analyse du niveau d'erreur (ELA) pour repérer les retouches.
+
 **Géolocalisation**
+- **Météo historique** (`enquete meteo`) : temps heure par heure à un lieu et une date, pour confronter une photo à la météo du jour.
 - **Soleil et ombres** : azimut, hauteur et direction des ombres heure par heure, calculés hors ligne, pour dater ou situer une photo.
 - **Overpass Turbo** : requêtes prêtes à l'emploi (église près d'un pont, enseigne lue sur la photo…) à ouvrir dans le navigateur de l'enquête.
 - **Recherche inversée d'image** en un clic depuis une preuve (Google Lens, Yandex, Bing, TinEye, dans le navigateur de l'enquête).
