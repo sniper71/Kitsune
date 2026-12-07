@@ -9,7 +9,7 @@ mkdir -p "$XDG_CONFIG_HOME/kitsune"
 echo '{"vpn_obligatoire": false, "capture_auto": true}' > "$XDG_CONFIG_HOME/kitsune/config.json"
 E() { python3 "$ICI/bin/enquete" "$@"; }
 n=0; etape() { n=$((n + 1)); printf '\n\033[1m%2d. %s\033[0m\n' "$n" "$*"; }
-attendu() { grep -q -- "$1" || { echo "ÉCHEC : « $1 » attendu"; exit 1; }; }
+attendu() { grep -- "$1" >/dev/null || { echo "ÉCHEC : « $1 » attendu"; exit 1; }; }
 
 etape "Syntaxe des scripts et du code"
 for f in "$ICI"/install.sh "$ICI"/preparer-image.sh "$ICI"/publier.sh "$ICI"/reseau/killswitch.sh $(grep -l '^#!.*bash' "$ICI"/systeme/* 2>/dev/null); do bash -n "$f"; done
@@ -157,6 +157,43 @@ E conservation | attendu "Ancienne"
 E purger ancienne --confirmer ancienne | attendu "supprimée"
 test ! -e "$T/Enquetes/ancienne" && grep -q ancienne "$T/Enquetes/_purges.csv"
 grep -q "data-kitsune-net\|Contrôle d'empreinte" "$T/Enquetes/essai-a/navigateur/.mozilla/firefox/enquete/tableau-de-bord.html"
+
+etape "Relier et vérifier (1.8) : identifiants publicitaires, icône, auteurs, numéro, image, carte, reproductibilité"
+EA="$T/Enquetes/essai-a"
+printf '<!-- Kitsune\n     adresse : https://site-a.test/ -->\n<script>ga("create","UA-7654321-1")</script>' > "$EA/captures/auto/ta.html"
+printf '<!-- Kitsune\n     adresse : https://site-b.test/ -->\n<script>ga("create","UA-7654321-2")</script>' > "$EA/captures/auto/tb.html"
+E traceurs -e essai-a | attendu "UA-7654321  Google Analytics (Universal)  — 2 site(s)"
+python3 -I -c "import sys;from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module();assert (E.murmur3_32(b'foo'),E.murmur3_32(b'hello world'))==(-156908512,1586663183)"
+printf 'icone' > "$T/icone.ico" && E favicon "$T/icone.ico" -e essai-a | attendu "http.favicon.hash:"
+python3 - "$EA/preuves/contrat.docx" <<'DOCX'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1], "w")
+z.writestr("docProps/core.xml", '<cp:coreProperties xmlns:cp="x" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator>Jeanne Essai</dc:creator></cp:coreProperties>')
+z.writestr("docProps/app.xml", '<Properties xmlns="y"><Company>Essai SARL</Company></Properties>')
+z.close()
+DOCX
+E auteurs -e essai-a --ajouter | attendu "Jeanne Essai"
+E pistes -e essai-a --tout | attendu "Essai SARL"
+E numero "06 12 34 56 78" | attendu "+33612345678"
+if python3 -c "import PIL" 2>/dev/null; then
+  E authenticite "$T/Enquetes/formation-02-photo/materiel/photo-vacances.jpg" -e essai-a | attendu "niveau d'erreur"
+fi
+printf 'type,valeur,source\npseudo,importe_essai,fichier\n' > "$T/pistes.csv" && E importer "$T/pistes.csv" -e essai-a | attendu "1 piste"
+printf '<gpx xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="48.85" lon="2.35"><name>P</name></wpt></gpx>' > "$T/l.gpx" && E importer "$T/l.gpx" -e essai-a | attendu "1 piste"
+E exporter kml -e essai-a | attendu "1 lieu"
+python3 -I -c "import sys;from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module();h=[0]*24
+for x,c in [(19,3),(20,4),(21,5),(22,6),(23,3),(12,2),(13,2)]: h[x]=c
+assert E.fuseau_probable(h)['fiable']"
+mkdir -p "$EA/exports/scans/20260101T000000Z_pseudo_x" && printf '# sherlock jdoe\n# début 2026-01-01 10:00:00 UTC — code retour 0 — bac à sable : oui\n' > "$EA/exports/scans/20260101T000000Z_pseudo_x/sherlock.txt"
+E rapport -e essai-a >/dev/null && grep -q "reproductibilité" "$(ls -t "$EA"/exports/rapport_*.html | head -1)"
+
+etape "Sauvegarde automatique et restauration avec la clé de secours"
+mkdir -p "$T/usb"
+echo "secours-essai-123" | E sauvegarde-auto activer --vers "$T/usb" --mdp-stdin | attendu "Première sauvegarde"
+test -s "$T/usb/kitsune-cle-de-secours.asc.gpg"
+SA=$(ls "$T"/usb/kitsune-sauvegarde-auto-*.tar.gpg | head -1)
+( export HOME="$T/vierge2" XDG_STATE_HOME="$T/vierge2/etat"; mkdir -p "$HOME"
+  echo "secours-essai-123" | python3 "$ICI/bin/enquete" restaurer "$SA" --mdp-stdin | attendu "Restaurée : essai-a" )
 
 etape "Publication : fichiers du dépôt de distribution"
 head -c 2048 /dev/urandom > "$T/essai.ova"

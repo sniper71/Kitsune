@@ -60,7 +60,7 @@ enquete version         # installed version
 enquete diagnostic      # anonymity: VPN, IP, DNS, IPv6, kill-switch, firejail…
 enquete outils          # tool health (optional tools not installed show in grey)
 enquete demo            # complete sample investigation
-bash ~/Kitsune/tests/essai.sh   # end-to-end test, offline (17 steps)
+bash ~/Kitsune/tests/essai.sh   # end-to-end test, offline (19 steps)
 ```
 
 ## 4. Update a built machine

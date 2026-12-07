@@ -63,7 +63,7 @@ etape "Paquets système"
 PAQUETS=(firefox-esr firejail nftables wireguard-tools openvpn curl wget jq git gnupg
          python3 python3-venv python3-pip pipx keepassxc libimage-exiftool-perl mat2
          whois dnsutils graphviz bash-completion libnotify-bin gocryptfs fuse3 xclip zenity weasyprint img2pdf openssl
-         python3-pil tor)
+         python3-pil python3-phonenumbers tor)
 if [[ $OUTILS == 1 ]]; then
   PAQUETS+=(
     # navigation, anonymat

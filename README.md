@@ -66,7 +66,7 @@ enquete version         # version installée
 enquete diagnostic      # anonymat : VPN, IP, DNS, IPv6, kill-switch, firejail…
 enquete outils          # santé des outils (les options non installées apparaissent en gris)
 enquete demo            # enquête d'exemple complète
-bash ~/Kitsune/tests/essai.sh   # essai de bout en bout, sans réseau (17 étapes)
+bash ~/Kitsune/tests/essai.sh   # essai de bout en bout, sans réseau (19 étapes)
 ```
 
 ## 4. Mettre à jour une machine construite
@@ -166,13 +166,15 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 
 ## Ce que contient Kitsune
 
-En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas, enquêtes chiffrées, bouton panique, formation, et une cinquantaine d'outils OSINT.
+En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, liens entre sites (identifiants publicitaires, icône), authenticité des images, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas, enquêtes chiffrées, bouton panique, formation, et une cinquantaine d'outils OSINT.
 Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi le catalogue publié dans le dépôt de distribution).
 
 ## Limites à connaître
 - **Déplier un lien** contacte le serveur de chaque étape (par le VPN) : un lien de suivi unique envoyé à vous seul peut prévenir son auteur. `--hors-ligne` se limite aux enveloppes connues sans aucune connexion.
 - **Dater un identifiant** : fiable pour les formats « snowflake » (X depuis fin 2010, Discord, TikTok, Instagram, Mastodon récent, LinkedIn, Bluesky). Les très anciens identifiants de comptes X ne sont pas datables.
 - **Rapport caviardé** : les masquages automatiques ne remplacent pas une relecture (un nom écrit autrement, une photo ou un nom de fichier peuvent encore identifier quelqu'un).
+- **Authenticité d'une image** : sans `c2patool` (non packagé dans Debian ; à installer depuis les publications de contentauth/c2pa-rs si besoin), le manifeste C2PA est lu mais sa signature n'est pas vérifiée. L'ELA est un indice, jamais une preuve.
+- **Sauvegarde automatique** : chiffrée pour la clé Kitsune du poste ; sans la clé de secours et son mot de passe, elle est irrécupérable ailleurs.
 - **Contrôle d'empreinte** : il vérifie ce que voit JavaScript (fuseau, langue, WebRTC) ; pour le reste, faites un test complet (Cover Your Tracks, BrowserLeaks) avant la première enquête.
 - **VPN isolé** : expérimental. Il demande firejail et une configuration WireGuard complète (avec une ligne `DNS`). Les outils lancés par `enquete scan` passent toujours par le VPN principal ; seul le navigateur de l'enquête utilise le tunnel isolé. La capture d'écran (Impr. écran) et la note rapide (Ctrl+Alt+N) visent l'enquête ouverte sans VPN isolé.
 - **Interface en anglais** : bêta. Les messages renvoyés par les commandes et les guides restent en français.

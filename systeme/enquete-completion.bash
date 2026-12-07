@@ -8,7 +8,8 @@ _enquete() {
         croiser chercher horodater signature coter surveiller exporter cles traduire formation
         modifier controle sauvegarder restaurer transmettre recevoir soleil overpass recherche-image resumer
         reseau version outils-perso style-rapport analyser tache profil-horaire variantes similaires pause
-        dater historique avatars deplier hypotheses synthese conservation purger"
+        dater historique avatars deplier hypotheses synthese conservation purger
+        traceurs favicon auteurs numero authenticite meteo importer sauvegarde-auto"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -25,7 +26,7 @@ _enquete() {
     surveiller)
       mapfile -t COMPREPLY < <(compgen -W "liste ajouter retirer lancer vu" -- "$cur"); return ;;
     exporter)
-      mapfile -t COMPREPLY < <(compgen -W "graphml maltego misp" -- "$cur"); return ;;
+      mapfile -t COMPREPLY < <(compgen -W "graphml maltego misp kml gpx" -- "$cur"); return ;;
     cles)
       mapfile -t COMPREPLY < <(compgen -W "liste init ajouter retirer deverrouiller verrouiller env" -- "$cur"); return ;;
     signature)
@@ -46,6 +47,8 @@ _enquete() {
       mapfile -t COMPREPLY < <(compgen -W "personne pseudo email telephone domaine ip url image organisation adresse coordonnees autre" -- "$cur"); return ;;
     guide)
       mapfile -t COMPREPLY < <(compgen -W "$(find /opt/kitsune/guides -name '*.md' -printf '%f\n' 2>/dev/null | sed 's/\.md$//')" -- "$cur"); return ;;
+    sauvegarde-auto)
+      mapfile -t COMPREPLY < <(compgen -W "voir activer lancer desactiver" -- "$cur"); return ;;
     hypotheses)
       mapfile -t COMPREPLY < <(compgen -W "voir ajouter element evaluer retirer" -- "$cur"); return ;;
     conservation)

@@ -2,6 +2,25 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [1.8] — 2026-12-07
+
+**Relier des sites et des documents**
+- **Identifiants publicitaires partagés** (onglet Pistes, `enquete traceurs`) : Google Analytics, Tag Manager, AdSense, Facebook Pixel, Yandex Metrica, Hotjar, Clarity, TikTok Pixel, Amazon Partenaires relevés dans les pages capturées ; les sites qui partagent un identifiant sont signalés, dans l'enquête ou entre enquêtes.
+- **Empreinte de l'icône d'un site** (bouton « Icône », `enquete favicon`) : empreintes Shodan/FOFA (mmh3) et Censys/ZoomEye (md5), requêtes prêtes à copier.
+- **Auteurs des documents** (onglet Preuves, `enquete auteurs`) : auteur, société, logiciel et dates de tous les PDF et documents Office, noms ajoutables aux pistes.
+- **Numéro de téléphone hors ligne** (`enquete numero`, et dans chaque scan de numéro) : pays, type, opérateur d'origine, zone, fuseau et écritures à rechercher (libphonenumber).
+
+**Vérifier une image**
+- **Authenticité** (bouton sur chaque image, `enquete authenticite`) : Content Credentials (C2PA), marques de génération par IA, logiciels, et analyse du niveau d'erreur (ELA) affichée à côté de l'image.
+- **Météo historique** (onglet Carte, `enquete meteo`) : temps heure par heure à un lieu et une date (Open-Meteo, via le VPN).
+
+**Méthode et confort**
+- **Fuseau probable** déduit du profil horaire (au moins 12 événements).
+- **Annexe de reproductibilité** dans chaque rapport : outils lancés, commande exacte, date, code retour, bac à sable, version.
+- **Import** de pistes (CSV) et de lieux (KML, GPX) ; **export de la carte** en KML ou GPX.
+- **Sauvegarde automatique** (carte Sauvegarde, `enquete sauvegarde-auto`) : chiffrée pour votre clé dès que le support est branché, clé de secours protégée par mot de passe pour restaurer ailleurs.
+- `install.sh` ajoute `python3-phonenumbers`.
+
 ## [1.7] — 2026-12-07
 
 **Pivots**
