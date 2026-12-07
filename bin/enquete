@@ -41,7 +41,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.6"
+VERSION = "1.7"
 
 # Les outils installés par pipx/uv sont dans ~/.local/bin, absent du PATH quand Kitsune est lancé
 # depuis le bureau (icône, interface) : on l'ajoute pour que scans et tests les trouvent toujours.
@@ -77,6 +77,7 @@ DEFAULT_CONFIG = {
     "empreinte_defaut": "pays",
     "capture_auto": True,
     "rappel_pause_min": 90,
+    "conservation_mois": 12,
 }
 
 TYPES = {
@@ -463,8 +464,9 @@ def comptes_persona_html(meta):
                        for c in p["comptes"] if c["statut"] != "grille") + "<br><small>Mots de passe : KeePassXC</small>"
 
 
-def tableau_de_bord(d, meta):
+def tableau_de_bord(d, meta, attendu=None):
     c = meta["couleur_hex"]
+    attendu_js = json.dumps(attendu or {}, ensure_ascii=False).replace("</", "<\\/")
     ressources = charger_json(WS_HOME / "firefox" / "ressources.json", {})
     recherches = charger_json(WS_HOME / "firefox" / "recherches.json", {})
     pistes = [{"type": s["type"], "valeur": s["valeur"], "statut": s["statut"]} for s in selecteurs(d)
@@ -516,6 +518,7 @@ footer{{color:#6f6a66!important}}
 — sortie prévue : <b>{e(meta.get('pays') or 'non contrôlée')}</b></p></div><div class="marque">{logo_html(44)}KITSUNE</div></header>
 <main>
 <div>
+<section id="empreinte" class="alerte"><h3>Contrôle d'empreinte</h3><div id="emp">Vérification…</div></section>
 <section class="alerte"><h3>Avant chaque recherche</h3><ul>{rappels}</ul></section>
 <section><h3>Fiche</h3><dl>
 <dt>Créée le</dt><dd>{e(meta['cree_le'])}</dd>
@@ -542,6 +545,29 @@ Liste éditable : <code>/opt/kitsune/firefox/recherches.json</code></p></section
 </main>
 <footer style="padding:0 28px 20px;color:#888;font-size:12px">Kitsune — outil enquete {VERSION}</footer>
 <script>
+/* Contrôle d'empreinte : ce que ce navigateur montre réellement aux sites, comparé à ce que l'enquête prévoit. */
+(function () {{
+  const A = {attendu_js}, z = document.getElementById('emp');
+  if (!A.fuseau) {{ document.getElementById('empreinte').remove(); return; }}
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '?', lang = navigator.language || '?';
+  const utc = ['UTC', 'Etc/UTC', 'Etc/GMT', 'GMT', 'Atlantic/Reykjavik'];
+  const rtc = typeof RTCPeerConnection !== 'undefined' || typeof webkitRTCPeerConnection !== 'undefined';
+  let decal = null;
+  try {{ const d0 = new Date(), loc = new Date(d0.toLocaleString('en-US', {{ timeZone: tz }})), u = new Date(d0.toLocaleString('en-US', {{ timeZone: 'UTC' }}));
+        decal = Math.round((u - loc) / 60000) === d0.getTimezoneOffset(); }} catch (e) {{}}
+  const L = [
+    ['Fuseau horaire', tz, A.fuseau, tz === A.fuseau || (A.fuseau === 'UTC' && utc.includes(tz))],
+    ['Langue', lang, A.langue, lang.toLowerCase() === A.langue.toLowerCase() || lang.toLowerCase().split('-')[0] === A.langue.toLowerCase() ],
+    ['WebRTC (peut révéler la vraie adresse IP)', rtc ? 'actif' : 'désactivé', 'désactivé', !rtc],
+    ['Heure de la page cohérente avec le fuseau', decal === null ? '?' : (decal ? 'oui' : 'non'), 'oui', decal !== false],
+  ];
+  const ko = L.filter(x => !x[3]);
+  z.innerHTML = (ko.length ? '<p style="color:#ff8a8a;font-weight:700">Incohérence : un site peut voir que ce navigateur ne correspond pas à la persona ou au pays de sortie. Fermez la session et vérifiez les réglages de l’enquête.</p>'
+                           : '<p style="color:#7fe0a5;font-weight:700">Cohérent avec les réglages de l’enquête (' + A.mode + ').</p>')
+    + '<table>' + L.map(x => '<tr><td>' + x[0] + '</td><td><b>' + x[1] + '</b></td><td style="color:' + (x[3] ? '#7fe0a5' : '#ff8a8a') + '">' + (x[3] ? '✓' : '✗ attendu : ' + x[2]) + '</td></tr>').join('') + '</table>'
+    + '<p style="font-size:12px;color:#8a8580">Vu aussi par les sites : ' + navigator.userAgent.replace(/[<>]/g, '') + ' · écran ' + screen.width + '×' + screen.height
+    + '. Test approfondi (ouvre un site externe) : <a href="https://coveryourtracks.eff.org/" target="_blank" rel="noreferrer">Cover Your Tracks</a>, <a href="https://browserleaks.com/" target="_blank" rel="noreferrer">BrowserLeaks</a>.</p>';
+}})();
 const D = {donnees};
 const t = document.getElementById('t'), q = document.getElementById('q'), r = document.getElementById('resultats');
 Object.keys(D.recherches).forEach(k => {{ const o = document.createElement('option'); o.value = o.textContent = k; t.appendChild(o); }});
@@ -756,7 +782,10 @@ def preparer_profil(d, meta, sandbox, reseau=None, capture=False):
         contenu.write_text(CSS_FLOU, encoding="utf-8")
     else:
         contenu.unlink(missing_ok=True)
-    (profil / "tableau-de-bord.html").write_text(tableau_de_bord(d, meta), encoding="utf-8")
+    attendu = {"fuseau": fuseau, "langue": langues.split(",")[0].strip(), "mode": _expl}
+    if meta.get("empreinte") not in ("persona", "pays") or meta.get("sortie") == "tor":
+        attendu["langue"] = "en-US"   # resistFingerprinting impose l'anglais américain
+    (profil / "tableau-de-bord.html").write_text(tableau_de_bord(d, meta, attendu), encoding="utf-8")
     return profil_vu
 
 
@@ -4975,9 +5004,973 @@ def cmd_similaires(a):
     info("Distance 0 = même image ; 1 à 10 = très ressemblante (recadrée, recompressée, légèrement retouchée). Vérifiez toujours à l'œil.")
 
 
+# --------------------------------------------------------------------------- 1.7 : dater un identifiant (hors ligne)
+_B64_IG = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+_B32_TID = "234567abcdefghijklmnopqrstuvwxyz"
+# plateforme : (nom, conversion identifiant numérique → millisecondes Unix, date des premiers identifiants de ce format)
+DECODEURS_ID = {
+    "x": ("X / Twitter", lambda n: (n >> 22) + 1288834974657, "2010-11-04"),
+    "discord": ("Discord", lambda n: (n >> 22) + 1420070400000, "2015-01-01"),
+    "tiktok": ("TikTok", lambda n: (n >> 32) * 1000, "2016-06-01"),
+    "instagram": ("Instagram", lambda n: (n >> 23) + 1314220021721, "2011-08-24"),
+    "mastodon": ("Mastodon", lambda n: n >> 16, "2016-03-01"),
+    "linkedin": ("LinkedIn", lambda n: n >> 22, "2008-01-01"),
+}
+NOTES_ID = {
+    "x": "date de publication du message, ou de création du compte pour les comptes créés depuis fin 2013",
+    "discord": "date de création du compte, du serveur, du salon ou du message selon l'identifiant",
+    "tiktok": "date de publication de la vidéo (ou de création du compte)",
+    "instagram": "date de publication de la publication",
+    "mastodon": "date de publication du message (identifiants Mastodon récents uniquement)",
+    "linkedin": "date de publication du post",
+    "bluesky": "date de publication du post",
+}
+
+
+def _shortcode_instagram(code):
+    n = 0
+    for ch in code[:11]:
+        if ch not in _B64_IG:
+            raise ValueError("code Instagram invalide")
+        n = n * 64 + _B64_IG.index(ch)
+    return n
+
+
+def identifiant_de_lien(v):
+    """(plateforme ou None, identifiant) extrait d'un lien ou d'une valeur brute."""
+    v = v.strip()
+    u = urllib.parse.urlsplit(v if "://" in v else ("https://" + v if "/" in v and "." in v.split("/")[0] else v))
+    hote = (u.hostname or "").lower().removeprefix("www.").removeprefix("m.")
+    chemin = u.path or ""
+    m = re.search(r"urn:li:(?:activity|ugcPost|share):(\d{18,20})|(?:activity|ugcPost|share)[-:](\d{18,20})", v)
+    if m:
+        return "linkedin", m.group(1) or m.group(2)
+    if hote in ("x.com", "twitter.com", "mobile.twitter.com"):
+        m = re.search(r"/status(?:es)?/(\d{5,20})", chemin)
+        if m:
+            return "x", m.group(1)
+    if hote.endswith("discord.com") or hote.endswith("discordapp.com"):
+        nums = re.findall(r"\d{16,20}", chemin)
+        if nums:
+            return "discord", nums[-1]
+    if hote.endswith("tiktok.com"):
+        m = re.search(r"/(?:video|photo)/(\d{15,20})", chemin)
+        if m:
+            return "tiktok", m.group(1)
+    if hote.endswith("instagram.com"):
+        m = re.search(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,})", chemin)
+        if m:
+            return "instagram", m.group(1)
+    if hote == "bsky.app":
+        m = re.search(r"/post/([2-7a-z]{13})", chemin)
+        if m:
+            return "bluesky", m.group(1)
+    m = re.search(r"/@[\w.]+(?:@[\w.-]+)?/(\d{15,19})$", chemin)
+    if hote and m:
+        return "mastodon", m.group(1)
+    if re.fullmatch(r"[2-7a-z]{13}", v):
+        return "bluesky", v
+    return None, v
+
+
+def dater_identifiant(valeur, plateforme=None):
+    """Dates possibles d'un identifiant ou d'un lien (calcul local, rien n'est envoyé)."""
+    p_lien, ident = identifiant_de_lien(valeur)
+    plateforme = plateforme or p_lien
+    maintenant_ = maintenant()
+    res = []
+
+    def ajouter(p, ms_or_dt):
+        quand = ms_or_dt if isinstance(ms_or_dt, dt.datetime) else dt.datetime.fromtimestamp(ms_or_dt / 1000, dt.timezone.utc)
+        debut = dt.datetime.fromisoformat(DECODEURS_ID.get(p, ("", None, "2023-01-01"))[2]).replace(tzinfo=dt.timezone.utc)
+        if p == "bluesky":
+            debut = dt.datetime(2023, 1, 1, tzinfo=dt.timezone.utc)
+        if debut <= quand <= maintenant_ + dt.timedelta(days=1):
+            res.append({"plateforme": p, "nom": DECODEURS_ID.get(p, ("Bluesky",))[0], "identifiant": ident,
+                        "date_utc": quand.strftime("%Y-%m-%d %H:%M:%S"), "note": NOTES_ID.get(p, "")})
+
+    try:
+        if plateforme == "bluesky":
+            n = 0
+            for ch in ident:
+                n = n * 32 + _B32_TID.index(ch)
+            ajouter("bluesky", dt.datetime.fromtimestamp((n >> 10) / 1e6, dt.timezone.utc))
+        elif plateforme == "instagram" and not ident.isdigit():
+            ajouter("instagram", DECODEURS_ID["instagram"][1](_shortcode_instagram(ident)))
+        elif plateforme in DECODEURS_ID:
+            ajouter(plateforme, DECODEURS_ID[plateforme][1](int(ident)))
+        elif ident.isdigit() and 15 <= len(ident) <= 20:
+            for p, (_n, f, _d) in DECODEURS_ID.items():
+                ajouter(p, f(int(ident)))
+    except (ValueError, OverflowError, OSError):
+        pass
+    return res
+
+
+def cmd_dater(a):
+    res = dater_identifiant(a.valeur, a.plateforme)
+    if not res:
+        erreur("Aucune date plausible : identifiant non reconnu (X, Discord, TikTok, Instagram, Mastodon, LinkedIn, Bluesky).")
+    if len(res) > 1:
+        info("Identifiant numérique sans lien : plusieurs plateformes possibles. Précisez avec --plateforme ou donnez le lien.")
+    for r in res:
+        print(f"  {r['nom']:<12} {r['date_utc']} UTC   {coul(r['note'], '2')}")
+    if a.ajouter is not None:
+        if len(res) > 1:
+            erreur("Plusieurs plateformes possibles : précisez --plateforme avant d'ajouter à la chronologie.")
+        d, _meta = resoudre(a.enquete)
+        r = res[0]
+        texte = a.ajouter or f"{r['nom']} : {r['identifiant']} ({r['note']})"
+        lignes = lire_csv(d / "chronologie.csv")
+        lignes.append({"date": r["date_utc"][:16], "evenement": texte,
+                       "source": f"{a.valeur} — date calculée à partir de l'identifiant (Kitsune)"})
+        lignes.sort(key=lambda x: x["date"])
+        ecrire_csv(d / "chronologie.csv", ["date", "evenement", "source"], lignes)
+        journal(d, f"Identifiant daté : {a.valeur} → {r['date_utc']} UTC ({r['nom']})")
+        ok("Ajouté à la chronologie (heure UTC).")
+
+
+# --------------------------------------------------------------------------- 1.7 : historique d'une page (Wayback Machine)
+def wayback_versions(url, limite=3000):
+    q = urllib.parse.urlencode({"url": url, "output": "json", "fl": "timestamp,original,statuscode,digest,mimetype",
+                                "collapse": "digest", "limit": limite})
+    data = _http_json("https://web.archive.org/cdx/search/cdx?" + q, timeout=120)
+    return [dict(zip(data[0], r)) for r in data[1:]] if data else []
+
+
+def wayback_pages(domaine, limite=5000):
+    q = urllib.parse.urlencode({"url": domaine, "matchType": "domain", "output": "json", "fl": "original,timestamp",
+                                "collapse": "urlkey", "limit": limite})
+    data = _http_json("https://web.archive.org/cdx/search/cdx?" + q, timeout=180)
+    return [dict(zip(data[0], r)) for r in data[1:]] if data else []
+
+
+def _date_wb(ts):
+    return f"{ts[0:4]}-{ts[4:6]}-{ts[6:8]} {ts[8:10]}:{ts[10:12]}" if len(ts) >= 12 else ts
+
+
+def wayback_contenu(url, ts):
+    req = urllib.request.Request(f"https://web.archive.org/web/{ts}id_/{url}", headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        reel = re.search(r"/web/(\d{14})", r.geturl())
+        return (reel.group(1) if reel else ts), r.read(8 * 1024 * 1024).decode("utf-8", "replace")
+
+
+def comparer_textes(a_txt, b_txt, titre_a, titre_b):
+    import difflib
+    return difflib.HtmlDiff(wrapcolumn=100).make_file(a_txt.splitlines(), b_txt.splitlines(), titre_a, titre_b,
+                                                      context=True, numlines=2)
+
+
+def cmd_historique(a):
+    d, meta = resoudre(a.enquete)
+    verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+    cible = a.valeur.strip()
+    est_domaine = "://" not in cible and "/" not in cible
+    url = cible if not est_domaine else cible + "/"
+    dossier = d / "exports" / "historique" / f"{horodatage_fichier()}_{slug(cible)[:50] or 'page'}"
+    dossier.mkdir(parents=True)
+    if a.comparer:
+        ts1, ts2 = (re.sub(r"\D", "", x)[:14] for x in a.comparer)
+        if not ts1 or not ts2:
+            erreur("--comparer AAAAMMJJ AAAAMMJJ (ex. 2019 2024 ou 20190101 20240601)")
+        info("Récupération des deux versions archivées…")
+        try:
+            r1, c1 = wayback_contenu(url, ts1)
+            r2, c2 = wayback_contenu(url, ts2)
+        except (urllib.error.URLError, OSError) as err:
+            erreur(f"Wayback Machine injoignable : {err}")
+        versions = []
+        for r, c in ((r1, c1), (r2, c2)):
+            f = dossier / f"version_{r}.html"
+            f.write_text(c, encoding="utf-8")
+            enregistrer_preuve(d, f, source=f"https://web.archive.org/web/{r}/{url}", note=f"version archivée du {_date_wb(r)}")
+            versions.append((r, texte_visible(c)))
+        diff = dossier / f"differences_{r1}_{r2}.html"
+        diff.write_text(comparer_textes(versions[0][1], versions[1][1], f"{url} — {_date_wb(r1)}", f"{url} — {_date_wb(r2)}"),
+                        encoding="utf-8")
+        enregistrer_preuve(d, diff, source=url, note=f"différences entre les versions archivées {_date_wb(r1)} et {_date_wb(r2)}")
+        journal(d, f"Historique : versions {_date_wb(r1)} et {_date_wb(r2)} de {url} comparées")
+        ok(f"Versions réellement archivées : {_date_wb(r1)} et {_date_wb(r2)}")
+        ok(f"Différences : {diff}")
+        return
+    info(f"Interrogation de la Wayback Machine (Internet Archive) pour {url}…")
+    try:
+        vs = wayback_versions(url)
+    except (urllib.error.URLError, OSError, ValueError) as err:
+        erreur(f"Wayback Machine injoignable : {err}")
+    lignes = [f"{_date_wb(v['timestamp'])}  {v['statuscode']:>3}  https://web.archive.org/web/{v['timestamp']}/{v['original']}"
+              for v in vs]
+    (dossier / "versions.txt").write_text(f"Versions distinctes archivées de {url} ({len(vs)})\n\n" + "\n".join(lignes) + "\n",
+                                          encoding="utf-8")
+    print(coul(f"Historique de {url}", "1"))
+    if vs:
+        print(f"  {len(vs)} version(s) distincte(s), de {_date_wb(vs[0]['timestamp'])} à {_date_wb(vs[-1]['timestamp'])}")
+        for l in (lignes[:5] + (["  …"] if len(lignes) > 10 else []) + lignes[-5:] if len(lignes) > 10 else lignes):
+            print("   " + l)
+        info(f"Comparer deux versions : enquete historique {cible} --comparer {vs[0]['timestamp'][:8]} {vs[-1]['timestamp'][:8]}")
+    else:
+        avert("Aucune version archivée.")
+    if est_domaine:
+        try:
+            pages = wayback_pages(cible)
+            (dossier / "pages-archivees.txt").write_text("\n".join(f"{_date_wb(p['timestamp'])}  {p['original']}" for p in pages) + "\n",
+                                                        encoding="utf-8")
+            ok(f"{len(pages)} adresse(s) du domaine connues des archives : pages-archivees.txt (anciennes pages, fichiers oubliés…)")
+        except (urllib.error.URLError, OSError, ValueError) as err:
+            avert(f"Liste des pages du domaine indisponible : {err}")
+    journal(d, f"Historique Wayback de {url} : {len(vs)} version(s) — `{dossier.relative_to(d)}`")
+    ok(f"Résultats : {dossier}")
+
+
+# --------------------------------------------------------------------------- 1.7 : même photo de profil
+RE_IMG_META = [
+    re.compile(r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)(?::src|:url)?["\'][^>]*?content=["\']([^"\']+)', re.I),
+    re.compile(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*?(?:property|name)=["\'](?:og:image|twitter:image)(?::src|:url)?["\']', re.I),
+]
+RE_IMG_AVATAR = [
+    re.compile(r'<img[^>]+(?:class|alt|id|data-testid)=["\'][^"\']*(?:avatar|profile|profil)[^"\']*["\'][^>]*?\ssrc=["\']([^"\']+)', re.I),
+    re.compile(r'<img[^>]+\ssrc=["\']([^"\']+)["\'][^>]*?(?:class|alt|id|data-testid)=["\'][^"\']*(?:avatar|profile|profil)', re.I),
+]
+
+
+def avatars_candidats(d):
+    """(adresse de la page, adresse de l'image de profil) repérées dans les pages capturées de l'enquête."""
+    vus, res = set(), []
+    for f in sorted((d / "captures").rglob("*.htm*")):
+        try:
+            t = f.read_text(encoding="utf-8", errors="replace")[:3_000_000]
+        except OSError:
+            continue
+        m = re.search(r"adresse : (\S+)", t[:600])
+        page = m.group(1) if m else ""
+        img = None
+        for rx in RE_IMG_META + RE_IMG_AVATAR:
+            m = rx.search(t)
+            if m:
+                img = html.unescape(m.group(1))
+                break
+        if not img:
+            continue
+        img = urllib.parse.urljoin(page, img) if page else img
+        if not img.startswith(("http://", "https://")) or (page, img) in vus:
+            continue
+        vus.add((page, img))
+        res.append({"page": page, "image": img, "capture": str(f.relative_to(d))})
+    return res
+
+
+def comparer_avatars(dossiers, seuil=10):
+    elems = []
+    for d in dossiers:
+        index = charger_json(d / "captures" / "avatars" / "index.json", {})
+        for nom, info_ in index.items():
+            f = d / "captures" / "avatars" / nom
+            h = empreinte_image(f) if f.is_file() else None
+            if h is not None:
+                elems.append({"enquete": d.name, "fichier": f"captures/avatars/{nom}", "page": info_.get("page", ""), "h": h})
+    paires = []
+    for i in range(len(elems)):
+        for j in range(i + 1, len(elems)):
+            a_, b_ = elems[i], elems[j]
+            if a_["page"] and a_["page"] == b_["page"]:
+                continue
+            dist = bin(a_["h"] ^ b_["h"]).count("1")
+            if dist <= seuil:
+                paires.append({"distance": dist, "a": {k: a_[k] for k in ("enquete", "fichier", "page")},
+                               "b": {k: b_[k] for k in ("enquete", "fichier", "page")}})
+    return sorted(paires, key=lambda p: p["distance"]), len(elems)
+
+
+def cmd_avatars(a):
+    d, meta = resoudre(a.enquete)
+    cands = avatars_candidats(d)
+    dest = d / "captures" / "avatars"
+    index = charger_json(dest / "index.json", {})
+    connues = {v.get("image") for v in index.values()}
+    nouvelles = [c for c in cands if c["image"] not in connues]
+    if nouvelles and not a.sans_telechargement:
+        verifier_reseau(meta, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+        dest.mkdir(parents=True, exist_ok=True)
+        for c in nouvelles:
+            try:
+                req = urllib.request.Request(c["image"], headers={"User-Agent": UA, "Referer": c["page"] or c["image"]})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    donnees = r.read(10 * 1024 * 1024)
+                    typ = r.headers.get_content_type()
+            except (urllib.error.URLError, OSError, ValueError) as err:
+                avert(f"Image de profil non récupérée ({c['image'][:80]}) : {err}")
+                continue
+            ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(typ, ".jpg")
+            hote = (urllib.parse.urlsplit(c["page"]).hostname or "page").removeprefix("www.")
+            nom = f"{slug(hote)[:30]}_{hashlib.sha256(c['image'].encode()).hexdigest()[:10]}{ext}"
+            (dest / nom).write_bytes(donnees)
+            enregistrer_preuve(d, dest / nom, source=c["image"], note=f"image de profil de {c['page'] or '?'}")
+            index[nom] = {"page": c["page"], "image": c["image"], "date": horodatage()}
+        (dest / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
+    dossiers = sorted(f.parent for f in racine().glob("*/enquete.json")) if a.toutes else [d]
+    try:
+        paires, n = comparer_avatars(dossiers, a.seuil)
+    except RuntimeError as err:
+        erreur(str(err))
+    print(coul(f"Images de profil : {len(cands)} repérée(s) dans les pages capturées, {n} comparée(s)", "1"))
+    for p in paires:
+        print(f"  distance {p['distance']:<3} {p['a']['page'] or p['a']['fichier']}  ↔  {p['b']['page'] or p['b']['fichier']}"
+              + (f"  [{p['b']['enquete']}]" if p['b']['enquete'] != d.name else ""))
+    if paires:
+        journal(d, f"Même photo de profil : {len(paires)} paire(s) de comptes")
+        info("Même photo de profil = indice fort que les comptes sont liés, pas une preuve : une photo peut être reprise par un tiers.")
+    elif n:
+        ok("Aucune photo de profil commune.")
+    else:
+        info("Visitez d'abord les profils dans le navigateur de l'enquête (capture automatique), puis relancez.")
+
+
+# --------------------------------------------------------------------------- 1.7 : déplier un lien sans l'ouvrir
+ENVELOPPES = [
+    (r"(^|\.)google\.[a-z.]+$", ("q", "url")), (r"^l[m]?\.facebook\.com$", ("u",)), (r"^l\.instagram\.com$", ("u",)),
+    (r"safelinks\.protection\.outlook\.com$", ("url",)), (r"(^|\.)youtube\.com$", ("q",)), (r"^out\.reddit\.com$", ("url",)),
+    (r"^slack-redir\.net$", ("url",)), (r"(^|\.)linkedin\.com$", ("url",)), (r"^t\.umblr\.com$", ("z",)),
+    (r"^(www\.)?bing\.com$", ("u",)), (r"^href\.li$", ()), (r"^steamcommunity\.com$", ("url",)),
+]
+RACCOURCISSEURS = {"bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly",
+                   "shorturl.at", "rb.gy", "tiny.cc", "lnkd.in", "s.id", "t.ly", "bl.ink", "short.io", "qrco.de", "linktr.ee"}
+
+
+def deballer_lien(url):
+    """Retire les enveloppes de redirection connues (Google, Facebook, Outlook…) sans rien contacter."""
+    etapes = []
+    for _ in range(6):
+        u = urllib.parse.urlsplit(url)
+        hote = (u.hostname or "").lower()
+        nouveau = None
+        for rx, params in ENVELOPPES:
+            if re.search(rx, hote):
+                if hote == "href.li" and u.query:
+                    nouveau = u.query
+                q = urllib.parse.parse_qs(u.query)
+                for p in params:
+                    if q.get(p) and q[p][0].startswith(("http://", "https://")):
+                        nouveau = q[p][0]
+                        break
+        if hote.endswith("urldefense.com"):
+            m = re.search(r"/v3/__(.+?)__;", url)
+            nouveau = m.group(1) if m else None
+        if not nouveau or nouveau == url:
+            break
+        etapes.append({"url": nouveau, "statut": "enveloppe", "detail": f"paramètre de redirection de {hote}"})
+        url = nouveau
+    return url, etapes
+
+
+def alertes_lien(url):
+    u = urllib.parse.urlsplit(url)
+    hote = (u.hostname or "").lower()
+    al = []
+    if not hote:
+        return ["adresse sans nom de domaine"]
+    if "xn--" in hote or any(ord(ch) > 127 for ch in hote):
+        al.append("nom de domaine internationalisé (IDN) : peut imiter un domaine connu avec des lettres d'un autre alphabet")
+    try:
+        ipaddress.ip_address(hote.strip("[]"))
+        al.append("adresse IP au lieu d'un nom de domaine")
+    except ValueError:
+        pass
+    if hote.count(".") >= 4:
+        al.append("nombreux sous-domaines (technique pour faire apparaître un nom connu au début)")
+    if "@" in u.netloc:
+        al.append("« @ » dans l'adresse : ce qui précède est ignoré par le navigateur")
+    if u.scheme == "http":
+        al.append("connexion non chiffrée (http)")
+    if re.search(r"(login|signin|verify|account|secure|update|password|wallet|banque|connexion)", url, re.I):
+        al.append("vocabulaire typique de l'hameçonnage dans l'adresse")
+    if hote.removeprefix("www.") in RACCOURCISSEURS:
+        al.append("raccourcisseur de liens")
+    return al
+
+
+class _SansRedirection(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def deplier_lien(url, max_sauts=12):
+    """Suit les redirections une à une (requêtes HEAD, puis GET limité), sans exécuter de script ni charger de ressource."""
+    url, etapes = deballer_lien(url)
+    ouvreur = urllib.request.build_opener(_SansRedirection)
+    for _ in range(max_sauts):
+        statut, suivant, detail = None, None, ""
+        for methode in ("HEAD", "GET"):
+            req = urllib.request.Request(url, method=methode, headers={"User-Agent": UA, "Accept": "*/*"})
+            try:
+                with ouvreur.open(req, timeout=20) as r:
+                    statut = r.status
+                    if methode == "GET" and "html" in (r.headers.get_content_type() or ""):
+                        corps = r.read(200_000).decode("utf-8", "replace")
+                        m = re.search(r'<meta[^>]+http-equiv=["\']?refresh["\']?[^>]*content=["\']?\s*\d+\s*;\s*url=([^"\'>]+)', corps, re.I)
+                        if m:
+                            suivant, detail = urllib.parse.urljoin(url, html.unescape(m.group(1).strip())), "redirection dans la page (meta refresh)"
+                        else:
+                            m = re.search(r'(?:window\.|document\.)?location(?:\.href)?\s*=\s*["\'](https?://[^"\']+)', corps)
+                            if m:
+                                suivant, detail = m.group(1), "redirection par script (non exécuté, adresse lue dans la page)"
+            except urllib.error.HTTPError as err:
+                statut = err.code
+                if 300 <= err.code < 400 and err.headers.get("Location"):
+                    suivant, detail = urllib.parse.urljoin(url, err.headers["Location"]), f"redirection HTTP {err.code}"
+                elif methode == "HEAD" and err.code in (400, 403, 404, 405, 501):
+                    continue
+            except (urllib.error.URLError, OSError, ValueError) as err:
+                etapes.append({"url": url, "statut": "erreur", "detail": str(getattr(err, "reason", err))})
+                return url, etapes
+            if methode == "HEAD" and not suivant and statut and statut < 300:
+                continue   # une page 200 peut encore rediriger dans son contenu : on lit le début en GET
+            break
+        etapes.append({"url": url, "statut": statut, "detail": detail})
+        if not suivant:
+            return url, etapes
+        url2, env = deballer_lien(suivant)
+        etapes.extend(env)
+        url = url2
+    etapes.append({"url": url, "statut": "arrêt", "detail": f"plus de {max_sauts} redirections"})
+    return url, etapes
+
+
+def cmd_deplier(a):
+    depart = a.url.strip()
+    if "://" not in depart:
+        depart = "https://" + depart
+    if a.hors_ligne:
+        final, etapes = deballer_lien(depart)
+    else:
+        meta = None
+        if a.enquete or active():
+            _d0, meta = resoudre(a.enquete)
+        verifier_reseau(meta or {}, exiger_vpn=CFG["vpn_obligatoire"] and not a.sans_vpn, forcer=a.forcer)
+        final, etapes = deplier_lien(depart)
+    print(coul(f"Lien : {depart}", "1"))
+    for i, e_ in enumerate(etapes, 1):
+        print(f"  {i:>2}. [{e_['statut']}] {e_['url']}" + (f"  {coul(e_['detail'], '2')}" if e_["detail"] else ""))
+    print(coul(f"Destination finale : {final}", "1;32"))
+    for al in alertes_lien(final):
+        avert(al)
+    if a.enquete or active():
+        d, _meta = resoudre(a.enquete)
+        journal(d, f"Lien déplié : {depart} → {final} ({len(etapes)} étape(s))")
+        if a.ajouter:
+            ajouter_selecteur(d, "url", final, source=f"destination de {depart} (dépliée par Kitsune)", lie_a=a.lien or "")
+            ok("Destination ajoutée aux pistes.")
+    return final, etapes
+
+
+# --------------------------------------------------------------------------- 1.7 : hypothèses concurrentes (méthode ACH)
+EVAL_ACH = {"CC": ("très cohérent", 0), "C": ("cohérent", 0), "N": ("neutre ou sans rapport", 0),
+            "I": ("incohérent", 1), "II": ("très incohérent", 2)}
+
+
+def charger_hypotheses(d):
+    h_ = charger_json(d / "hypotheses.json", {})
+    for k, v in (("hypotheses", []), ("elements", []), ("evaluations", {})):
+        h_.setdefault(k, v)
+    return h_
+
+
+def sauver_hypotheses(d, h_):
+    (d / "hypotheses.json").write_text(json.dumps(h_, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def bilan_hypotheses(h_):
+    """Classement ACH : l'hypothèse la plus solide est celle que le moins d'éléments contredisent."""
+    ev = h_["evaluations"]
+    classement = []
+    for hy in h_["hypotheses"]:
+        notes = [ev.get(e_["id"], {}).get(hy["id"]) for e_ in h_["elements"]]
+        incoherence = sum(EVAL_ACH[n][1] for n in notes if n in EVAL_ACH)
+        classement.append({**hy, "incoherence": incoherence,
+                           "coherents": sum(1 for n in notes if n in ("C", "CC")),
+                           "evalues": sum(1 for n in notes if n)})
+    classement.sort(key=lambda x: (x["incoherence"], -x["coherents"]))
+    non_diag = []
+    if len(h_["hypotheses"]) >= 2:
+        for e_ in h_["elements"]:
+            vals = [ev.get(e_["id"], {}).get(hy["id"]) for hy in h_["hypotheses"]]
+            if all(vals) and len(set(vals)) == 1:
+                non_diag.append(e_["id"])
+    manquants = sum(1 for e_ in h_["elements"] for hy in h_["hypotheses"] if not ev.get(e_["id"], {}).get(hy["id"]))
+    return {"classement": classement, "non_diagnostiques": non_diag, "manquants": manquants}
+
+
+def cmd_hypotheses(a):
+    d, _meta = resoudre(a.enquete)
+    h_ = charger_hypotheses(d)
+    args = a.args or []
+    if a.action == "ajouter":
+        if not args:
+            erreur('Usage : enquete hypotheses ajouter "C\'est la même personne"')
+        nid = f"H{max([int(x['id'][1:]) for x in h_['hypotheses']] or [0]) + 1}"
+        h_["hypotheses"].append({"id": nid, "texte": " ".join(args)})
+        sauver_hypotheses(d, h_)
+        journal(d, f"Hypothèse {nid} : {' '.join(args)}")
+        return ok(f"{nid} ajoutée.")
+    if a.action == "element":
+        if not args:
+            erreur('Usage : enquete hypotheses element "Même photo de profil" --ref S004')
+        nid = f"E{max([int(x['id'][1:]) for x in h_['elements']] or [0]) + 1}"
+        h_["elements"].append({"id": nid, "texte": " ".join(args), "ref": a.ref or ""})
+        sauver_hypotheses(d, h_)
+        journal(d, f"Élément {nid} pour l'analyse des hypothèses : {' '.join(args)}")
+        return ok(f"{nid} ajouté. Évaluez-le : enquete hypotheses evaluer {nid} H1 C")
+    if a.action == "evaluer":
+        if len(args) != 3 or args[2].upper() not in EVAL_ACH:
+            erreur("Usage : enquete hypotheses evaluer E1 H1 CC|C|N|I|II")
+        e_id, h_id, v = args[0].upper(), args[1].upper(), args[2].upper()
+        if e_id not in {x["id"] for x in h_["elements"]} or h_id not in {x["id"] for x in h_["hypotheses"]}:
+            erreur("Élément ou hypothèse inconnu.")
+        h_["evaluations"].setdefault(e_id, {})[h_id] = v
+        sauver_hypotheses(d, h_)
+        return ok(f"{e_id} × {h_id} : {EVAL_ACH[v][0]}")
+    if a.action == "retirer":
+        if not args:
+            erreur("Usage : enquete hypotheses retirer H2|E3")
+        x = args[0].upper()
+        h_["hypotheses"] = [y for y in h_["hypotheses"] if y["id"] != x]
+        h_["elements"] = [y for y in h_["elements"] if y["id"] != x]
+        h_["evaluations"].pop(x, None)
+        for v in h_["evaluations"].values():
+            v.pop(x, None)
+        sauver_hypotheses(d, h_)
+        return ok(f"{x} retiré.")
+    if not h_["hypotheses"]:
+        info('Aucune hypothèse. Commencez par en poser au moins deux qui s\'excluent :\n'
+             '  enquete hypotheses ajouter "Les deux comptes appartiennent à la même personne"\n'
+             '  enquete hypotheses ajouter "Ce sont deux homonymes"')
+        return
+    b = bilan_hypotheses(h_)
+    ev = h_["evaluations"]
+    print(coul("Éléments × hypothèses", "1") + "   (CC très cohérent, C cohérent, N neutre, I incohérent, II très incohérent)")
+    print("        " + "".join(f"{hy['id']:>6}" for hy in h_["hypotheses"]))
+    for e_ in h_["elements"]:
+        print(f"  {e_['id']:<5} " + "".join(f"{ev.get(e_['id'], {}).get(hy['id'], '·'):>6}" for hy in h_["hypotheses"])
+              + f"   {e_['texte']}" + (f" [{e_['ref']}]" if e_["ref"] else "")
+              + (coul("  (non diagnostique)", "2") if e_["id"] in b["non_diagnostiques"] else ""))
+    print(coul("Classement (la moins contredite en tête)", "1"))
+    for i, hy in enumerate(b["classement"], 1):
+        print(f"  {i}. {hy['id']} {hy['texte']} — incohérence {hy['incoherence']}, {hy['coherents']} élément(s) cohérent(s)")
+    if b["manquants"]:
+        avert(f"{b['manquants']} case(s) non évaluée(s).")
+    info("L'ACH départage par les éléments qui CONTREDISENT : cherchez ce qui réfuterait l'hypothèse en tête.")
+
+
+def section_hypotheses(d, e, t):
+    h_ = charger_hypotheses(d)
+    if not h_["hypotheses"] or not h_["elements"]:
+        return ""
+    b = bilan_hypotheses(h_)
+    ev = h_["evaluations"]
+    teinte = {"CC": "#cdebd6", "C": "#e6f4ea", "N": "#f3f3f3", "I": "#f9dede", "II": "#f1b9b9"}
+    tete = "".join(f"<th title='{e(hy['texte'])}'>{e(hy['id'])}</th>" for hy in h_["hypotheses"])
+    lignes = "".join(
+        f"<tr><td><b>{e(x['id'])}</b> {e(x['texte'])}" + (f" <span class='meta'>[{e(x['ref'])}]</span>" if x["ref"] else "")
+        + (f" <span class='meta'>({t('non diagnostique')})</span>" if x["id"] in b["non_diagnostiques"] else "") + "</td>"
+        + "".join(f"<td style='text-align:center;background:{teinte.get(ev.get(x['id'], {}).get(hy['id']), '#fff')}'>"
+                  f"{e(ev.get(x['id'], {}).get(hy['id'], '—'))}</td>" for hy in h_["hypotheses"]) + "</tr>"
+        for x in h_["elements"])
+    rang = "".join(f"<li><b>{e(hy['id'])}</b> {e(hy['texte'])} — {t('incohérence')} {hy['incoherence']}, "
+                   f"{hy['coherents']} {t('élément(s) cohérent(s)')}</li>" for hy in b["classement"])
+    return (f"<h2>{t('Hypothèses concurrentes')}</h2><p class='meta'>{t('Méthode ACH (analyse des hypothèses concurrentes) : chaque élément est confronté à chaque hypothèse ; la plus solide est celle que le moins d’éléments contredisent. CC très cohérent · C cohérent · N neutre · I incohérent · II très incohérent.')}</p>"
+            f"<table><thead><tr><th>{t('Élément')}</th>{tete}</tr></thead><tbody>{lignes}</tbody></table>"
+            f"<ol>{rang}</ol>")
+
+
+# --------------------------------------------------------------------------- 1.7 : note de synthèse (une page)
+CONFIANCE = {  # échelle d'estimation (inspirée de la norme ICD 203)
+    "quasi-certain": ("quasi certain", "95–99 %", "almost certain"),
+    "tres-probable": ("très probable", "80–95 %", "very likely"),
+    "probable": ("probable", "55–80 %", "likely"),
+    "egal": ("à peu près aussi probable qu'improbable", "45–55 %", "roughly even chance"),
+    "improbable": ("improbable", "20–45 %", "unlikely"),
+    "tres-improbable": ("très improbable", "5–20 %", "very unlikely"),
+    "quasi-exclu": ("quasiment exclu", "1–5 %", "remote"),
+}
+
+
+def charger_synthese(d):
+    s_ = charger_json(d / "synthese.json", {})
+    s_.setdefault("conclusion", "")
+    s_.setdefault("confiance", "")
+    s_.setdefault("elements", [])
+    s_.setdefault("recommandations", "")
+    return s_
+
+
+def page_synthese(d, meta, langue="fr"):
+    t = traducteur(langue)
+    e = html.escape
+    s_ = charger_synthese(d)
+    conf = CONFIANCE.get(s_["confiance"])
+    echelle = "".join(f"<span class='cran{' sel' if k == s_['confiance'] else ''}' title='{e(v[1])}'>"
+                      f"{e(v[2] if langue == 'en' else v[0])}</span>" for k, v in CONFIANCE.items())
+    preuves = registre_lignes(d)
+    sels = selecteurs(d)
+    cotees = sum(1 for s in sels if s.get("cotation"))
+    hyp = bilan_hypotheses(charger_hypotheses(d))["classement"]
+    st = style_rapport()
+    return f"""<!DOCTYPE html><html lang="{langue}"><head><meta charset="utf-8"><title>{e(t('Note de synthèse'))} — {e(meta['nom'])}</title>
+<style>body{{font-family:system-ui,sans-serif;max-width:800px;margin:auto;padding:28px;color:#222;line-height:1.5}}
+h1{{margin:0;font-size:22px}} .bandeau{{border-left:6px solid {st['couleur']};padding:4px 14px;margin:18px 0}}
+.concl{{font-size:17px;background:#f7f4f4;border:1px solid #e3d9da;border-radius:6px;padding:14px 16px}}
+.echelle{{display:flex;gap:3px;margin:8px 0;flex-wrap:wrap}} .cran{{font-size:11px;padding:4px 6px;background:#eee;border-radius:4px;color:#666}}
+.cran.sel{{background:{st['couleur']};color:#fff;font-weight:700}} h2{{font-size:15px;color:{st['couleur']};text-transform:uppercase;letter-spacing:.05em;margin-top:22px}}
+.meta{{color:#666;font-size:12.5px}} @page{{size:A4;margin:16mm}}</style></head><body>
+<h1>{e(t('Note de synthèse'))} — {e(meta['nom'])}</h1>
+<p class="meta">{e(st.get('organisation') or 'Kitsune')} · {e(horodatage())}</p>
+<h2>{e(t('Conclusion'))}</h2><div class="concl">{e(s_['conclusion'] or t('(à rédiger)'))}</div>
+<h2>{e(t('Niveau de confiance'))}</h2>
+<div class="echelle">{echelle}</div>
+<p class="meta">{e(((conf[2] if langue == 'en' else conf[0]) + ' (' + conf[1] + ')') if conf else t('non précisé'))}</p>
+<h2>{e(t('Éléments clés'))}</h2><ol>{''.join(f'<li>{e(x)}</li>' for x in s_['elements'][:5]) or '<li>—</li>'}</ol>
+{f"<h2>{e(t('Hypothèse retenue'))}</h2><p>{e(hyp[0]['texte'])} <span class='meta'>({e(t('la moins contredite sur'))} {len(hyp)})</span></p>" if len(hyp) >= 2 else ''}
+{f"<h2>{e(t('Recommandations'))}</h2><p>{e(s_['recommandations'])}</p>" if s_['recommandations'] else ''}
+<h2>{e(t('Base'))}</h2><p class="meta">{len(preuves)} {e(t('preuve(s) au registre'))}, {len(sels)} {e(t('piste(s)'))} {e(t('dont'))} {cotees} {e(t('cotée(s)'))}.
+{e(t('Le rapport complet détaille les sources, la chronologie et le registre des preuves.'))}</p>
+{f'<p class="meta" style="margin-top:30px;border-top:1px solid #ddd;padding-top:6px">{e(st["mentions"])}</p>' if st.get('mentions') else ''}
+</body></html>"""
+
+
+def cmd_synthese(a):
+    d, meta = resoudre(a.enquete)
+    s_ = charger_synthese(d)
+    modif = False
+    if a.conclusion is not None:
+        s_["conclusion"], modif = a.conclusion.strip(), True
+    if a.confiance:
+        s_["confiance"], modif = a.confiance, True
+    if a.cle:
+        s_["elements"], modif = [x.strip() for x in a.cle if x.strip()], True
+    if a.recommandations is not None:
+        s_["recommandations"], modif = a.recommandations.strip(), True
+    if modif:
+        (d / "synthese.json").write_text(json.dumps(s_, ensure_ascii=False, indent=2), encoding="utf-8")
+        journal(d, "Note de synthèse mise à jour")
+        ok("Synthèse enregistrée.")
+    if not a.generer:
+        conf = CONFIANCE.get(s_["confiance"])
+        print(coul("Conclusion : ", "1") + (s_["conclusion"] or "—"))
+        print(coul("Confiance  : ", "1") + (f"{conf[0]} ({conf[1]})" if conf else "—"))
+        for i, x in enumerate(s_["elements"], 1):
+            print(f"  {i}. {x}")
+        if not modif:
+            info('Rédiger : enquete synthese --conclusion "…" --confiance probable --cle "…" --cle "…" --cle "…" ; produire : --generer [--pdf]')
+        return
+    if not s_["conclusion"]:
+        avert("Conclusion vide : la note est produite avec « à rédiger ».")
+    sortie = d / "exports" / f"synthese_{horodatage_fichier()}{'_en' if a.langue == 'en' else ''}.html"
+    sortie.write_text(page_synthese(d, meta, a.langue), encoding="utf-8")
+    journal(d, f"Note de synthèse : `{sortie.relative_to(d)}`")
+    ok(f"Note de synthèse : {sortie}")
+    if a.pdf and shutil.which("weasyprint"):
+        subprocess.run(["weasyprint", "--quiet", str(sortie), str(sortie.with_suffix(".pdf"))], capture_output=True, timeout=300)
+        if sortie.with_suffix(".pdf").is_file():
+            ok(f"PDF : {sortie.with_suffix('.pdf')}")
+
+
+# --------------------------------------------------------------------------- 1.7 : rapport caviardé
+RE_CAV_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,}")
+RE_CAV_TEL = re.compile(r"(?<![\w+/])(?:\+\d{1,3}[\s.-]?(?:\(0\)\s?)?\d(?:[\s.-]?\d{2,3}){3,5}|0[1-9](?:[\s.-]?\d{2}){4})(?![\w/])")
+RE_CAV_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b")
+RE_CAV_IP = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
+TYPES_CAVIARDES = ("personne", "email", "telephone", "adresse", "coordonnees", "ip", "crypto")
+
+
+def valeurs_a_caviarder(d, garder=()):
+    garder = {g.strip().upper() for g in garder if g.strip()}
+    vals = set()
+    for s in selecteurs(d):
+        if s["id"] in garder:
+            continue
+        if s["type"] in TYPES_CAVIARDES or s["statut"] == "ecarte":
+            v = s["valeur"].strip()
+            if len(v) >= 3:
+                vals.add(v)
+    gardees = {s["valeur"].strip().lower() for s in selecteurs(d) if s["id"] in garder}
+    return sorted(vals, key=len, reverse=True), gardees
+
+
+def caviarder_texte(t, valeurs, gardees, mot="[caviardé]"):
+    for v in valeurs:
+        t = re.sub(re.escape(v), mot, t, flags=re.I)
+
+    def si(m, rempl):
+        return m.group(0) if m.group(0).lower() in gardees else rempl
+
+    def courriel(m):
+        if m.group(0).lower() in gardees:
+            return m.group(0)
+        local, dom = m.group(0).split("@", 1)
+        return f"{local[0]}•••@•••.{dom.rsplit('.', 1)[-1]}"
+    t = RE_CAV_EMAIL.sub(courriel, t)
+    t = RE_CAV_IBAN.sub(lambda m: si(m, mot), t)
+    t = RE_CAV_TEL.sub(lambda m: si(m, mot), t)
+    t = RE_CAV_IP.sub(lambda m: si(m, mot), t)
+    return t
+
+
+def _caviarder_noeud(brut, valeurs, gardees, mot):
+    clair = html.unescape(brut)
+    masque = caviarder_texte(clair, valeurs, gardees, mot)
+    return brut if masque == clair else html.escape(masque, quote=False)
+
+
+def caviarder_html(page, valeurs, gardees, mot="[caviardé]"):
+    """Caviarde le texte affiché (y compris le graphe SVG), jamais les empreintes ni le style."""
+    morceaux = re.split(r"(?is)(<code\b.*?</code>|<style\b.*?</style>|<script\b.*?</script>)", page)
+    for i in range(0, len(morceaux), 2):
+        m_ = morceaux[i]
+        m_ = re.sub(r"(?i)href=[\"'](?:mailto|tel):[^\"']*[\"']", 'href="#"', m_)
+        m_ = re.sub(r"(?i)(href=[\"'])([^\"']*)([\"'])",
+                    lambda m: m.group(1) + (m.group(2) if m.group(2).startswith("#") else "#") + m.group(3), m_)
+        m_ = re.sub(r">([^<>]+)<", lambda m: ">" + _caviarder_noeud(m.group(1), valeurs, gardees, mot) + "<", m_)
+        m_ = re.sub(r"(?i)(title=[\"'])([^\"']*)", lambda m: m.group(1) + caviarder_texte(m.group(2), valeurs, gardees, mot), m_)
+        morceaux[i] = m_
+    return "".join(morceaux)
+
+
+# --------------------------------------------------------------------------- 1.7 : durée de conservation
+FICHIER_PURGES = "_purges.csv"
+
+
+def derniere_activite(d):
+    dates = [f.stat().st_mtime for f in (d / "journal.md", d / "enquete.json", d / "notes" / "notes.md") if f.is_file()]
+    return dt.datetime.fromtimestamp(max(dates), dt.timezone.utc) if dates else None
+
+
+def a_conserver():
+    """Enquêtes et archives dont la durée de conservation est dépassée (réglage conservation_mois)."""
+    mois = int(CFG.get("conservation_mois") or 0)
+    if mois <= 0:
+        return []
+    limite = maintenant() - dt.timedelta(days=round(mois * 30.44))
+    res = []
+    vues = set()
+    for f in sorted(racine().glob("*/enquete.json")):
+        d = f.parent
+        if d.name.startswith("_"):
+            continue
+        try:
+            meta = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        vues.add(d.name)
+        if (active() or {}).get("slug") == d.name or session_ouverte(d.name):
+            continue
+        jusqu = meta.get("conserver_jusqu_au") or ""
+        if jusqu and jusqu >= maintenant().date().isoformat():
+            continue
+        der = derniere_activite(d)
+        if der and der < limite:
+            res.append({"slug": d.name, "nom": meta.get("nom", d.name), "type": "enquête", "derniere": der.strftime("%Y-%m-%d"),
+                        "chiffree": est_chiffree(d.name)})
+    for x_ in index_coffres():
+        s_ = x_.get("slug", "")
+        if not s_ or s_ in vues:
+            continue
+        c = dossier_coffres() / s_
+        if c.is_dir() and dt.datetime.fromtimestamp(c.stat().st_mtime, dt.timezone.utc) < limite:
+            res.append({"slug": s_, "nom": s_, "type": "enquête chiffrée verrouillée",
+                        "derniere": dt.datetime.fromtimestamp(c.stat().st_mtime).strftime("%Y-%m-%d"), "chiffree": True})
+    arch = racine() / "_archives"
+    for f in sorted(arch.glob("*.tar.gz*")) if arch.is_dir() else []:
+        if f.suffix == ".sha256":
+            continue
+        if dt.datetime.fromtimestamp(f.stat().st_mtime, dt.timezone.utc) < limite:
+            res.append({"slug": f.name, "nom": f.name, "type": "archive",
+                        "derniere": dt.datetime.fromtimestamp(f.stat().st_mtime).strftime("%Y-%m-%d"), "chiffree": f.suffix == ".gpg"})
+    return res
+
+
+def effacer_fichier(f):
+    if shutil.which("shred"):
+        subprocess.run(["shred", "-u", "-z", "-n", "1", str(f)], capture_output=True, timeout=600)
+    if f.exists() or f.is_symlink():
+        f.unlink()
+
+
+def effacer_dossier(p):
+    if not p.exists():
+        return
+    for f in sorted(p.rglob("*"), reverse=True):
+        try:
+            if f.is_file() and not f.is_symlink():
+                effacer_fichier(f)
+        except OSError:
+            pass
+    shutil.rmtree(p, ignore_errors=True)
+
+
+def cmd_conservation(a):
+    if a.action == "regle":
+        if a.valeur is None or not a.valeur.isdigit():
+            erreur("Usage : enquete conservation regle MOIS (0 = pas de contrôle)")
+        cfg = charger_json(FICHIER_CONFIG_UTIL, {})
+        cfg["conservation_mois"] = int(a.valeur)
+        FICHIER_CONFIG_UTIL.parent.mkdir(parents=True, exist_ok=True)
+        FICHIER_CONFIG_UTIL.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+        CFG["conservation_mois"] = int(a.valeur)
+        return ok(f"Durée de conservation : {a.valeur} mois après la dernière activité." if int(a.valeur) else "Contrôle de conservation désactivé.")
+    if a.action == "prolonger":
+        if not a.valeur or not a.motif:
+            erreur('Usage : enquete conservation prolonger NOM --mois 6 --motif "procédure judiciaire en cours"')
+        d, meta = charger_meta(a.valeur)
+        jusqu = (maintenant() + dt.timedelta(days=round(a.mois * 30.44))).date().isoformat()
+        meta["conserver_jusqu_au"], meta["motif_conservation"] = jusqu, a.motif
+        sauver_meta(d, meta)
+        journal(d, f"Conservation prolongée jusqu'au {jusqu} : {a.motif}")
+        return ok(f"« {meta['nom']} » conservée jusqu'au {jusqu}.")
+    mois = int(CFG.get("conservation_mois") or 0)
+    print(coul("Durée de conservation", "1") + f" : {mois} mois après la dernière activité" if mois else coul("Durée de conservation", "1") + " : pas de contrôle (enquete conservation regle 12)")
+    liste = a_conserver()
+    for x in liste:
+        print(f"  · {x['nom']} ({x['type']}) — dernière activité {x['derniere']}")
+    if liste:
+        info("Pour chacune : supprimer (enquete purger NOM) ou justifier la conservation (enquete conservation prolonger NOM --mois 6 --motif \"…\").")
+    elif mois:
+        ok("Aucune enquête au-delà de la durée de conservation.")
+    purges = racine() / FICHIER_PURGES
+    if purges.is_file():
+        print(coul("Registre des suppressions", "1") + f" : {len(lire_csv(purges))} entrée(s) ({purges})")
+
+
+def cmd_purger(a):
+    nom = a.nom.strip()
+    arch = racine() / "_archives" / nom
+    if arch.is_file():
+        cible, type_ = arch, "archive"
+    else:
+        s_ = slug(nom)
+        if (active() or {}).get("slug") == s_ or session_ouverte(s_):
+            erreur("Fermez d'abord la session de cette enquête.")
+        if not (racine() / s_).exists() and not est_chiffree(s_):
+            erreur(f"Enquête ou archive introuvable : {nom}")
+        cible, type_ = racine() / s_, "enquête"
+        nom = s_
+    if a.confirmer != nom:
+        if not sys.stdin.isatty():
+            erreur(f"Confirmation requise : --confirmer {nom}")
+        if input(f"  Suppression DÉFINITIVE. Tapez « {nom} » pour confirmer : ").strip() != nom:
+            return info("Suppression annulée.")
+    if type_ == "archive":
+        effacer_fichier(cible)
+        for f in (Path(str(cible) + ".sha256"),):
+            if f.is_file():
+                f.unlink()
+    else:
+        if est_chiffree(nom):
+            if est_montee(nom):
+                demonter_coffre(nom)
+            shutil.rmtree(dossier_coffres() / nom, ignore_errors=True)   # contenu chiffré : effacé sans réécriture
+            (dossier_coffres() / f"{nom}.json").unlink(missing_ok=True)
+        effacer_dossier(cible)
+    purges = racine() / FICHIER_PURGES
+    lignes = lire_csv(purges)
+    lignes.append({"date_utc": horodatage(), "element": nom, "type": type_, "motif": a.motif or "durée de conservation atteinte"})
+    ecrire_csv(purges, ["date_utc", "element", "type", "motif"], lignes)
+    ok(f"{type_.capitalize()} « {nom} » supprimée. Inscrite au registre des suppressions ({purges.name}).")
+    info("Sur un disque SSD, la réécriture n'est pas garantie : la vraie protection est le chiffrement (disque et enquête).")
+
+
+# --------------------------------------------------------------------------- rapport (français ou anglais)
+RAPPORT_EN = {
+    "Rapport": "Report", "Rapport d'enquête OSINT": "OSINT investigation report", "ouverte le": "opened on",
+    "rapport généré le": "report generated on", "Synthèse et notes": "Summary and notes", "Fiches cibles": "Target sheets",
+    "Sélecteurs et liens": "Selectors and links", "Chronologie": "Timeline", "Registre des preuves": "Evidence register",
+    "Aucun élément.": "No item.", "ID": "ID", "Type": "Type", "Valeur": "Value", "Statut": "Status", "Cotation": "Grading",
+    "Lié à": "Linked to", "Source": "Source", "Date": "Date", "Événement": "Event", "#": "#",
+    "Horodatage (UTC)": "Timestamp (UTC)", "Fichier": "File", "Note": "Note",
+    "Cotation des sources": "Source grading",
+    "(lettre = fiabilité de la source, chiffre = crédibilité de l'information)": "(letter = source reliability, digit = information credibility)",
+    "Horodatages certifiés (RFC 3161)": "Trusted timestamps (RFC 3161)",
+    "Une autorité d'horodatage indépendante atteste que ces copies du registre existaient à la date indiquée. Vérification :":
+        "An independent timestamping authority certifies that these copies of the register existed on the date shown. Verification:",
+    "Copie horodatée": "Timestamped copy", "Date certifiée": "Certified date", "Autorité": "Authority", "Vérification": "Verification",
+    "valide": "valid", "Temps de collecte :": "Collection time:", "sur": "over", "session(s)": "session(s)",
+    "Ce rapport est signé numériquement (fichier .asc joint) par la clé": "This report is digitally signed (attached .asc file) by the key",
+    "empreinte": "fingerprint", "puis": "then",
+    "Registre intègre :": "Register intact:", "preuve(s), empreintes et chaînage vérifiés le": "evidence item(s), hashes and chaining verified on",
+    "ANOMALIES DÉTECTÉES :": "ANOMALIES DETECTED:",
+    "Annexe — conditions de collecte (confidentiel)": "Appendix — collection conditions (confidential)",
+    "Persona :": "Persona:", "sortie :": "exit:", "empreinte :": "fingerprint:", "Journal": "Log", "aucune": "none",
+    "Empreinte de tête du registre (chaînage SHA-256) :": "Head hash of the register (SHA-256 chaining):",
+    "Toute modification d'une preuve ou d'une ligne du registre change cette valeur.":
+        "Any change to an evidence item or a register line changes this value.",
+    "Produit avec Kitsune": "Produced with Kitsune",
+    "Chronologie liée": "Related timeline", "Preuves liées": "Related evidence", "événement(s)": "event(s)", "élément(s)": "item(s)",
+    "Pseudos": "Usernames", "E-mails": "E-mails", "Téléphones": "Phones", "Comptes et pages": "Accounts and pages",
+    "Domaines": "Domains", "Adresses IP": "IP addresses", "Personnes": "People", "Organisations": "Organisations",
+    "Images": "Images", "Adresses": "Addresses", "Coordonnées": "Coordinates", "Autres": "Other",
+    "à explorer": "to explore", "en cours": "in progress", "exploré": "explored", "écarté": "discarded",
+    "Hypothèses concurrentes": "Competing hypotheses", "Élément": "Item", "non diagnostique": "non-diagnostic",
+    "incohérence": "inconsistency", "élément(s) cohérent(s)": "consistent item(s)",
+    "Méthode ACH (analyse des hypothèses concurrentes) : chaque élément est confronté à chaque hypothèse ; la plus solide est celle que le moins d’éléments contredisent. CC très cohérent · C cohérent · N neutre · I incohérent · II très incohérent.":
+        "ACH method (analysis of competing hypotheses): each item is weighed against each hypothesis; the strongest is the one contradicted by the fewest items. CC very consistent · C consistent · N neutral · I inconsistent · II very inconsistent.",
+    "Note de synthèse": "Executive summary", "Conclusion": "Conclusion", "Niveau de confiance": "Confidence level",
+    "Éléments clés": "Key findings", "Hypothèse retenue": "Leading hypothesis", "la moins contredite sur": "least contradicted of",
+    "Recommandations": "Recommendations", "Base": "Basis", "preuve(s) au registre": "evidence item(s) in the register",
+    "piste(s)": "lead(s)", "dont": "of which", "cotée(s)": "graded",
+    "Le rapport complet détaille les sources, la chronologie et le registre des preuves.":
+        "The full report details the sources, the timeline and the evidence register.",
+    "(à rédiger)": "(to be written)", "non précisé": "not specified",
+    "Version caviardée": "Redacted version",
+    "les données personnelles des tiers ont été masquées pour une diffusion élargie.": "personal data of third parties has been masked for wider distribution.",
+    "Les notes sont reproduites telles que rédigées (langue d'origine).": "Notes are reproduced as written (original language).",
+    "Personne physique (nom, prénom, entourage)": "Person", "Pseudonyme / nom d'utilisateur": "Username",
+    "Adresse e-mail": "E-mail address", "Numéro de téléphone": "Phone number",
+    "Nom de domaine, site web, infrastructure": "Domain / website", "Image ou vidéo (géolocalisation, vérification)": "Image or video",
+    "Entreprise, association, organisation": "Organisation",
+}
+FIABILITE_EN = {"A": "completely reliable", "B": "usually reliable", "C": "fairly reliable", "D": "not usually reliable",
+                "E": "unreliable", "F": "reliability cannot be judged"}
+CREDIBILITE_EN = {"1": "confirmed by other sources", "2": "probably true", "3": "possibly true", "4": "doubtful",
+                  "5": "improbable", "6": "truth cannot be judged"}
+
+
+def traducteur(langue):
+    if langue != "en":
+        return lambda s: s
+    return lambda s: RAPPORT_EN.get(s, s)
+
+
+def libelle_cotation_langue(code, langue):
+    if langue != "en":
+        return libelle_cotation(code)
+    return f"{FIABILITE_EN[code[0]]}; {CREDIBILITE_EN[code[1]]}" if re.fullmatch(r"[A-F][1-6]", code or "") else ""
+
+
+def section_fiches_t(d, e, t):
+    fiches = [f for f in fiches_cibles(d) if f["total"] > 1]
+    if not fiches:
+        return ""
+    noms = {"pseudo": "Pseudos", "email": "E-mails", "telephone": "Téléphones", "url": "Comptes et pages",
+            "domaine": "Domaines", "ip": "Adresses IP", "personne": "Personnes", "organisation": "Organisations",
+            "image": "Images", "adresse": "Adresses", "coordonnees": "Coordonnées", "autre": "Autres"}
+    out = [f"<h2>{t('Fiches cibles')}</h2>"]
+    for f in fiches:
+        r = f["racine"]
+        out.append(f"<h3>{e(r['type'])} : {e(r['valeur'])}</h3><table>")
+        for ty, ms in f["groupes"].items():
+            out.append(f"<tr><th style='width:22%'>{e(t(noms.get(ty, ty)))}</th><td>"
+                       + "<br>".join(f"{e(m['valeur'])} <span class='meta'>({e(t(STATUTS.get(m['statut'], m['statut'])))})</span>"
+                                     for m in ms) + "</td></tr>")
+        out.append(f"<tr><th>{t('Chronologie liée')}</th><td>{len(f['chronologie'])} {t('événement(s)')}</td></tr>"
+                   f"<tr><th>{t('Preuves liées')}</th><td>{len(f['preuves'])} {t('élément(s)')}</td></tr></table>")
+    return "\n".join(out)
+
+
 def cmd_rapport(a):
     d, meta = resoudre(a.enquete)
     e = html.escape
+    langue = getattr(a, "langue", "fr") or "fr"
+    t = traducteur(langue)
+    caviarder = getattr(a, "caviarder", False)
     signer = getattr(a, "signer", False)
     if signer and not cle_signature():
         if sys.stdin.isatty():
@@ -4991,7 +5984,6 @@ def cmd_rapport(a):
             ok(f"Registre horodaté : {lire_jeton(tsr)['date']} ({url})")
         except RuntimeError as err:
             avert(f"Horodatage certifié impossible : {err}")
-    c = meta["couleur_hex"]
     notes = (d / "notes" / "notes.md")
     notes_html = md_vers_html(notes.read_text(encoding="utf-8")) if notes.is_file() else ""
     sels = selecteurs(d)
@@ -5002,17 +5994,21 @@ def cmd_rapport(a):
 
     def tableau(entetes, rangs):
         if not rangs:
-            return "<p><i>Aucun élément.</i></p>"
-        h = "".join(f"<th>{e(x)}</th>" for x in entetes)
+            return f"<p><i>{t('Aucun élément.')}</i></p>"
+        h = "".join(f"<th>{e(t(x))}</th>" for x in entetes)
         b = "".join("<tr>" + "".join(f"<td>{x}</td>" for x in r) + "</tr>" for r in rangs)
         return f"<table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table>"
 
+    TXT_LEGENDE = t("(lettre = fiabilité de la source, chiffre = crédibilité de l'information)")
+    TXT_HORO = t("Une autorité d'horodatage indépendante atteste que ces copies du registre existaient à la date indiquée. Vérification :")
+    TXT_NOTES = t("Les notes sont reproduites telles que rédigées (langue d'origine).")
     cot_p = cotations_preuves(d)
-    cot = lambda c: f"<b title='{e(libelle_cotation(c))}'>{e(c)}</b>" if c else "—"  # noqa: E731
+    cot = lambda c: f"<b title='{e(libelle_cotation_langue(c, langue))}'>{e(c)}</b>" if c else "—"  # noqa: E731
     notes_html = re.sub(r"\b(S\d{3,})\b", r'<a href="#\1">\1</a>', notes_html)
     notes_html = re.sub(r"\bP(\d{1,5})\b", r'<a href="#preuve-\1">P\1</a>', notes_html)
     t_sel = tableau(["ID", "Type", "Valeur", "Statut", "Cotation", "Lié à", "Source"],
-                    [[f'<span id="{e(s["id"])}">{e(s["id"])}</span>', e(s["type"]), f"<b>{e(s['valeur'])}</b>", e(STATUTS.get(s["statut"], s["statut"])),
+                    [[f'<span id="{e(s["id"])}">{e(s["id"])}</span>', e(s["type"]), f"<b>{e(s['valeur'])}</b>",
+                      e(t(STATUTS.get(s["statut"], s["statut"]))),
                       cot(s.get("cotation")), e(s["lie_a"] or "—"), e(s["source"])] for s in sels])
     t_chr = tableau(["Date", "Événement", "Source"],
                     [[e(x["date"]), e(x["evenement"]), e(x["source"])] for x in chrono])
@@ -5020,32 +6016,40 @@ def cmd_rapport(a):
                     [[f'<span id="preuve-{i}">{i}</span>', e(p["horodatage_utc"]), e(p["fichier"]), f"<code>{e(p['sha256'])}</code>",
                       e(p["source"]), cot(cot_p.get(str(i), {}).get("cotation")), e(p["note"])] for i, p in enumerate(preuves, 1)])
     codes = sorted({s.get("cotation") for s in sels if s.get("cotation")} | {c["cotation"] for c in cot_p.values() if c["cotation"]})
-    legende = ("<p class='meta'><b>Cotation des sources</b> (lettre = fiabilité de la source, chiffre = crédibilité de l'information) : "
-               + " · ".join(f"<b>{e(c)}</b> {e(libelle_cotation(c))}" for c in codes) + "</p>") if codes else ""
+    legende = (f"<p class='meta'><b>{t('Cotation des sources')}</b> {TXT_LEGENDE} : "
+               + " · ".join(f"<b>{e(c)}</b> {e(libelle_cotation_langue(c, langue))}" for c in codes) + "</p>") if codes else ""
     horos = liste_horodatages(d)
-    t_horo = ("<h3>Horodatages certifiés (RFC 3161)</h3><p class='meta'>Une autorité d'horodatage indépendante atteste "
-              "que ces copies du registre existaient à la date indiquée. Vérification : <code>openssl ts -verify -data FICHIER "
+    t_horo = (f"<h3>{t('Horodatages certifiés (RFC 3161)')}</h3><p class='meta'>{TXT_HORO} <code>openssl ts -verify -data FICHIER "
               "-in FICHIER.tsr -CApath /etc/ssl/certs</code></p>" + tableau(
                   ["Copie horodatée", "Date certifiée", "Autorité", "Vérification"],
                   [[e(h_["fichier"]), e(h_["date"]), e(h_["tsa"]),
-                    "<span class='ok'>valide</span>" if h_["valide"] else f"<span class='ko'>{e(h_['detail'])}</span>"]
+                    f"<span class='ok'>{t('valide')}</span>" if h_["valide"] else f"<span class='ko'>{e(h_['detail'])}</span>"]
                    for h_ in horos])) if horos else ""
     cle = cle_signature() if signer else None
     minutes, nb_sessions = temps_passe(d)
-    temps_html = (f"<p class='meta'>Temps de collecte : {duree_lisible(minutes)} sur {nb_sessions} session(s).</p>" if nb_sessions else "")
-    mention_sig = (f"<p class='meta'>Ce rapport est signé numériquement (fichier <code>.asc</code> joint) par la clé "
-                   f"« {e(cle['identite'])} », empreinte <code>{e(cle['empreinte'])}</code>. Vérification : "
-                   f"<code>gpg --import cle-publique-{e(cle['empreinte'][-8:])}.asc</code> puis "
+    temps_html = (f"<p class='meta'>{t('Temps de collecte :')} {duree_lisible(minutes)} {t('sur')} {nb_sessions} {t('session(s)')}.</p>"
+                  if nb_sessions else "")
+    mention_sig = (f"<p class='meta'>{t('Ce rapport est signé numériquement (fichier .asc joint) par la clé')} "
+                   f"« {e(cle['identite'])} », {t('empreinte')} <code>{e(cle['empreinte'])}</code>. {t('Vérification')} : "
+                   f"<code>gpg --import cle-publique-{e(cle['empreinte'][-8:])}.asc</code> {t('puis')} "
                    f"<code>gpg --verify RAPPORT.asc RAPPORT</code>.</p>") if cle else ""
-    integrite = (f"<p class='ok'>Registre intègre : {len(preuves)} preuve(s), empreintes et chaînage vérifiés "
-                 f"le {horodatage()}.</p>" if not problemes else
-                 "<p class='ko'>ANOMALIES DÉTECTÉES :</p><ul>" + "".join(f"<li>{e(p)}</li>" for p in problemes) + "</ul>")
+    integrite = (f"<p class='ok'>{t('Registre intègre :')} {len(preuves)} {t('preuve(s), empreintes et chaînage vérifiés le')} "
+                 f"{horodatage()}.</p>" if not problemes else
+                 f"<p class='ko'>{t('ANOMALIES DÉTECTÉES :')}</p><ul>" + "".join(f"<li>{e(p)}</li>" for p in problemes) + "</ul>")
     opsec = ""
-    if a.avec_opsec:
+    if a.avec_opsec and not caviarder:
         jr = (d / "journal.md").read_text(encoding="utf-8") if (d / "journal.md").is_file() else ""
-        opsec = (f"<h2>Annexe — conditions de collecte (confidentiel)</h2><p>Persona : {e(meta.get('persona') or 'aucune')} · "
-                 f"sortie : {e(meta.get('pays') or '—')} · empreinte : {e(meta['empreinte'])}</p>"
-                 f"<h3>Journal</h3>{md_vers_html(jr)}")
+        opsec = (f"<h2>{t('Annexe — conditions de collecte (confidentiel)')}</h2><p>{t('Persona :')} {e(meta.get('persona') or t('aucune'))} · "
+                 f"{t('sortie :')} {e(meta.get('pays') or '—')} · {t('empreinte :')} {e(meta['empreinte'])}</p>"
+                 f"<h3>{t('Journal')}</h3>{md_vers_html(jr)}")
+    s_ = charger_synthese(d)
+    bloc_synthese = ""
+    if s_["conclusion"]:
+        conf = CONFIANCE.get(s_["confiance"])
+        bloc_synthese = (f"<div class='synthese'><b>{t('Conclusion')}</b> — {e(s_['conclusion'])}"
+                         + (f"<br><b>{t('Niveau de confiance')}</b> : {e(conf[2] if langue == 'en' else conf[0])} ({e(conf[1])})" if conf else "")
+                         + ("<ol>" + "".join(f"<li>{e(x)}</li>" for x in s_["elements"]) + "</ol>" if s_["elements"] else "")
+                         + "</div>")
     st = style_rapport()
     rouge = st["couleur"]
     entete_org = ((f'<img src="{st["logo_data"]}" alt="" style="max-height:56px;max-width:200px;margin-right:14px">' if st["logo_data"] else "")
@@ -5054,8 +6058,11 @@ def cmd_rapport(a):
     marque = (f'<div class="marque" style="letter-spacing:0;color:#333">{entete_org}</div>' if entete_org
               else f'<div class="marque">{logo_html(40)}KITSUNE</div>')
     mentions = st.get("mentions") or ""
-    page = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
-<title>Rapport — {e(meta['nom'])}</title><style>
+    bandeau_cav = (f"<p class='caviarde'><b>{t('Version caviardée')}</b> : {t('les données personnelles des tiers ont été masquées pour une diffusion élargie.')}</p>"
+                   if caviarder else "")
+    note_langue = f"<p class='meta'>{TXT_NOTES}</p>" if langue == "en" else ""
+    page = f"""<!DOCTYPE html><html lang="{langue}"><head><meta charset="utf-8">
+<title>{t('Rapport')} — {e(meta['nom'])}</title><style>
 body{{font-family:Georgia,serif;max-width:1000px;margin:auto;padding:30px;color:#222;line-height:1.45}}
 header{{border-bottom:4px solid {rouge};margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-end}}
 h1{{margin:0 0 6px}} h2{{color:{rouge};border-bottom:1px solid #e6d5d7;margin-top:34px}}
@@ -5065,6 +6072,8 @@ h3{{color:#444}} table{{border-collapse:collapse;width:100%;font-family:system-u
 th{{background:#f3f3f3;text-align:left}} td,th{{border:1px solid #ddd;padding:4px 6px;vertical-align:top}}
 code{{font-size:10.5px;word-break:break-all}} .ok{{color:#1e8449;font-weight:bold}} .ko{{color:#c0392b;font-weight:bold}}
 .meta{{color:#666;font-family:system-ui,sans-serif;font-size:13px}} svg{{max-width:100%;height:auto}}
+.synthese{{background:#f7f4f4;border-left:5px solid {rouge};padding:10px 14px;margin:12px 0;font-family:system-ui,sans-serif;font-size:14px}}
+.caviarde{{background:#222;color:#fff;padding:6px 12px;font-family:system-ui,sans-serif;font-size:13px}}
 ul li input{{display:none}}
 @page{{@bottom-center{{content:"{e(mentions).replace('"', "'")}";font-family:system-ui,sans-serif;font-size:8pt;color:#666}}
   @bottom-right{{content:counter(page) " / " counter(pages);font-family:system-ui,sans-serif;font-size:8pt;color:#666}}}}
@@ -5073,27 +6082,37 @@ ul li input{{display:none}}
 @media print{{body{{padding:0}} h2{{page-break-after:avoid}} table{{page-break-inside:auto}}}}
 </style></head><body>
 <header><div><h1>{e(meta['nom'])}</h1>
-<p class="meta">Rapport d'enquête OSINT · {e(TYPES.get(meta['type'], meta['type']))} · ouverte le {e(meta['cree_le'])}
-· rapport généré le {horodatage()}</p></div>{marque}</header>
+<p class="meta">{t("Rapport d'enquête OSINT")} · {e(t(TYPES.get(meta['type'], meta['type'])))} · {t('ouverte le')} {e(meta['cree_le'])}
+· {t('rapport généré le')} {horodatage()}</p></div>{marque}</header>
+{bandeau_cav}
 {temps_html}
-<h2>Synthèse et notes</h2>{notes_html}
-{section_fiches(d, e)}
-<h2>Sélecteurs et liens</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}{legende}
-<h2>Chronologie</h2>{t_chr}
-<h2>Registre des preuves</h2>{integrite}{t_pre}
-<p class="meta">Empreinte de tête du registre (chaînage SHA-256) : <code>{e(tete)}</code><br>
-Toute modification d'une preuve ou d'une ligne du registre change cette valeur.</p>
+{bloc_synthese}
+<h2>{t('Synthèse et notes')}</h2>{note_langue}{notes_html}
+{section_hypotheses(d, e, t)}
+{section_fiches_t(d, e, t)}
+<h2>{t('Sélecteurs et liens')}</h2>{('<div>' + svg + '</div>') if svg else ''}{t_sel}{legende}
+<h2>{t('Chronologie')}</h2>{t_chr}
+<h2>{t('Registre des preuves')}</h2>{integrite}{t_pre}
+<p class="meta">{t('Empreinte de tête du registre (chaînage SHA-256) :')} <code>{e(tete)}</code><br>
+{t("Toute modification d'une preuve ou d'une ligne du registre change cette valeur.")}</p>
 {t_horo}
 {opsec}
 {mention_sig}
-<p class="meta" style="margin-top:40px">Produit avec Kitsune (enquete {VERSION}).</p>
+<p class="meta" style="margin-top:40px">{t('Produit avec Kitsune')} (enquete {VERSION}).</p>
 {f'<div class="mentions">{e(mentions)}</div>' if mentions else ''}
 </body></html>"""
-    sortie = d / "exports" / f"rapport_{horodatage_fichier()}.html"
+    suffixe = ("_caviarde" if caviarder else "") + ("_en" if langue == "en" else "")
+    if caviarder:
+        valeurs, gardees = valeurs_a_caviarder(d, (a.garder or "").split(","))
+        page = caviarder_html(page, valeurs, gardees, "[redacted]" if langue == "en" else "[caviardé]")
+    sortie = d / "exports" / f"rapport_{horodatage_fichier()}{suffixe}.html"
     sortie.write_text(page, encoding="utf-8")
-    journal(d, f"Rapport généré : `{sortie.relative_to(d)}`" + (" (avec annexe OPSEC)" if a.avec_opsec else ""))
+    journal(d, f"Rapport généré : `{sortie.relative_to(d)}`" + (" (avec annexe OPSEC)" if a.avec_opsec and not caviarder else "")
+            + (" (version caviardée)" if caviarder else "") + (" (en anglais)" if langue == "en" else ""))
     if problemes:
         avert(f"Le registre présente {len(problemes)} anomalie(s) : elles figurent dans le rapport.")
+    if caviarder:
+        info("Version caviardée : relisez-la avant diffusion (un nom écrit autrement, une photo ou un nom de fichier peuvent encore identifier quelqu'un).")
     cq = controle_qualite(d)
     if cq["points"]:
         info(f"Contrôle qualité : {cq['score']}/100 — {len(cq['points'])} point(s) à revoir (enquete controle).")
@@ -5770,7 +6789,33 @@ def main():
     s.add_argument("--pdf", action="store_true", help="produire aussi un PDF (weasyprint)")
     s.add_argument("--signer", action="store_true", help="signer le rapport (GnuPG) et joindre la clé publique")
     s.add_argument("--horodater", action="store_true", help="horodatage certifié RFC 3161 du registre et du rapport")
+    s.add_argument("--langue", choices=["fr", "en"], default="fr", help="langue des titres et libellés du rapport")
+    s.add_argument("--caviarder", action="store_true", help="masquer les données personnelles des tiers (diffusion élargie)")
+    s.add_argument("--garder", help="pistes à ne pas caviarder, ex. S001,S004 (la cible principale)")
     opt_e(s)
+    s = sub("synthese", cmd_synthese, "note de synthèse d'une page pour un décideur", ("summary",))
+    s.add_argument("--conclusion")
+    s.add_argument("--confiance", choices=list(CONFIANCE))
+    s.add_argument("--cle", action="append", help="élément clé (répéter, 3 recommandés)")
+    s.add_argument("--recommandations")
+    s.add_argument("--generer", action="store_true", help="produire la note (HTML)")
+    s.add_argument("--pdf", action="store_true")
+    s.add_argument("--langue", choices=["fr", "en"], default="fr")
+    opt_e(s)
+    s = sub("hypotheses", cmd_hypotheses, "analyse des hypothèses concurrentes (ACH)", ("ach",))
+    s.add_argument("action", nargs="?", default="voir", choices=["voir", "ajouter", "element", "evaluer", "retirer"])
+    s.add_argument("args", nargs="*")
+    s.add_argument("--ref", help="piste ou preuve liée à l'élément (S002, P7)")
+    opt_e(s)
+    s = sub("conservation", cmd_conservation, "durée de conservation des enquêtes (RGPD)", ("retention",))
+    s.add_argument("action", nargs="?", default="voir", choices=["voir", "regle", "prolonger"])
+    s.add_argument("valeur", nargs="?")
+    s.add_argument("--mois", type=int, default=6)
+    s.add_argument("--motif")
+    s = sub("purger", cmd_purger, "supprimer définitivement une enquête ou une archive (inscrit au registre des suppressions)", ("purge",))
+    s.add_argument("nom")
+    s.add_argument("--confirmer", help="répéter le nom pour confirmer sans question")
+    s.add_argument("--motif")
 
     s = sub("surveiller", cmd_surveiller, "veille sur une piste : signaler ce qui change (page, comptes, sous-domaines…)", ("watch",))
     s.add_argument("action", nargs="?", default="liste", choices=["liste", "ajouter", "retirer", "lancer", "vu"])
@@ -5816,6 +6861,32 @@ def main():
     opt_e(s)
     s = sub("pause", cmd_pause, "rappel de pause pendant les longues sessions (0 = désactivé)", ("break",))
     s.add_argument("minutes", nargs="?", type=int, help="durée entre deux rappels (défaut 90)")
+    s = sub("dater", cmd_dater, "date de création d'un identifiant ou d'un lien (X, Discord, TikTok, Instagram, Mastodon, LinkedIn, Bluesky)", ("date",))
+    s.add_argument("valeur", help="identifiant numérique ou lien")
+    s.add_argument("--plateforme", choices=list(DECODEURS_ID) + ["bluesky"])
+    s.add_argument("--ajouter", nargs="?", const="", help="ajouter à la chronologie (texte facultatif)")
+    opt_e(s)
+    s = sub("historique", cmd_historique, "versions archivées d'une page ou d'un domaine (Wayback Machine)", ("history",))
+    s.add_argument("valeur", help="adresse d'une page ou nom de domaine")
+    s.add_argument("--comparer", nargs=2, metavar="DATE", help="comparer deux versions (AAAAMMJJ AAAAMMJJ)")
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
+    opt_e(s)
+    s = sub("avatars", cmd_avatars, "récupérer et comparer les photos de profil des pages capturées", ("avatar",))
+    s.add_argument("--toutes", action="store_true", help="comparer aussi avec les autres enquêtes")
+    s.add_argument("--seuil", type=int, default=10)
+    s.add_argument("--sans-telechargement", action="store_true", help="comparer seulement les images déjà récupérées")
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
+    opt_e(s)
+    s = sub("deplier", cmd_deplier, "suivre les redirections d'un lien sans l'ouvrir dans un navigateur", ("unshorten",))
+    s.add_argument("url")
+    s.add_argument("--hors-ligne", action="store_true", help="retirer seulement les enveloppes connues, sans aucune connexion")
+    s.add_argument("--ajouter", action="store_true", help="ajouter la destination aux pistes")
+    s.add_argument("-l", "--lien", help="piste dont elle découle (ex. S003)")
+    s.add_argument("--sans-vpn", action="store_true")
+    s.add_argument("--forcer", action="store_true")
+    opt_e(s)
     s = sub("controle", cmd_controle, "contrôle qualité du dossier avant le rapport", ("check",))
     opt_e(s)
     s = sub("sauvegarder", cmd_sauvegarder, "sauvegarde chiffrée des enquêtes (clé USB, disque externe)", ("backup",))

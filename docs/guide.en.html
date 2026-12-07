@@ -54,6 +54,9 @@ a{color:var(--rouge-doux)}
   <a href="#traceability">Traceability and evidence</a>
   <a href="#method">Cross-check, search, watch</a>
   <a href="#organise">Organising your work</a>
+  <a href="#pivots">Dating, going back in time, linking</a>
+  <a href="#conclude">Hypotheses and summary</a>
+  <a href="#retention">Retention period</a>
   <a href="#sensitive">Disturbing content, sensitive sites</a>
   <a href="#keys">API keys</a>
   <a href="#geoloc">Geolocating a photo</a>
@@ -186,6 +189,9 @@ a{color:var(--rouge-doux)}
   <p><b>Automatic capture:</b> the red <b>REC</b> badge at the top right of the browser shows that every page visited is recorded
   in the evidence (the page as displayed, plus a capture of the visible area). Click the badge to pause (it turns to <b>II</b>), again to resume.
   On a feed that loads as you scroll (social networks), scroll and then press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> to record what is displayed.</p>
+  <p><b>Fingerprint check:</b> at the top left of the dashboard, Kitsune checks what this browser really shows websites
+  (time zone, language, WebRTC) and compares it with the investigation settings. Green: consistent. Red: a site can tell the browser does not match
+  the persona or the exit country; close the session and check the settings before any search.</p>
   <p><b>VPN watch:</b> during the whole session, Kitsune checks the tunnel. If it drops, the investigation browser is
   <b>closed immediately</b>, an alert is shown and the incident is logged. Restore the VPN, then open the session again.</p>
 
@@ -245,8 +251,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>PDF</b>: the PDF is produced at the same time;</li>
     <li><b>Sign</b>: the report is digitally signed. Send the <code>.asc</code> file and your public key <code>cle-publique-XXXX.asc</code> with it:
       the recipient can prove the report was not altered. Give them your key fingerprint through another channel (<code>enquete signature</code>);</li>
-    <li><b>Trusted timestamp</b>: an independent authority certifies the date of the register and of the report (see <a href="#traceability">Traceability</a>).</li>
+    <li><b>Trusted timestamp</b>: an independent authority certifies the date of the register and of the report (see <a href="#traceability">Traceability</a>);</li>
+    <li><b>Report language</b>: « English » translates headings, labels and gradings for foreign partners (<code>--langue en</code>); your notes stay as you wrote them;</li>
+    <li><b>Redacted version</b> (<code>--caviarder</code>): for wider distribution, e-mails, numbers, IBANs, IP addresses, people's names
+      and discarded leads (namesakes) are masked everywhere, graph included. List under « Do not mask » the leads to keep visible (often the target, e.g. <code>S001</code>).
+      Always re-read the redacted version: a name spelt differently, a photo or a file name can still identify someone.</li>
   </ul>
+  <p>The <b>executive summary</b> (one page, for a decision-maker) is written in the same tab: see <a href="#conclude">Hypotheses and summary</a>.</p>
   <p><b>Before delivering</b>, look at the <b>Quality check</b> at the top of the Reports tab (<code>enquete controle</code>): it flags what weakens
   the case (empty scope, evidence without source, ungraded leads, register not timestamped since the last additions…) and gives a score out of 100.</p>
   <p>To share your leads with other tools: <b>Gephi / yEd</b>, <b>Maltego</b> and <b>MISP</b> buttons at the bottom of the Reports tab (<code>enquete exporter graphml|maltego|misp</code>).</p>
@@ -351,6 +362,57 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
       On closing, Tor is stopped. For .onion sites and sites that must not see your VPN; many mainstream sites block Tor or pile up captchas.</li>
   </ul>
   <p class="astuce">With the Tor exit, only the browser goes through Tor: scans run by Kitsune still use the VPN. The Tor exit cannot be combined with an isolated VPN.</p>
+</section>
+
+<section id="pivots">
+  <h2>Dating, going back in time, linking</h2>
+  <ul>
+    <li><b>Date an ID</b> (Timeline tab, « Date an ID or a link »; <code>enquete dater LINK</code>): X/Twitter, Discord, TikTok, Instagram, Mastodon, LinkedIn and Bluesky IDs
+      contain their creation date. Paste the link to a post, a video or a message: Kitsune computes the date on your machine (nothing is sent) and adds it to the timeline in one click.
+      Useful to date deleted content you only have the link to, or an account whose date is not shown. A bare number may fit several platforms: keep the one it comes from.</li>
+    <li><b>History of a page or domain</b> (« History » button on a URL or domain lead; <code>enquete historique example.com</code>): the versions archived by the Wayback Machine,
+      from first to last. For a domain, the list of every address known to the archives (old pages, forgotten files). « Compare » two dates: both versions and their differences
+      are added to the evidence. Ideal when the target has cleaned up their site.</li>
+    <li><b>Same profile photo</b> (« Profile photos » button in the Evidence tab; <code>enquete avatars [--toutes]</code>): Kitsune finds the profile photo in pages captured during
+      your sessions, retrieves it (added to the evidence) and flags accounts sharing the same image, within the investigation or across investigations. A strong clue, not proof:
+      a photo can be reused by someone else.</li>
+    <li><b>Unshorten a link</b> (« Unshorten » button on a URL lead; <code>enquete deplier LINK</code>): a shortened link (bit.ly…) or a link from a suspicious message is followed
+      redirect by redirect, through the VPN, without opening it in a browser or running any script. Kitsune also strips Google, Facebook, Outlook… wrappers and flags traps:
+      look-alike domains using other alphabets, IP addresses, phishing vocabulary. Careful: each step contacts the server; a tracking link sent to you alone can alert its author.
+      <code>--hors-ligne</code> only strips wrappers, with no connection.</li>
+  </ul>
+</section>
+
+<section id="conclude">
+  <h2>Hypotheses and summary</h2>
+  <p><b>Competing hypotheses</b> (Hypotheses tab; <code>enquete hypotheses</code>): the ACH method used by intelligence analysts, against confirmation bias.</p>
+  <ol class="etapes">
+    <li>State at least two mutually exclusive hypotheses: « both accounts belong to the same person », « they are two namesakes ».</li>
+    <li>Add the items you found (with their reference: <code>S004</code>, <code>P7</code>).</li>
+    <li>For each cell, say whether the item is <b>CC</b> very consistent, <b>C</b> consistent, <b>N</b> neutral, <b>I</b> inconsistent or <b>II</b> very inconsistent with the hypothesis.</li>
+    <li>Read the ranking: the strongest is the one contradicted by <b>the fewest items</b>, not the one with the most in its favour.
+      An item consistent with every hypothesis is « non-diagnostic »: it decides nothing.</li>
+  </ol>
+  <p>Then look for what could refute the leading hypothesis. The table and ranking appear in the report.</p>
+  <p><b>Executive summary</b> (Reports tab; <code>enquete synthese</code>): one page for a decision-maker, with the conclusion in one or two sentences, the <b>confidence level</b>
+  on a probability scale (from « remote » to « almost certain », with the percentage range), three key findings and your recommendations. « Produce the summary » creates a page
+  (and a PDF), in French or English; the conclusion also appears at the top of the full report.</p>
+</section>
+
+<section id="retention">
+  <h2>Retention period</h2>
+  <p>Data protection law (GDPR) requires keeping personal data only as long as necessary. Kitsune flags on the home page the investigations and archives
+  <b>with no activity for 12 months</b> (« Retention period exceeded » card):</p>
+  <ul>
+    <li><b>Delete</b>: the investigation is permanently erased (files overwritten before deletion) and the deletion is recorded in the <b>deletion register</b>
+      (<code>~/Enquetes/_purges.csv</code>: date, name, reason, never the content), so you can account for it;</li>
+    <li><b>Keep</b>: give a duration and a reason (ongoing proceedings, client request…), recorded in the investigation log.</li>
+  </ul>
+<pre><code>enquete conservation                      # what exceeds the period
+enquete conservation regle 24             # change the period (0 = no check)
+enquete conservation prolonger NAME --mois 6 --motif "ongoing proceedings"
+enquete purger NAME                       # permanent deletion (confirmation asked)</code></pre>
+  <p class="astuce">On an SSD, overwriting is not guaranteed: the real protection remains disk and investigation encryption.</p>
 </section>
 
 <section id="keys">
@@ -607,6 +669,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><code>enquete modifier --empreinte pays</code></td><td>change an investigation's settings</td></tr>
     <tr><td><code>enquete modifier --flou oui --sortie tor</code></td><td>blur mode, Tor exit</td></tr>
     <tr><td><code>enquete pause 60</code></td><td>break reminder (0 = off)</td></tr>
+    <tr><td><code>enquete dater LINK</code></td><td>date hidden in an ID (X, Discord, TikTok, Instagram…)</td></tr>
+    <tr><td><code>enquete historique example.com</code> · <code>--comparer 2019 2024</code></td><td>archived versions of a page or domain</td></tr>
+    <tr><td><code>enquete avatars</code> · <code>enquete deplier LINK</code></td><td>same profile photo · follow a link without opening it</td></tr>
+    <tr><td><code>enquete hypotheses</code> · <code>enquete synthese --generer</code></td><td>competing hypotheses · executive summary</td></tr>
+    <tr><td><code>enquete rapport --langue en</code> · <code>--caviarder --garder S001</code></td><td>report in English · redacted version</td></tr>
+    <tr><td><code>enquete conservation</code> · <code>enquete purger NAME</code></td><td>retention period · permanent deletion</td></tr>
+    <tr><td>All commands</td><td><code>enquete guide commandes</code> (French)</td></tr>
     <tr><td><code>enquete controle</code></td><td>quality check before the report</td></tr>
     <tr><td><code>enquete sauvegarder</code> · <code>enquete restaurer FILE</code></td><td>encrypted backup</td></tr>
     <tr><td><code>enquete transmettre --pour KEY.asc</code> · <code>enquete recevoir FILE</code></td><td>send / receive an investigation</td></tr>
@@ -680,6 +749,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <p>In VirtualBox, menu <i>Devices → USB</i>, tick the stick to give it to the VM. It then appears in the list; otherwise type its folder (often <code>/media/osint/NAME</code>).</p>
   <h3>« Signature NON VÉRIFIÉE » when receiving an investigation.</h3>
   <p>You do not have the sender's public key yet: <code>enquete signature importer THEIR-KEY.asc</code>, check its fingerprint with them by phone, then receive the package again.</p>
+  <h3>The fingerprint check is red.</h3>
+  <p>The time zone or language seen by websites does not match the investigation settings, or WebRTC is active. Close the session, check « Browser fingerprint »
+  in the investigation Settings, then reopen it. Never work with an inconsistent browser.</p>
+  <h3>« History » or « Unshorten » fails.</h3>
+  <p>They need the Internet (through the VPN). Check the VPN; the Wayback Machine is sometimes slow or down: try again later.</p>
+  <h3>« Profile photos » finds nothing.</h3>
+  <p>Kitsune searches pages <b>captured</b> during your sessions: first visit the profiles in the investigation browser (automatic capture on), then run it again.</p>
   <h3>A tool no longer works.</h3>
   <p>Websites change often. Run <b>Mettre à jour Kitsune</b>.</p>
   <h3>I want to change or add a VPN.</h3>

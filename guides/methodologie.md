@@ -31,11 +31,13 @@
 8. Une nouvelle valeur à explorer : `enquete analyser VALEUR` (ou la recherche universelle de l'accueil) l'ajoute et lance tous les outils adaptés.
 9. Ce qui reste à faire : `enquete tache ajouter "…" --pour AAAA-MM-JJ` ; dans les notes, citez `S002` ou `P12` pour relier une idée à sa piste ou à sa preuve.
 10. Pivots supplémentaires : `enquete variantes` (pseudos proches), `enquete similaires --toutes` (une même photo ailleurs), `enquete profil-horaire` (rythme de la cible, à prendre comme un indice).
+11. Dater et remonter le temps : `enquete dater LIEN` (date cachée dans les identifiants X, Discord, TikTok, Instagram…), `enquete historique URL` (versions archivées, comparaison de deux dates).
+12. Relier des comptes : `enquete avatars` (même photo de profil) ; un lien suspect : `enquete deplier LIEN` avant de l'ouvrir.
 
 ## 4. Vérifier
 - Toute information doit être recoupée par au moins deux sources indépendantes avant d'être « confirmée »
 - Noter la fiabilité de la source ET de l'information (grille A-F / 1-6) : `enquete coter S002 B2`, ou la colonne « Cotation » de l'interface ; elle figure dans le rapport
-- Chercher activement ce qui CONTREDIT votre hypothèse (biais de confirmation)
+- Chercher activement ce qui CONTREDIT votre hypothèse (biais de confirmation) : `enquete hypotheses` (méthode ACH) confronte chaque élément à chaque hypothèse ; retenez la moins contredite, pas la plus soutenue
 - Attention aux homonymes : un même pseudo n'implique pas la même personne
 
 ## 5. Documenter et restituer
@@ -49,6 +51,8 @@
 - `enquete archiver NOM --chiffrer` en fin d'enquête, et une sauvegarde chiffrée régulière (`enquete sauvegarder`)
 - Passage de relais à un collègue : `enquete transmettre --pour SA-CLE.asc` (chiffré, signé, registre vérifié à l'arrivée)
 - Brouillon de synthèse : `enquete resumer` (IA locale, option) ; chaque affirmation se vérifie dans les sources
+- Note de synthèse pour le décideur : `enquete synthese` — conclusion, niveau de confiance sur l'échelle de probabilité (quasi certain 95–99 %, très probable 80–95 %, probable 55–80 %, à peu près égal 45–55 %, improbable 20–45 %, très improbable 5–20 %, quasiment exclu 1–5 %), trois éléments clés
+- Destinataires étrangers : `enquete rapport --langue en` ; diffusion large : `--caviarder`
 
 ## Pièges classiques
 - Ouvrir un compte personnel « juste deux minutes » dans le navigateur d'enquête

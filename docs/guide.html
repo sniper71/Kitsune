@@ -58,6 +58,9 @@ a{color:var(--rouge-doux)}
   <a href="#equipe">Sauvegarder, transmettre</a>
   <a href="#isole">Plusieurs enquêtes à la fois</a>
   <a href="#organiser">Organiser son travail</a>
+  <a href="#pivots">Dater, remonter le temps, relier</a>
+  <a href="#conclure">Hypothèses et synthèse</a>
+  <a href="#conservation">Durée de conservation</a>
   <a href="#sensible">Contenus choquants, sites sensibles</a>
   <a href="#ia">Résumés par IA locale</a>
   <a href="#entretien">Mises à jour et pannes</a>
@@ -180,6 +183,9 @@ a{color:var(--rouge-doux)}
   <p><b>Capture automatique :</b> le badge rouge <b>REC</b> en haut à droite du navigateur indique que chaque page visitée est enregistrée
   dans les preuves (la page telle qu'affichée, et une capture de la zone visible). Cliquez sur le badge pour suspendre (il passe à <b>II</b>), à nouveau pour reprendre.
   Sur un fil qui se charge en défilant (réseaux sociaux), faites défiler puis appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>K</kbd> pour enregistrer ce qui est affiché.</p>
+  <p><b>Contrôle d'empreinte :</b> en haut à gauche du tableau de bord, Kitsune vérifie ce que ce navigateur montre réellement aux sites
+  (fuseau horaire, langue, WebRTC) et le compare aux réglages de l'enquête. Vert : cohérent. Rouge : un site peut voir que le navigateur ne colle pas
+  à la persona ou au pays de sortie ; fermez la session et vérifiez les réglages avant toute recherche.</p>
   <p><b>Surveillance du VPN :</b> pendant toute la session, Kitsune vérifie le tunnel. S'il tombe, le navigateur de l'enquête est
   <b>fermé immédiatement</b>, une alerte s'affiche et l'incident est noté au journal. Rétablissez le VPN, puis rouvrez la session.</p>
 
@@ -237,8 +243,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>PDF</b> : le PDF est produit en même temps ;</li>
     <li><b>Signer</b> : le rapport est signé numériquement. Transmettez avec lui le fichier <code>.asc</code> et votre clé publique <code>cle-publique-XXXX.asc</code> :
       le destinataire pourra prouver que le rapport n'a pas été modifié. Communiquez-lui l'empreinte de votre clé par un autre canal (<code>enquete signature</code>) ;</li>
-    <li><b>Horodatage certifié</b> : une autorité indépendante atteste la date du registre et du rapport (voir <a href="#tracabilite">Traçabilité</a>).</li>
+    <li><b>Horodatage certifié</b> : une autorité indépendante atteste la date du registre et du rapport (voir <a href="#tracabilite">Traçabilité</a>) ;</li>
+    <li><b>Langue du rapport</b> : « Anglais » traduit les titres, libellés et cotations pour des partenaires étrangers (<code>--langue en</code>) ; vos notes restent telles que vous les avez écrites ;</li>
+    <li><b>Version caviardée</b> (<code>--caviarder</code>) : pour une diffusion plus large, les e-mails, numéros, IBAN, adresses IP, noms des personnes
+      et pistes écartées (homonymes) sont masqués partout, graphe compris. Indiquez dans « Ne pas masquer » les pistes à garder visibles (souvent la cible, ex. <code>S001</code>).
+      Relisez toujours la version caviardée : un nom écrit autrement, une photo ou un nom de fichier peuvent encore identifier quelqu'un.</li>
   </ul>
+  <p>La <b>note de synthèse</b> (une page, pour un décideur) se rédige dans le même onglet : voir <a href="#conclure">Hypothèses et synthèse</a>.</p>
   <p><b>Avant de livrer</b>, regardez le <b>Contrôle qualité</b> en haut de l'onglet Rapports (<code>enquete controle</code>) : il signale ce qui affaiblit
   le dossier (cadre non rempli, preuves sans source, pistes non cotées, registre pas horodaté depuis les derniers ajouts…) et donne une note sur 100.</p>
   <p>Pour partager vos pistes avec d'autres outils : boutons <b>Gephi / yEd</b>, <b>Maltego</b> et <b>MISP</b> en bas de l'onglet Rapports (<code>enquete exporter graphml|maltego|misp</code>).</p>
@@ -369,6 +380,60 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <li><b>Recherche inversée</b> : bouton à côté de chaque image de l'onglet Preuves. L'image est copiée dans les Téléchargements du navigateur de l'enquête,
       prête à être déposée dans Google Lens, Yandex, Bing et TinEye. Yandex excelle sur les lieux et les visages, TinEye retrouve la première apparition.</li>
   </ul>
+</section>
+
+<section id="pivots">
+  <h2>Dater, remonter le temps, relier</h2>
+  <ul>
+    <li><b>Dater un identifiant</b> (onglet Chronologie, « Dater un identifiant ou un lien » ; <code>enquete dater LIEN</code>) : les identifiants de X/Twitter, Discord, TikTok,
+      Instagram, Mastodon, LinkedIn et Bluesky contiennent leur date de création. Collez le lien d'un message, d'une vidéo ou d'un post : Kitsune calcule la date
+      sur votre machine (rien n'est envoyé) et l'ajoute à la chronologie d'un clic. Utile pour dater un contenu supprimé dont vous n'avez que le lien,
+      ou un compte dont la date n'est pas affichée. Un numéro seul peut convenir à plusieurs plateformes : gardez celle d'où il vient.</li>
+    <li><b>Historique d'une page ou d'un domaine</b> (bouton « Historique » sur une piste adresse ou domaine ; <code>enquete historique exemple.fr</code>) :
+      les versions archivées par la Wayback Machine, de la première à la dernière. Pour un domaine, la liste de toutes ses adresses connues des archives
+      (anciennes pages, fichiers oubliés). « Comparer » deux dates : les deux versions et leurs différences sont versées aux preuves.
+      Idéal quand la cible a nettoyé son site ou sa page « à propos ».</li>
+    <li><b>Même photo de profil</b> (bouton « Photos de profil » de l'onglet Preuves ; <code>enquete avatars [--toutes]</code>) : Kitsune repère la photo de profil
+      dans les pages capturées pendant vos sessions, la récupère (versée aux preuves) et signale les comptes qui partagent la même image, dans l'enquête ou
+      avec vos autres enquêtes. C'est un indice fort, pas une preuve : une photo peut être reprise par un tiers.</li>
+    <li><b>Déplier un lien</b> (bouton « Déplier » sur une piste adresse ; <code>enquete deplier LIEN</code>) : un lien raccourci (bit.ly…) ou reçu dans un message suspect
+      est suivi redirection par redirection, par le VPN, sans l'ouvrir dans un navigateur ni exécuter de script. Kitsune retire aussi les enveloppes de Google,
+      Facebook, Outlook… et signale les pièges : domaine qui imite un nom connu avec d'autres alphabets, adresse IP, vocabulaire d'hameçonnage.
+      Attention : chaque étape contacte le serveur ; un lien de suivi envoyé à vous seul peut prévenir son auteur. <code>--hors-ligne</code> retire seulement les enveloppes, sans connexion.</li>
+  </ul>
+</section>
+
+<section id="conclure">
+  <h2>Hypothèses et synthèse</h2>
+  <p><b>Hypothèses concurrentes</b> (onglet Hypothèses ; <code>enquete hypotheses</code>) : la méthode ACH des analystes du renseignement, contre le biais de confirmation.</p>
+  <ol class="etapes">
+    <li>Posez au moins deux hypothèses qui s'excluent : « les deux comptes appartiennent à la même personne », « ce sont deux homonymes ».</li>
+    <li>Ajoutez les éléments trouvés (avec leur référence : <code>S004</code>, <code>P7</code>).</li>
+    <li>Pour chaque case, indiquez si l'élément est <b>CC</b> très cohérent, <b>C</b> cohérent, <b>N</b> neutre, <b>I</b> incohérent ou <b>II</b> très incohérent avec l'hypothèse.</li>
+    <li>Lisez le classement : la plus solide est celle que <b>le moins d'éléments contredisent</b>, pas celle qui en a le plus en sa faveur.
+      Un élément cohérent avec toutes les hypothèses est « non diagnostique » : il ne départage rien.</li>
+  </ol>
+  <p>Cherchez ensuite ce qui pourrait réfuter l'hypothèse en tête. Le tableau et le classement figurent dans le rapport.</p>
+  <p><b>Note de synthèse</b> (onglet Rapports ; <code>enquete synthese</code>) : une page pour un décideur, avec la conclusion en une ou deux phrases,
+  le <b>niveau de confiance</b> sur une échelle de probabilité (de « quasiment exclu » à « quasi certain », avec la fourchette en pourcentage), trois éléments clés
+  et vos recommandations. « Produire la note » crée une page (et un PDF) ; la conclusion apparaît aussi en tête du rapport complet.
+  Une note de synthèse dit ce qu'on pense et à quel point on en est sûr : évitez « il semblerait », choisissez un niveau de l'échelle.</p>
+</section>
+
+<section id="conservation">
+  <h2>Durée de conservation</h2>
+  <p>Le RGPD impose de ne garder les données personnelles que le temps nécessaire. Kitsune signale à l'accueil les enquêtes et archives
+  <b>sans activité depuis 12 mois</b> (carte « Durée de conservation dépassée ») :</p>
+  <ul>
+    <li><b>Supprimer</b> : l'enquête est effacée définitivement (fichiers réécrits avant suppression) et la suppression est inscrite au
+      <b>registre des suppressions</b> (<code>~/Enquetes/_purges.csv</code> : date, nom, motif, jamais le contenu), ce qui permet d'en justifier ;</li>
+    <li><b>Conserver</b> : indiquez une durée et un motif (procédure en cours, demande du commanditaire…), notés au journal de l'enquête.</li>
+  </ul>
+<pre><code>enquete conservation                      # ce qui dépasse la durée
+enquete conservation regle 24             # changer la durée (0 = pas de contrôle)
+enquete conservation prolonger NOM --mois 6 --motif "procédure en cours"
+enquete purger NOM                        # suppression définitive (confirmation demandée)</code></pre>
+  <p class="astuce">Sur un disque SSD, la réécriture n'est pas garantie : la vraie protection reste le chiffrement du disque et des enquêtes.</p>
 </section>
 
 <section id="equipe">
@@ -600,6 +665,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
     <tr><td><code>enquete profil-horaire</code> · <code>enquete variantes</code> · <code>enquete similaires --toutes</code></td><td>heures d'activité, variantes de pseudos, photos semblables</td></tr>
     <tr><td><code>enquete modifier --flou oui --sortie tor</code></td><td>mode flou, sortie Tor</td></tr>
     <tr><td><code>enquete pause 60</code></td><td>rappel de pause (0 = désactivé)</td></tr>
+    <tr><td><code>enquete dater LIEN</code></td><td>date cachée dans un identifiant (X, Discord, TikTok, Instagram…)</td></tr>
+    <tr><td><code>enquete historique exemple.fr</code> · <code>--comparer 2019 2024</code></td><td>versions archivées d'une page ou d'un domaine</td></tr>
+    <tr><td><code>enquete avatars</code> · <code>enquete deplier LIEN</code></td><td>même photo de profil · suivre un lien sans l'ouvrir</td></tr>
+    <tr><td><code>enquete hypotheses</code> · <code>enquete synthese --generer</code></td><td>hypothèses concurrentes · note de synthèse</td></tr>
+    <tr><td><code>enquete rapport --langue en</code> · <code>--caviarder --garder S001</code></td><td>rapport en anglais · version caviardée</td></tr>
+    <tr><td><code>enquete conservation</code> · <code>enquete purger NOM</code></td><td>durée de conservation · suppression définitive</td></tr>
+    <tr><td>Toutes les commandes</td><td><code>enquete guide commandes</code></td></tr>
     <tr><td><code>enquete version</code> · <code>sudo kitsune-maj kitsune</code> · <code>sudo kitsune-maj retour</code></td><td>version, mise à jour, retour arrière</td></tr>
     <tr><td><code>enquete persona</code></td><td>personas et alertes de cloisonnement</td></tr>
     <tr><td><code>enquete persona compte P001 LinkedIn identifiant</code></td><td>enregistrer un compte de persona</td></tr>
@@ -667,6 +739,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   En dernier recours : <code>sudo systemctl status tor</code>. Si Tor est bloqué par votre réseau, repassez l'enquête en sortie VPN.</p>
   <h3>Le mode flou ne s'applique pas.</h3>
   <p>Le réglage est pris en compte à la prochaine ouverture de session : fermez la session puis rouvrez-la.</p>
+  <h3>Le contrôle d'empreinte est rouge.</h3>
+  <p>Le fuseau ou la langue vus par les sites ne correspondent pas aux réglages de l'enquête, ou WebRTC est actif. Fermez la session, vérifiez « Empreinte du navigateur »
+  dans les Réglages de l'enquête, puis rouvrez-la. Si le problème persiste après une mise à jour, signalez-le : ne travaillez pas avec un navigateur incohérent.</p>
+  <h3>« Historique » ou « Déplier » échoue.</h3>
+  <p>Ils passent par Internet (par le VPN). Vérifiez le VPN ; la Wayback Machine est parfois lente ou indisponible : réessayez plus tard.</p>
+  <h3>« Photos de profil » ne trouve rien.</h3>
+  <p>Kitsune cherche dans les pages <b>capturées</b> pendant vos sessions : visitez d'abord les profils dans le navigateur de l'enquête (capture automatique active), puis relancez.</p>
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>

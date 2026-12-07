@@ -24,9 +24,16 @@
 ## Ce que Kitsune envoie en ligne (et ce qu'il n'envoie pas)
 - Horodatage certifié : uniquement l'empreinte SHA-256 du registre, à l'autorité d'horodatage (via le VPN).
 - Veille : les mêmes requêtes que vos scans, à intervalle régulier, seulement si le VPN est actif. Un intervalle très court finit par se remarquer.
-- Traduction, transcription, résumés par IA, calcul du soleil, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.
+- Historique (Wayback Machine) : l'adresse étudiée est envoyée à Internet Archive (via le VPN). Photos de profil : téléchargées depuis le site de la plateforme (via le VPN).
+- Déplier un lien : chaque étape de redirection est contactée (via le VPN). **Un lien de suivi envoyé à vous seul prévient son auteur** dès la première étape : dans le doute, `enquete deplier --hors-ligne`, qui n'utilise aucune connexion.
+- Traduction, transcription, résumés par IA, calcul du soleil, datation des identifiants, hypothèses, caviardage, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.
 - L'interface Kitsune n'ouvre jamais elle-même les sites des cibles ni les moteurs : liens Overpass et recherche inversée sont à ouvrir dans le navigateur de l'enquête.
 - Clés API : transmises aux seuls outils lancés par Kitsune, jamais écrites dans les preuves.
+
+## Partager et effacer
+- Rapport destiné à une diffusion large : `enquete rapport --caviarder --garder S001` masque les données des tiers ; relisez toujours la version caviardée.
+- La note de synthèse ne contient ni persona ni conditions de collecte : c'est le document à faire circuler.
+- Durée de conservation : `enquete conservation` liste les enquêtes inactives depuis 12 mois ; supprimez-les (`enquete purger`, inscrit au registre des suppressions) ou motivez leur conservation.
 
 ## En cas d'urgence
 - Ctrl+Alt+P (ou l'icône PANIQUE) : navigateurs fermés, enquêtes verrouillées, presse-papiers vidé, écran verrouillé.
@@ -53,6 +60,7 @@
 ## Empreinte : pays, uniforme ou persona ?
 - pays (défaut) : le fuseau horaire et la langue suivent le pays de sortie du VPN. Une IP allemande avec une horloge et une langue françaises est un indice qui vous distingue ; ici tout est cohérent. La protection anti-empreinte de Firefox reste active pour tout le reste (écran, polices, canvas…).
 - uniforme : resistFingerprinting complet, fuseau UTC, langue en-US. Vous ressemblez à tous les utilisateurs de ce mode (et de Tor Browser). Le plus discret techniquement, mais l'incohérence avec le pays de l'IP est visible.
+- Quel que soit le mode, le **contrôle d'empreinte** du tableau de bord vérifie à chaque ouverture que le fuseau, la langue et WebRTC vus par les sites sont ceux attendus. Rouge = on ne travaille pas.
 - persona : langue et fuseau de la persona. Plus crédible pour un compte qui doit « vivre » (réseaux sociaux), mais plus identifiable. À combiner avec une sortie VPN dans le pays de la persona.
 
 ## Tor ou VPN ?

@@ -77,11 +77,14 @@ footer{color:var(--gris);font-size:13.5px;text-align:center;padding:50px 24px 40
       <p data-l="fr">Collez un e-mail, un numéro, un pseudo, un domaine, une IP : Kitsune reconnaît le type, l'ajoute et lance la cinquantaine d'outils installés qui s'y appliquent.</p>
       <p data-l="en">Paste an e-mail, a number, a username, a domain, an IP: Kitsune recognises the type, adds it and runs whichever of its fifty tools apply.</p></div>
     <div class="carte"><h3 data-l="fr">Pivots</h3><h3 data-l="en">Pivots</h3>
-      <p data-l="fr">Pistes détectées dans les résultats, croisement entre enquêtes, variantes de pseudos, photos similaires, profil horaire, veille sur une cible.</p>
-      <p data-l="en">Leads detected in results, cross-checking between investigations, username variants, similar photos, activity hours, watch on a target.</p></div>
+      <p data-l="fr">Pistes détectées dans les résultats, croisement entre enquêtes, variantes de pseudos, même photo de profil, liens dépliés sans les ouvrir, veille sur une cible.</p>
+      <p data-l="en">Leads detected in results, cross-checking between investigations, username variants, same profile photo, links unshortened without opening them, watch on a target.</p></div>
+    <div class="carte"><h3 data-l="fr">Analyser et conclure</h3><h3 data-l="en">Analyse and conclude</h3>
+      <p data-l="fr">Hypothèses concurrentes (méthode ACH), date cachée dans les identifiants, historique Wayback, note de synthèse avec niveau de confiance, rapports en anglais ou caviardés.</p>
+      <p data-l="en">Competing hypotheses (ACH), creation dates hidden in IDs, Wayback history, executive summary with confidence level, reports in English or redacted.</p></div>
     <div class="carte"><h3 data-l="fr">Protéger l'analyste</h3><h3 data-l="en">Protecting the analyst</h3>
-      <p data-l="fr">Bouton panique, enquêtes et personas chiffrées, version sûre des documents de la cible, mode flou des images choquantes, rappel de pause.</p>
-      <p data-l="en">Panic button, encrypted investigations and personas, safe version of target documents, blur mode for disturbing images, break reminder.</p></div>
+      <p data-l="fr">Bouton panique, enquêtes chiffrées, contrôle d'empreinte à chaque session, version sûre des documents de la cible, mode flou, rappel de pause, durée de conservation.</p>
+      <p data-l="en">Panic button, encrypted investigations, fingerprint check at each session, safe version of target documents, blur mode, break reminder, retention period.</p></div>
     <div class="carte"><h3 data-l="fr">Se former, travailler en équipe</h3><h3 data-l="en">Training and team work</h3>
       <p data-l="fr">Exercices guidés sur des cibles fictives, sauvegarde chiffrée, transmission d'une enquête chiffrée et signée à un collègue, exports Gephi, Maltego, MISP.</p>
       <p data-l="en">Guided exercises on fictitious targets, encrypted backup, signed and encrypted hand-over to a colleague, Gephi, Maltego and MISP exports.</p></div>
@@ -94,15 +97,25 @@ footer{color:var(--gris);font-size:13.5px;text-align:center;padding:50px 24px 40
   </div>
 
   <h2 id="installer"><span data-l="fr">Installer</span><span data-l="en">Install</span></h2>
+  <div class="deux">
   <div class="carte">
-    <p data-l="fr">Créez une machine virtuelle Debian 13 (bureau XFCE, disque chiffré, utilisateur <code>osint</code>), puis :</p>
-    <p data-l="en">Create a Debian 13 virtual machine (XFCE desktop, encrypted disk, user <code>osint</code>), then:</p>
+    <h3 data-l="fr">L'image prête à l'emploi (recommandé)</h3><h3 data-l="en">The ready-to-use image (recommended)</h3>
+    <p data-l="fr">Une machine virtuelle à importer dans VirtualBox. Téléchargez-la, vérifiez son empreinte, importez-la : l'assistant de premier démarrage fait le reste.</p>
+    <p data-l="en">A virtual machine to import into VirtualBox. Download it, verify its checksum, import it: the first-boot assistant does the rest.</p>
+    <p><a class="btn p" href="https://github.com/sniper71/Kitsune-image/releases/latest"><span data-l="fr">Télécharger l'image</span><span data-l="en">Download the image</span></a>
+       <a class="btn s" href="https://github.com/sniper71/Kitsune-image#readme"><span data-l="fr">Mode d'emploi</span><span data-l="en">Instructions</span></a></p>
+  </div>
+  <div class="carte">
+    <h3 data-l="fr">Construire depuis Debian 13</h3><h3 data-l="en">Build from Debian 13</h3>
+    <p data-l="fr">Sur une Debian 13 neuve (bureau XFCE, disque chiffré, utilisateur <code>osint</code>) :</p>
+    <p data-l="en">On a fresh Debian 13 (XFCE desktop, encrypted disk, user <code>osint</code>):</p>
 <pre><code>sudo apt install -y git
 git clone https://github.com/sniper71/Kitsune.git ~/Kitsune
 cd ~/Kitsune && sudo bash install.sh
 sudo reboot</code></pre>
-    <p data-l="fr">L'assistant de premier démarrage guide le reste : mot de passe, VPN WireGuard, kill-switch, diagnostic, démonstration. Mise à jour : <code>cd ~/Kitsune && git pull && sudo bash install.sh</code>, ou le bandeau « Mettre à jour » de l'interface.</p>
-    <p data-l="en">The first-boot assistant guides you through the rest: password, WireGuard VPN, kill-switch, diagnostic, demo. To update: <code>cd ~/Kitsune && git pull && sudo bash install.sh</code>, or the « Update » banner in the interface.</p>
+    <p data-l="fr"><a href="https://github.com/sniper71/Kitsune#readme">Guide de construction</a> : options, mise à jour, fabrication de l'image.</p>
+    <p data-l="en"><a href="https://github.com/sniper71/Kitsune/blob/main/README.en.md">Build guide</a>: options, updates, producing the image.</p>
+  </div>
   </div>
 
   <h2><span data-l="fr">Cadre</span><span data-l="en">Framework</span></h2>
