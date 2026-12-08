@@ -271,7 +271,8 @@ cat <<'EOF'
    1. Éteindre la VM (ne PAS la redémarrer avant l'export : elle recréerait des identifiants).
    2. VirtualBox : Fichier → Exporter un appareil virtuel → format OVF 2.0,
       politique d'adresse MAC : ne PAS conserver les adresses MAC des cartes réseau.
-   3. Publier l'OVA avec son empreinte : sha256sum poste-osint.ova > poste-osint.ova.sha256
+   3. Publier, depuis le dossier Kitsune de votre ordinateur (Linux, macOS ou Git Bash) :
+      ./publier.sh kitsune-VERSION.ova --phrase-disque "PHRASE" --envoyer
 EOF
 if ((!SIMU)) && { ((ETEINDRE)) || confirmer "Éteindre la VM maintenant ?"; }; then
   history -c 2>/dev/null; systemctl poweroff

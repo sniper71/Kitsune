@@ -2,6 +2,28 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [2.0] — 2026-12-08
+
+Version de bêta publique : tout pour tester facilement et faire remonter les problèmes, et de nouvelles fonctions de terrain.
+
+**Bêta-test**
+- **Signaler un problème** (bouton en haut de l'interface, `enquete retour`) : rapport prêt à envoyer avec votre description, la configuration du poste, le résultat de l'autotest et les dernières erreurs ; adresses IP, dossier personnel, noms d'enquêtes et de personas retirés ; ticket GitHub pré-rempli ou texte à copier.
+- **Visite guidée** au premier lancement de l'interface (bouton « ? » pour la relancer) : VPN, création d'une enquête, onglets, personas, formation, bouton panique.
+- **Gestion des VPN** (carte VPN de l'accueil, `enquete vpn`) : importer le fichier WireGuard d'un fournisseur (ajout automatique au kill-switch), activer ou couper une connexion, test de fuites (tunnel, route, DNS, IPv6, kill-switch, WebRTC). Le VPN choisi pour une enquête (`enquete modifier --vpn wg-fr`) est activé tout seul à son ouverture.
+- **Annonce des nouvelles versions** : pastille dans la barre du haut, résumé des nouveautés de la version publiée et bouton de mise à jour.
+
+**Nouvelles fonctions**
+- **Capture défilante** (Alt+Maj+D ou clic droit dans le navigateur de l'enquête) : la page défile écran par écran, puis Kitsune assemble une image longue versée aux preuves, avec le texte de la page pour la recherche ; un second appui arrête le défilement (fils sans fin).
+- **Images clés d'une vidéo** (onglet Preuves, `enquete images-cles`) : une image par changement de plan, minutage, planche contact ; dates dans la chronologie si la vidéo déclare sa date d'enregistrement.
+- **Fusionner le travail d'un collègue** (onglet Preuves, `enquete fusionner`) : pistes, liens, chronologie, preuves et notes d'un paquet reçu ou d'une autre enquête, sans doublon, avec le nom de l'auteur sur chaque élément ; signature et registre vérifiés.
+- **Mon exposition** (carte de l'accueil, `enquete moi`) : vos propres pseudos, e-mails, numéros, domaines et nom passés aux mêmes outils qu'une cible, dans une enquête séparée, avec une liste à cocher de ce qu'il faut nettoyer.
+- **Export Trace Labs** (enquêtes créées avec le modèle Trace Labs, `enquete tracelabs`) : éléments classés par catégorie Search Party avec pertinence et preuve, suivi de ce qui est soumis, export Markdown et CSV prêt à copier.
+- **Fiche imprimable d'une persona** (bouton « Fiche imprimable », `enquete persona fiche`) : identité, récit, comptes, alertes et règles d'usage ; alerte quand un compte inactif depuis plus de 90 jours risque d'être fermé par la plateforme.
+
+**Divers**
+- `publier.sh --lien-image URL` : image hébergée ailleurs (archive.org…), empreintes et signature sur GitHub ; chemin relatif de l'image accepté.
+- Page du dépôt de l'image enrichie (fonctionnement, déroulé d'une enquête, captures).
+
 ## [1.9] — 2026-12-07
 
 **Fiabilité**

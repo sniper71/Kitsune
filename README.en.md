@@ -101,12 +101,14 @@ Then, for each release:
 
 `publier.sh` splits the image into 1900 MiB parts if needed (GitHub's 2 GiB per-file limit), computes `SHA256SUMS` and **signs them with your personal GnuPG key** (public key attached), writes release notes from `CHANGELOG.md`, and produces `depot-image/` (README fr/en, CONTENU, CHANGELOG of the distribution repository, filled from `distribution/`). With `--envoyer` it pushes those files to the distribution repository and creates release `vX.Y` with the image. Default repository name: `<source repository>-image`; otherwise `--depot-image OWNER/NAME`.
 
+Image hosted elsewhere (archive.org…, no size limit): `./publier.sh kitsune.ova --lien-image https://archive.org/details/…` — the README points to that link and the GitHub release only holds the checksums and signature, which remain the reference.
+
 Rebuild the image regularly: OSINT tools break when websites change. Between images, users receive new Kitsune versions through the built-in update.
 
 ## Developing Kitsune
 
 - **Version**: `VERSION` at the top of `bin/enquete`, plus a section in `CHANGELOG.md` (used for the release notes).
-- **Code**: `bin/enquete` loads, in order and into one namespace, the thematic files of `lib/enquete/` (`00-socle.py` … `20-ocr-sosies-portrait.py`); `VERSION` stays at the top of `bin/enquete`.
+- **Code**: `bin/enquete` loads, in order and into one namespace, the thematic files of `lib/enquete/` (`00-socle.py` … `22-terrain.py`); `VERSION` stays at the top of `bin/enquete`.
 - **Tests**: `bash tests/essai.sh` before every push (commands, then the interface through `tests/interface.py` when Playwright is installed); GitHub Actions runs it on each push.
 - **Diagnosis** on a real machine: `enquete autotest` and `enquete erreurs --detail` (no IP address or home folder).
 - **Documentation**: user guide in French and English (`guides/guide-utilisateur*.html`), method guides (`guides/*.md`), catalogue `distribution/CONTENU.md`, command reference `guides/commandes.md`.
@@ -116,10 +118,10 @@ Rebuild the image regularly: OSINT tools break when websites change. Between ima
 |---|---|
 | `install.sh` · `preparer-image.sh` · `publier.sh` | install on Debian 13 · clean before export · publish an OVA |
 | `distribution/` | templates of the distribution repository files |
-| `bin/enquete` · `lib/enquete/` · `bin/kitsune-ui` · `ui/index.html` | command-line tool and its 21 thematic files · local web interface |
+| `bin/enquete` · `lib/enquete/` · `bin/kitsune-ui` · `ui/index.html` | command-line tool and its 23 thematic files · local web interface |
 | `firefox/` | browser hardening, dashboard; `capture/`: automatic capture extension |
 | `reseau/` | nftables kill-switch, isolated VPN (`kitsune-netns`) |
-| `systeme/` | assistant, updates, panic, capture, quick note, timers, menus, completion |
+| `systeme/` | assistant, updates, VPN (`kitsune-vpn`: kill-switch entries), panic, capture, quick note, timers, menus, completion |
 | `guides/` · `formation/` | guides (French; user guide also in English) · training exercises |
 | `docs/` · `tests/` · `branding/` | website · end-to-end test · wallpaper, logo |
 

@@ -124,12 +124,14 @@ Puis, à chaque version, depuis ce dépôt (sur la machine où se trouve l'OVA) 
 
 Le dépôt de distribution s'appelle par défaut `<dépôt source>-image` ; autre nom : `--depot-image PROPRIO/NOM` (ou la variable `KITSUNE_DEPOT_IMAGE`).
 
+Image hébergée ailleurs (archive.org…, sans limite de taille) : `./publier.sh kitsune.ova --lien-image https://archive.org/details/…`. Le README du dépôt de distribution pointe alors vers ce lien, et la version GitHub ne contient que les empreintes et la signature, qui font foi. Sur archive.org, renseignez l'empreinte SHA-256 dans la description et renvoyez vers GitHub pour la vérification.
+
 Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand les sites changent. Entre deux images, les utilisateurs reçoivent les nouvelles versions de Kitsune par la mise à jour intégrée.
 
 ## Faire évoluer Kitsune
 
 - **Numéro de version** : `VERSION` en tête de `bin/enquete`, et une section dans `CHANGELOG.md` (reprise dans les notes de version).
-- **Code** : `bin/enquete` charge dans l'ordre les fichiers thématiques de `lib/enquete/` (`00-socle.py` … `20-ocr-sosies-portrait.py`), dans un même espace de noms ; `VERSION` reste en tête de `bin/enquete` (les postes en service la lisent sur GitHub).
+- **Code** : `bin/enquete` charge dans l'ordre les fichiers thématiques de `lib/enquete/` (`00-socle.py` … `22-terrain.py`), dans un même espace de noms ; `VERSION` reste en tête de `bin/enquete` (les postes en service la lisent sur GitHub).
 - **Essais** : `bash tests/essai.sh` avant chaque envoi (commandes, puis interface avec `tests/interface.py` si Playwright est installé : `pip install playwright && playwright install chromium`) ; GitHub le relance à chaque `push` (onglet *Actions*).
 - **Diagnostic** sur une machine réelle : `enquete autotest` et `enquete erreurs --detail` (sans adresse IP ni dossier personnel).
 - **Documentation** : guide utilisateur en français et en anglais (`guides/guide-utilisateur*.html`), guides de méthode (`guides/*.md`), catalogue `distribution/CONTENU.md`, référence des commandes `guides/commandes.md`.
@@ -147,9 +149,9 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 | `tests/essai.sh` · `tests/interface.py` · `.github/workflows/` | essai de bout en bout et essai de l'interface, relancés par GitHub à chaque envoi |
 | `formation/` | exercices du mode formation (données fictives) |
 | `config.json` | réglages par défaut (VPN obligatoire, capture WARC, modèle de transcription…) |
-| `bin/enquete` · `lib/enquete/` | l'outil en ligne de commande : lanceur et ses 21 fichiers thématiques |
+| `bin/enquete` · `lib/enquete/` | l'outil en ligne de commande : lanceur et ses 23 fichiers thématiques |
 | `bin/kitsune-ui` · `ui/index.html` | l'interface graphique locale |
-| `systeme/` | scripts du poste : assistant, mises à jour, panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
+| `systeme/` | scripts du poste : assistant, mises à jour, VPN (`kitsune-vpn` : ajout au kill-switch), panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
 | `reseau/` | kill-switch nftables (service systemd + exemple de configuration) ; `kitsune-netns` : VPN isolé par enquête |
 | `firefox/` | durcissement du navigateur, lanceur de recherches, tableau de bord ; `capture/` : extension de capture automatique |
@@ -169,7 +171,7 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 
 ## Ce que contient Kitsune
 
-En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, liens entre sites (identifiants publicitaires, icône), authenticité des images, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas, enquêtes chiffrées, bouton panique, formation, et une cinquantaine d'outils OSINT.
+En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, liens entre sites (identifiants publicitaires, icône), authenticité des images, capture défilante et images clés des vidéos, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas avec fiche imprimable, travail à plusieurs (transmission et fusion), audit de sa propre exposition, export Trace Labs, gestion et test des VPN, enquêtes chiffrées, bouton panique, formation, signalement de problèmes intégré, et une cinquantaine d'outils OSINT.
 Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi le catalogue publié dans le dépôt de distribution).
 
 ## Limites à connaître
@@ -182,11 +184,15 @@ Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi l
 - **VPN isolé** : expérimental. Il demande firejail et une configuration WireGuard complète (avec une ligne `DNS`). Les outils lancés par `enquete scan` passent toujours par le VPN principal ; seul le navigateur de l'enquête utilise le tunnel isolé. La capture d'écran (Impr. écran) et la note rapide (Ctrl+Alt+N) visent l'enquête ouverte sans VPN isolé.
 - **Interface en anglais** : bêta. Les messages renvoyés par les commandes et les guides restent en français.
 - **IA locale** : sur processeur, un résumé prend une à quelques minutes ; donnez 8 Go de mémoire à la VM. Une IA peut se tromper : ses brouillons ne sont jamais des preuves.
-- **Capture automatique** : elle enregistre la page telle qu'elle est affichée au chargement ; pour un fil qui se charge en défilant, faites défiler puis Alt+Maj+K. L'extension est propre à Kitsune et non publiée sur le site de Mozilla : elle n'est installée que dans les profils d'enquête, où la vérification de signature des extensions est désactivée.
+- **Capture automatique** : elle enregistre la page telle qu'elle est affichée au chargement ; pour un fil qui se charge en défilant, utilisez la capture défilante (Alt+Maj+D, 40 écrans au plus ; les en-têtes fixes du site peuvent apparaître plusieurs fois dans l'image assemblée). L'extension est propre à Kitsune et non publiée sur le site de Mozilla : elle n'est installée que dans les profils d'enquête, où la vérification de signature des extensions est désactivée.
 - **Empreinte « pays »** : le fuseau et la langue suivent la sortie VPN, mais la langue de l'interface de Firefox reste celle du système. Pour les sites les plus exigeants, le mode « uniforme » reste le plus discret.
 - **Horodatage** et **veille** passent par Internet (via le VPN) ; la veille ne touche que les enquêtes déverrouillées. Les **traductions** automatiques sont à faire vérifier avant tout usage probant.
 - **Non inclus** : ArchiveBox (installation lourde : le WARC intégré et la capture automatique couvrent l'archivage), Sherloq (application graphique à compiler soi-même), les outils de **reconnaissance faciale** (données biométriques, RGPD) et les **bases de données piratées**.
 - **Dangerzone** s'installe depuis le dépôt officiel de Freedom of the Press. S'il n'est pas encore disponible pour votre version de Debian, le repli intégré ne traite que les PDF.
+- **Mon exposition** : les outils interrogent les plateformes avec vos vrais identifiants, depuis la sortie VPN ; l'enquête d'audit ne doit jamais être reliée à une persona. Chiffrez-la (`enquete moi --chiffrer`).
+- **Images clés** : la date tirée des métadonnées d'une vidéo peut être celle d'un réencodage ; elle n'est ajoutée à la chronologie que sur demande (`--chrono`).
+- **Barème Trace Labs** : indicatif (juin 2026) ; il change d'un CTF à l'autre.
+- **Signaler un problème** : le rapport retire adresses IP, dossier personnel, noms d'enquêtes et de personas, mais relisez toujours votre description avant de l'envoyer.
 - **Transcription** : le modèle Whisper (~500 Mo pour « small ») se télécharge au premier usage. Il est réglable avec `modele_transcription` dans la configuration.
 - **Enquêtes chiffrées** : un mot de passe oublié sans la clé de secours rend l'enquête irrécupérable. Pour que le bac à sable du navigateur accède à un coffre déverrouillé, `install.sh` active `user_allow_other` dans `/etc/fuse.conf`. gocryptfs applique alors les droits des fichiers : les autres comptes ne peuvent pas les lire, mais root le peut.
 - **Bac à sable des outils** : si firejail refuse de démarrer dans un environnement particulier, l'outil est relancé sans bac à sable. Kitsune l'affiche, et l'inscrit dans la sortie du scan.

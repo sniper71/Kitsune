@@ -115,6 +115,7 @@ chmod 644 "$DEST"/systeme/kitsune-prompt.sh
 ln -sf "$DEST/bin/enquete" /usr/local/bin/enquete
 ln -sf "$DEST/bin/kitsune-ui" /usr/local/bin/kitsune-ui
 install -m755 "$DEST/systeme/kitsune-maj" /usr/local/sbin/kitsune-maj
+install -m755 "$DEST/systeme/kitsune-vpn" /usr/local/sbin/kitsune-vpn
 for b in kitsune-assistant kitsune-bureau kitsune-nouvelle kitsune-ouvrir kitsune-aide kitsune-capture kitsune-panique kitsune-note; do
   install -m755 "$DEST/systeme/$b" "/usr/local/bin/$b"
 done

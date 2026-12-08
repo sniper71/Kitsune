@@ -7,6 +7,8 @@
 #    --depot-image PROPRIO/NOM   dépôt de distribution (défaut : <dépôt source>-image,
 #                                ex. sniper71/Kitsune-image ; ou variable KITSUNE_DEPOT_IMAGE)
 #    --phrase-disque TEXTE       phrase de passe du disque livrée dans l'image (affichée aux utilisateurs)
+#    --lien-image URL            image hébergée ailleurs (archive.org…) : le README pointe vers ce lien et la
+#                                version GitHub ne contient que les empreintes et la signature (qui font foi)
 #    --envoyer                   crée la version GitHub sur le dépôt de distribution (outil gh connecté)
 #                                et y pousse README, CONTENU et CHANGELOG à jour
 #
@@ -17,19 +19,22 @@
 # =====================================================================
 set -euo pipefail
 
-OVA=""; ENVOYER=0; DEPOT_IMAGE="${KITSUNE_DEPOT_IMAGE:-}"; PHRASE=""
+OVA=""; ENVOYER=0; DEPOT_IMAGE="${KITSUNE_DEPOT_IMAGE:-}"; PHRASE=""; LIEN_IMAGE=""
 while (($#)); do
   case "$1" in
     --envoyer) ENVOYER=1 ;;
     --depot-image) DEPOT_IMAGE="${2:-}"; shift ;;
     --phrase-disque) PHRASE="${2:-}"; shift ;;
+    --lien-image) LIEN_IMAGE="${2:-}"; shift ;;
     -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     -*) echo "Option inconnue : $1"; exit 1 ;;
     *) OVA="$1" ;;
   esac
   shift
 done
-[[ -f "$OVA" ]] || { echo "Usage : $0 FICHIER.ova [--depot-image PROPRIO/NOM] [--phrase-disque TEXTE] [--envoyer]"; exit 1; }
+[[ -f "$OVA" ]] || { echo "Usage : $0 FICHIER.ova [--depot-image PROPRIO/NOM] [--phrase-disque TEXTE] [--lien-image URL] [--envoyer]"; exit 1; }
+OVA="$(cd "$(dirname "$OVA")" && pwd)/$(basename "$OVA")"   # chemin absolu (le script change de dossier)
+[[ -z "$LIEN_IMAGE" || "$LIEN_IMAGE" == https://* ]] || { echo "--lien-image doit être une adresse https://"; exit 1; }
 ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$ICI/bin/enquete")"
 NOM="kitsune-$VERSION"
@@ -53,7 +58,9 @@ echo "   dépôt distribution : $DEPOT_IMAGE"
 TAILLE=$(stat -c %s "$OVA")
 LIMITE=$((1900 * 1024 * 1024))
 rm -f "$DIST/$NOM.ova" "$DIST/$NOM.ova.part"*
-if ((TAILLE > LIMITE)); then
+if [[ -n "$LIEN_IMAGE" ]]; then
+  echo "   image hébergée ailleurs : $LIEN_IMAGE (non copiée dans dist/)"
+elif ((TAILLE > LIMITE)); then
   echo "   image de $((TAILLE / 1024 / 1024)) Mio : découpage en morceaux de 1900 Mio"
   split -b 1900M -d -a 2 "$OVA" "$DIST/$NOM.ova.part"
 else
@@ -80,11 +87,22 @@ fi
 
 # 4. Fichiers du dépôt de distribution, à partir des modèles de distribution/
 PHRASE_AFF="${PHRASE:+\`$PHRASE\`}"; PHRASE_AFF="${PHRASE_AFF:-indiquée dans les notes de version}"
-for f in README.md README.en.md CONTENU.md; do
-  sed -e "s#{{VERSION}}#$VERSION#g" -e "s#{{DEPOT_SOURCE}}#$DEPOT_SOURCE#g" -e "s#{{DEPOT_IMAGE}}#$DEPOT_IMAGE#g" \
-      -e "s#{{PAGES}}#$PAGES#g" -e "s#{{EMPREINTE_CLE}}#$EMPREINTE#g" -e "s#{{PHRASE_DISQUE}}#$PHRASE_AFF#g" \
-      "$ICI/distribution/$f" > "$DIST/depot-image/$f"
-done
+SHA_IMAGE="$(head -1 "$DIST/SHA256SUMS" | cut -d' ' -f1)"
+TAILLE_GO="$(awk -v t="$TAILLE" 'BEGIN{printf "%.1f Go", t/1e9}')"
+BADGE="$(sed -e 's/-/--/g' -e 's/_/__/g' -e 's#/#%2F#g' <<<"$DEPOT_SOURCE")"
+if [[ -n "$LIEN_IMAGE" ]]; then BLOC=telechargement-lien; LIEN_DL="$LIEN_IMAGE"
+else BLOC=telechargement-github; LIEN_DL="https://github.com/$DEPOT_IMAGE/releases/latest"; fi
+esc() { sed -e 's/[|&\\]/\\&/g' <<<"$1"; }
+remplir() {   # remplit un modèle : bloc de téléchargement, puis valeurs
+  awk -v f="$2" '/\{\{BLOC_TELECHARGEMENT\}\}/ { while ((getline l < f) > 0) print l; next } { print }' "$1" |
+  sed -e "s|{{VERSION}}|$(esc "$VERSION")|g" -e "s|{{DEPOT_SOURCE_BADGE}}|$(esc "$BADGE")|g" -e "s|{{DEPOT_SOURCE}}|$(esc "$DEPOT_SOURCE")|g" \
+      -e "s|{{DEPOT_IMAGE}}|$(esc "$DEPOT_IMAGE")|g" -e "s|{{PAGES}}|$(esc "$PAGES")|g" -e "s|{{EMPREINTE_CLE}}|$(esc "$EMPREINTE")|g" \
+      -e "s|{{PHRASE_DISQUE}}|$(esc "$PHRASE_AFF")|g" -e "s|{{LIEN_IMAGE}}|$(esc "$LIEN_IMAGE")|g" -e "s|{{LIEN_TELECHARGEMENT}}|$(esc "$LIEN_DL")|g" \
+      -e "s|{{SHA256_IMAGE}}|$SHA_IMAGE|g" -e "s|{{TAILLE}}|$(esc "$TAILLE_GO")|g"
+}
+remplir "$ICI/distribution/README.md" "$ICI/distribution/$BLOC.md" > "$DIST/depot-image/README.md"
+remplir "$ICI/distribution/README.en.md" "$ICI/distribution/$BLOC.en.md" > "$DIST/depot-image/README.en.md"
+remplir "$ICI/distribution/CONTENU.md" /dev/null > "$DIST/depot-image/CONTENU.md"
 cp "$ICI/CHANGELOG.md" "$DIST/depot-image/CHANGELOG.md"
 echo "   dépôt de distribution : depot-image/ (README, README.en, CONTENU, CHANGELOG)"
 
@@ -93,6 +111,9 @@ echo "   dépôt de distribution : depot-image/ (README, README.en, CONTENU, CHA
   awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' "$ICI/CHANGELOG.md"
   echo
   echo "## Télécharger et vérifier"
+  if [[ -n "$LIEN_IMAGE" ]]; then
+    echo "**Image : $LIEN_IMAGE** ($TAILLE_GO). Les fichiers de cette version GitHub (empreintes et signature) font foi."
+  fi
   if compgen -G "$DIST/$NOM.ova.part*" >/dev/null; then
     echo 'L'"'"'image est découpée (limite de GitHub). Téléchargez **tous** les morceaux `'"$NOM"'.ova.partNN`, puis :'
     echo '```'
@@ -104,6 +125,7 @@ echo "   dépôt de distribution : depot-image/ (README, README.en, CONTENU, CHA
   echo "sha256sum --ignore-missing -c SHA256SUMS"
   echo "gpg --import cle-publique-mainteneur.asc && gpg --verify SHA256SUMS.asc SHA256SUMS"
   echo '```'
+  echo "Empreinte SHA-256 de $NOM.ova : \`$SHA_IMAGE\`"
   echo "Empreinte de la clé du mainteneur : $EMPREINTE"
   echo
   echo "## Premier démarrage"
@@ -131,12 +153,14 @@ if ((ENVOYER)); then
     echo "   dépôt $DEPOT_IMAGE : README, CONTENU et CHANGELOG mis à jour"
   fi
   # Version : l'image et ses empreintes
-  pieces=("$DIST"/"$NOM".ova* "$DIST/SHA256SUMS")
+  pieces=("$DIST/SHA256SUMS")
+  [[ -n "$LIEN_IMAGE" ]] || pieces=("$DIST"/"$NOM".ova* "${pieces[@]}")
   [[ -f "$DIST/SHA256SUMS.asc" ]] && pieces+=("$DIST/SHA256SUMS.asc" "$DIST/cle-publique-mainteneur.asc")
   gh release create "v$VERSION" -R "$DEPOT_IMAGE" --title "Kitsune $VERSION" --notes-file "$DIST/NOTES.md" "${pieces[@]}"
   echo "== Version v$VERSION publiée : https://github.com/$DEPOT_IMAGE/releases/tag/v$VERSION"
 else
   echo "== Prêt dans dist/$NOM. Publiez avec : $0 $OVA --envoyer"
-  echo "   (ou à la main : copiez depot-image/* dans le dépôt $DEPOT_IMAGE, puis créez une version"
-  echo "    avec l'image, SHA256SUMS, SHA256SUMS.asc, cle-publique-mainteneur.asc et NOTES.md comme description)"
+  [[ -n "$LIEN_IMAGE" ]] && QUOI="SHA256SUMS" || QUOI="l'image, SHA256SUMS"
+  echo "   (ou à la main : copiez depot-image/* dans le dépôt $DEPOT_IMAGE, puis créez une version v$VERSION"
+  echo "    avec $QUOI, SHA256SUMS.asc, cle-publique-mainteneur.asc, et NOTES.md comme description)"
 fi
