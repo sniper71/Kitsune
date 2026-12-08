@@ -1,6 +1,7 @@
 // Kitsune — capture automatique des pages visitées pendant une session d'enquête.
 // Chaque page chargée est envoyée, sous forme d'un fichier JSON (adresse, titre, date, HTML affiché,
 // capture PNG de la zone visible), dans Downloads/kitsune-auto/ ; Kitsune la verse ensuite aux preuves.
+// Capture défilante (Alt+Maj+D) : toutes les vues d'une page longue, assemblées par Kitsune en une image.
 "use strict";
 const DOSSIER = "kitsune-auto";
 const DELAI_MS = 2500;          // laisse la page finir de s'afficher
@@ -46,6 +47,10 @@ async function capturer(tabId, force) {
     try { image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" }); } catch (e) { image = ""; }
   }
   const donnees = { version: 1, url, titre, date: new Date().toISOString(), declenchement: force ? "manuel" : "automatique", html, image };
+  await enregistrer(donnees, tabId);
+}
+
+async function enregistrer(donnees, tabId) {
   const lien = URL.createObjectURL(new Blob([JSON.stringify(donnees)], { type: "application/json" }));
   try {
     const id = await browser.downloads.download({ url: lien, filename: `${DOSSIER}/${Date.now()}_${tabId}.json`,
@@ -59,6 +64,46 @@ async function capturer(tabId, force) {
     browser.downloads.onChanged.addListener(fin);
   } catch (e) { URL.revokeObjectURL(lien); }
 }
+
+// Capture défilante (Alt+Maj+D ou clic droit) : fait défiler la page écran par écran et enregistre chaque vue ;
+// Kitsune les assemble en une image longue. Un second appui arrête le défilement (fils sans fin des réseaux sociaux).
+const MAX_ECRANS = 40, PAUSE_MS = 1500;
+let defilementEnCours = null;
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+async function executer(tabId, code) {
+  const r = await browser.tabs.executeScript(tabId, { code });
+  return r && r[0];
+}
+async function defiler(tabId) {
+  if (defilementEnCours !== null) { defilementEnCours = null; return; }   // second appui : arrêt
+  let tab;
+  try { tab = await browser.tabs.get(tabId); } catch (e) { return; }
+  if (!eligible(tab.url)) return;
+  defilementEnCours = tabId;
+  const vues = [];
+  let dernierY = -1, immobile = 0;
+  try {
+    await executer(tabId, "window.scrollTo(0, 0)");
+    await attendre(PAUSE_MS);
+    for (let i = 0; i < MAX_ECRANS && defilementEnCours === tabId; i++) {
+      browser.browserAction.setBadgeText({ text: String(i + 1) });
+      const [y, vh, ratio] = await executer(tabId, "[window.scrollY, window.innerHeight, window.devicePixelRatio || 1]");
+      if (y === dernierY) { if (++immobile >= 2) break; } else { immobile = 0; dernierY = y;
+        const image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "png" });
+        vues.push({ image, y, ratio }); }
+      await executer(tabId, `window.scrollBy(0, ${0.85} * window.innerHeight)`);
+      await attendre(PAUSE_MS);                        // laisse charger la suite du fil
+    }
+    const [html, titre, url, texte] = await executer(tabId,
+      "[document.documentElement.outerHTML, document.title, location.href, document.body ? document.body.innerText : '']");
+    if (vues.length) await enregistrer({ version: 2, url, titre, date: new Date().toISOString(), declenchement: "defilement",
+                                         html, texte, image: "", vues }, tabId);
+  } catch (e) { /* page protégée ou fermée pendant le défilement */ }
+  defilementEnCours = null;
+  badge();
+}
+browser.menus.create({ id: "kitsune-defiler", title: "Kitsune : capture défilante de la page (Alt+Maj+D)", contexts: ["page"] });
+browser.menus.onClicked.addListener((info, tab) => { if (info.menuItemId === "kitsune-defiler" && tab) defiler(tab.id); });
 
 function programmer(tabId) {
   clearTimeout(minuteries.get(tabId));
@@ -84,8 +129,9 @@ browser.commands.onCommand.addListener(async cmd => {
     for (const t of await browser.tabs.query({})) appliquerFlou(t.id);
     return;
   }
-  if (cmd !== "capturer") return;
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-  if (tab) capturer(tab.id, true);
+  if (!tab) return;
+  if (cmd === "defiler") return defiler(tab.id);
+  if (cmd === "capturer") capturer(tab.id, true);
 });
 badge();

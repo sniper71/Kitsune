@@ -197,7 +197,22 @@ def detail_enquete(slug):
         "fiabilite": E.FIABILITE, "credibilite": E.CREDIBILITE,
         "dossier": str(d),
         "formation": E.exercice_public(E.exercices()[meta["formation"]]) if meta.get("formation") in E.exercices() else None,
+        "videos": videos_enquete(d),
+        "tracelabs": E.tl_charger(d)["elements"] if meta.get("modele") == "tracelabs" or (d / "tracelabs.json").is_file() else None,
+        "tl_categories": {k: v[0] + (f" ({v[1]} pts)" if v[1] else "") for k, v in E.TL_CATEGORIES.items()},
     }
+
+
+EXT_VIDEOS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".3gp", ".ts"}
+
+
+def videos_enquete(d):
+    res = []
+    for base in ("preuves", "materiel", "navigateur/Downloads", "captures"):
+        b = d / base
+        if b.is_dir():
+            res += [f.relative_to(d).as_posix() for f in b.rglob("*") if f.is_file() and f.suffix.lower() in EXT_VIDEOS]
+    return sorted(res)[:200]
 
 
 def surveillance_ui(d):
@@ -255,6 +270,8 @@ def etat_general():
         "sauvegarde": {"supports": E.supports_amovibles(), "derniere": E.charger_json(E.FICHIER_SAUVEGARDE, None),
                        "auto": {k: v for k, v in (E.charger_json(E.FICHIER_CONFIG_UTIL, {}).get("sauvegarde_auto") or {}).items() if k != "empreinte"}},
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
+        "vpn_connexions": E.connexions_wireguard(),
+        "visite_faite": bool(E.prefs_ui().get("visite_faite")),
     }
 
 
@@ -379,6 +396,20 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if chemin == "/logo.png":
             f = WS_HOME / "branding" / "logo-96.png"
             return self._envoyer(200, f.read_bytes() if f.is_file() else b"", "image/png")
+
+        if chemin.startswith("/fiche-persona/"):
+            if not self._cookie_ok():
+                return self._erreur("non autorisé", 403)
+            ref = chemin[len("/fiche-persona/"):]
+            if not re.fullmatch(r"P\d{3,}", ref) or E.personas_verrouille():
+                return self._erreur("persona inconnue ou répertoire verrouillé", 404)
+            data = E.charger_personas()
+            p_ = E.trouver_persona(data, ref)
+            if not p_:
+                return self._erreur("persona inconnue", 404)
+            f = E.ecrire_fiche_persona(data, p_)
+            return self._envoyer(200, f.read_bytes(), "text/html; charset=utf-8", {
+                "Content-Security-Policy": "sandbox allow-modals; default-src 'none'; style-src 'unsafe-inline'"})
 
         if chemin.startswith("/fichier/"):
             if not self._cookie_ok():
@@ -586,6 +617,85 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("aucun terminal disponible : lancez « sudo kitsune-maj kitsune »")
                 return self._json({"code": 0, "sortie": "Mise à jour lancée dans un terminal (mot de passe demandé). "
                                                          "L'interface se fermera à la fin : rouvrez-la avec l'icône Kitsune."})
+            if chemin == "/api/retour":
+                b = self._corps_json()
+                return self._json(E.preparer_retour(str(b.get("message") or "")[:5000], str(b.get("titre") or "")[:120],
+                                                    autotest_=not b.get("sans_autotest")))
+            if chemin == "/api/preferences":
+                b = self._corps_json()
+                return self._json(E.sauver_prefs_ui(**{k: bool(v) for k, v in b.items() if k in ("visite_faite",)}))
+            if chemin == "/api/vpn":
+                b = self._corps_json()
+                act, nom = b.get("action"), str(b.get("nom") or "")
+                if act == "test":
+                    return self._json({"tache": lancer_tache(["vpn", "test"], "Test de fuites VPN")})
+                if act in ("activer", "desactiver") and re.fullmatch(r"[\w.-]{1,40}", nom):
+                    code, sortie = executer(["vpn", act, nom], delai=60)
+                    return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+                return self._erreur("requête invalide")
+            if chemin == "/api/vpn-importer":
+                q = urllib.parse.parse_qs(u.query)
+                nom = (q.get("nom") or [""])[0]
+                n = int(self.headers.get("Content-Length") or 0)
+                if not re.fullmatch(r"[a-zA-Z0-9_-]{1,15}", nom) or not 0 < n < 100_000:
+                    return self._erreur("nom d'interface (wg-fr…) ou fichier invalide")
+                dossier = E.STATE_DIR / "vpn-import"
+                dossier.mkdir(parents=True, exist_ok=True)
+                os.chmod(dossier, 0o700)
+                f = dossier / f"{nom}.conf"
+                f.write_bytes(self.rfile.read(n))
+                os.chmod(f, 0o600)
+                try:
+                    E.lire_conf_wireguard(f)
+                except ValueError as err:
+                    f.unlink(missing_ok=True)
+                    return self._erreur(str(err))
+                if not ouvrir_terminal("Import du VPN", [sys.executable, str(ENQUETE), "vpn", "importer", str(f), "--nom", nom,
+                                                        "--supprimer-source"]):
+                    f.unlink(missing_ok=True)
+                    return self._erreur("aucun terminal disponible : enquete vpn importer FICHIER --nom " + nom)
+                return self._json({"code": 0, "sortie": "Import lancé dans un terminal : le mot de passe administrateur y est "
+                                                        "demandé pour ajouter ce VPN au kill-switch."})
+            if chemin == "/api/moi":
+                b = self._corps_json()
+                args = ["moi"]
+                for k in ("pseudo", "email", "telephone", "domaine", "nom"):
+                    for v in re.split(r"[,;\n]", str(b.get(k) or "")):
+                        if v.strip():
+                            args += [f"--{k}", v.strip()[:200]]
+                if len(args) == 1:
+                    return self._erreur("indiquez au moins un identifiant")
+                return self._json({"tache": lancer_tache(args, "Audit de mon exposition")})
+            if chemin == "/api/fusionner":
+                q = urllib.parse.parse_qs(u.query)
+                slug = self._slug((q.get("e") or [""])[0])
+                par = (q.get("par") or [""])[0][:80]
+                depuis = (q.get("depuis") or [""])[0]
+                extra = ["--par", par] if par else []
+                if depuis:
+                    code, sortie = executer(["fusionner", "--depuis-enquete", self._slug(depuis), "-e", slug] + extra, delai=900)
+                    return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > MAX_DEPOT:
+                    return self._erreur("fichier vide ou trop volumineux")
+                tmp = E.STATE_DIR / f"fusion-{secrets.token_hex(4)}"
+                tmp.mkdir(parents=True)
+                try:
+                    f = tmp / "paquet.kitsune"
+                    with open(f, "wb") as h_:
+                        reste = n
+                        while reste > 0:
+                            bloc = self.rfile.read(min(1 << 20, reste))
+                            if not bloc:
+                                break
+                            h_.write(bloc)
+                            reste -= len(bloc)
+                    mdp = self.headers.get("X-Kitsune-Mdp") or ""
+                    args = ["fusionner", str(f), "-e", slug] + extra + (["--avec-mdp", "--mdp-stdin"] if mdp else [])
+                    code, sortie = executer(args, delai=900, entree=(urllib.parse.unquote(mdp) + "\n") if mdp else None)
+                finally:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if chemin == "/api/maj-verifier":
                 return self._json(E.etat_maj(rafraichir=True))
             if chemin == "/api/style-rapport":
@@ -801,6 +911,26 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if action == "portrait":
                 args = ["portrait"] + ([str(b["piste"])] if b.get("piste") else []) + e + (["--pdf"] if b.get("pdf") else [])
                 return self._json({"tache": lancer_tache(args, "Portrait d'une page")})
+            if action == "images-cles":
+                v = str(b.get("video") or "").strip()
+                if not v or ".." in v:
+                    return self._erreur("vidéo obligatoire")
+                args = ["images-cles", v] + e + (["--chrono"] if b.get("chrono") else []) + \
+                       (["--seuil", str(float(b["seuil"]))] if b.get("seuil") else [])
+                return self._json({"tache": lancer_tache(args, f"Images clés : {Path(v).name}")})
+            if action == "tracelabs":
+                op = b.get("op")
+                if op == "ajouter":
+                    args = ["tracelabs", "ajouter", str(b.get("ref") or ""), str(b.get("categorie") or ""),
+                            "--pertinence", str(b.get("pertinence") or "")] + (["--url", str(b["url"])] if b.get("url") else []) + e
+                elif op in ("soumis", "retirer"):
+                    args = ["tracelabs", op, str(b.get("n") or "")] + e
+                elif op == "exporter":
+                    args = ["tracelabs", "exporter"] + e
+                else:
+                    return self._erreur("requête invalide")
+                code, sortie = executer(args)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if action == "ocr":
                 return self._json({"tache": lancer_tache(["ocr"] + e, "Lecture du texte des images")})
             if action == "sosies":

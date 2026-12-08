@@ -82,9 +82,15 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Sortie Tor par enquête** : le navigateur passe par Tor, derrière le VPN ; sortie vérifiée par check.torproject.org à l'ouverture, Tor arrêté à la fermeture.
 
 **Sauvegarde et travail en équipe**
+- **Fusionner le travail d'un collègue** (`enquete fusionner`) : pistes, liens, chronologie, preuves et notes d'un paquet reçu ou d'une autre enquête, sans doublon, avec le nom de l'auteur sur chaque élément.
+- **Export Trace Labs** (`enquete tracelabs`) : éléments classés par catégorie Search Party, pertinence et preuve, suivi des soumissions, export Markdown et CSV.
 - **Sauvegarde automatique** chiffrée pour votre clé dès que le support est branché, avec clé de secours pour restaurer ailleurs.
 - **Sauvegarde chiffrée** (AES-256) de tout (enquêtes, personas, clés API) vers une clé USB ou un disque externe, restaurable sur un autre poste. Les enquêtes chiffrées restent chiffrées dans la sauvegarde. Rappel sur l'accueil au-delà de 7 jours.
 - **Transmettre une enquête** à un collègue : paquet chiffré pour sa clé, signé par la vôtre ; à la réception, Kitsune vérifie la signature et que le registre des preuves est identique à celui de l'expéditeur. Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.
+
+**Pages longues et vidéos**
+- **Capture défilante** (Alt+Maj+D dans le navigateur de l'enquête) : la page défile écran par écran et devient une image longue versée aux preuves, avec son texte.
+- **Images clés d'une vidéo** (`enquete images-cles`) : une image par changement de plan, minutage, planche contact, dates dans la chronologie si la vidéo déclare la sienne.
 
 **Vérifier une image**
 - **Authenticité** (`enquete authenticite`) : Content Credentials (C2PA), marques de génération par IA, analyse du niveau d'erreur (ELA) pour repérer les retouches.
@@ -101,10 +107,13 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 **Interface en anglais** (bêta) : bouton FR/EN en haut à droite.
 
 **Entretien et fiabilité**
+- **Signaler un problème** (bouton en haut de l'interface, `enquete retour`) : rapport anonymisé (poste, autotest, erreurs) et ticket GitHub pré-rempli.
+- **Visite guidée** de l'interface au premier lancement (bouton « ? »).
+- **Gestion des VPN** (carte VPN, `enquete vpn`) : import des fichiers WireGuard avec ajout au kill-switch, bascule entre connexions, **test de fuites** (tunnel, route, DNS, IPv6, kill-switch, WebRTC) ; le VPN d'une enquête s'active à son ouverture.
 - **Autotest du poste** : contrôle complet en conditions réelles, avec la commande qui corrige chaque point.
 - **Journal des erreurs inattendues**, sans données personnelles, à transmettre pour un diagnostic.
 - **Diagnostic réseau** (bouton « Réseau », `enquete reseau`) : pas d'Internet ? Kitsune vérifie la carte, l'adresse IPv4, le DHCP, la passerelle, le DNS (UDP et TCP), le kill-switch et l'IPv6, puis affiche la cause probable et la commande pour réparer.
-- **Mises à jour depuis l'interface** : un bandeau annonce une nouvelle version publiée sur GitHub, « Mettre à jour » ouvre un terminal (`sudo kitsune-maj kitsune`). La version précédente est conservée : `sudo kitsune-maj retour`.
+- **Mises à jour depuis l'interface** : une pastille dans la barre du haut et un bandeau annoncent, avec le résumé des nouveautés, une nouvelle version publiée sur GitHub, « Mettre à jour » ouvre un terminal (`sudo kitsune-maj kitsune`). La version précédente est conservée : `sudo kitsune-maj retour`.
 - **Outils mis à jour chaque semaine** automatiquement, seulement si un VPN est actif (`/var/log/kitsune-maj.log`).
 
 **Personnalisation**
@@ -117,11 +126,13 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 
 **Personas (sock puppets)**
 - Répertoire central chiffrable (`enquete persona`, bouton « Personas » de l'interface) : fiche d'identité fictive, comptes par plateforme (âge, statut, entrée KeePassXC, jamais de mot de passe), historique d'usage.
+- **Fiche imprimable** de chaque persona (identité, récit, comptes, alertes, règles d'usage) ; alerte quand un compte inactif depuis plus de 90 jours risque d'être fermé.
 - Alertes de cloisonnement : persona partagée entre enquêtes, e-mail, téléphone ou photo commun, pays différent de la sortie VPN, compte dormant à réchauffer, photo non vérifiée.
 - Intégration aux enquêtes : choix dans une liste à la création (pays et VPN repris), contrôles et rappel des comptes à l'ouverture, persona **grillée** bloquée, enquêtes exposées listées.
 - Volontairement exclus : la création automatisée de comptes et le contournement des vérifications. Le guide rappelle le cadre (consultation passive, aucune personne réelle).
 
 **Sécurité des données**
+- **Mon exposition** (`enquete moi`) : vos propres identifiants passés aux mêmes outils qu'une cible, dans une enquête séparée, avec la liste de ce qu'il faut nettoyer.
 - **Enquêtes chiffrées** (gocryptfs, AES-256) : chaque enquête peut être rangée dans un coffre, verrouillé à chaque fermeture de session. Une clé de secours est affichée une seule fois à la création. `enquete deverrouiller`, `verrouiller`, `chiffrer` (conversion d'une enquête existante).
 - **Bouton panique** (Ctrl+Alt+P, icône PANIQUE, bouton de l'interface) : ferme tous les navigateurs d'enquête, arrête l'interface, verrouille toutes les enquêtes chiffrées (ainsi que les coffres des personas et des clés API), vide le presse-papiers et verrouille l'écran.
 - **Binaires vérifiés** : PhoneInfoga, subfinder, gau, amass et waybackurls sont téléchargés depuis leurs publications officielles sur GitHub, et rejetés si leur empreinte SHA-256 ne correspond pas à celle publiée par l'éditeur (`sudo kitsune-binaires`).

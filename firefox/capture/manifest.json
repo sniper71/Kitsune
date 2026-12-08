@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Kitsune — capture automatique",
-  "version": "1.2",
-  "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible).",
+  "version": "1.3",
+  "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible) ; capture défilante des pages longues.",
   "browser_specific_settings": {
     "gecko": {
       "id": "capture@kitsune.local",
@@ -12,7 +12,8 @@
   "permissions": [
     "<all_urls>",
     "tabs",
-    "downloads"
+    "downloads",
+    "menus"
   ],
   "background": {
     "scripts": [
@@ -36,6 +37,12 @@
         "default": "Alt+Shift+F"
       },
       "description": "Mode flou : révéler ou reflouter les images de toutes les pages"
+    },
+    "defiler": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Capture défilante : toute la page, écran par écran (second appui : arrêt)"
     }
   },
   "icons": {

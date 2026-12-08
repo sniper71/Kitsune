@@ -1,18 +1,89 @@
-# 🦊 Kitsune {{VERSION}} — ready-to-use image
+<div align="center">
 
-> 🇫🇷 [Version française](README.md)
+<img src="https://raw.githubusercontent.com/{{DEPOT_SOURCE}}/main/branding/logo-96.png" width="96" alt="">
 
-**Kitsune** is a workstation for **OSINT** (open-source intelligence), shipped as a ready-to-import Debian 13 **virtual machine**.
-Every investigation is **compartmentalised**: its own browser, persona, VPN exit, log and evidence register. Safeguards prevent the classic mistakes; automated tools collect, file, link and produce the report.
+# Kitsune {{VERSION}}
 
-The interface can be switched to English (beta). Commands, folders and terminal messages are in French (`enquete` = investigation). The user guide exists in English.
+**Compartmentalised OSINT workstation — ready-to-import Debian 13 virtual machine**
 
-This repository holds **the image** (in the [releases](https://github.com/{{DEPOT_IMAGE}}/releases)) and the description of its contents.
-Source code and building from Debian live in the [**{{DEPOT_SOURCE}}**](https://github.com/{{DEPOT_SOURCE}}) repository.
+**[⬇️ Download the image]({{LIEN_TELECHARGEMENT}})** · [Contents](CONTENU.md) (French) · [Changelog](CHANGELOG.md) · [Website and guide](https://{{PAGES}}/) · 🇫🇷 [Français](README.md)
 
-- 📦 [What the image contains](CONTENU.md) (French): features, safeguards, about fifty tools
-- 📝 [Changelog](CHANGELOG.md) (French)
-- 🌐 [Website and online guide](https://{{PAGES}}/)
+</div>
+
+---
+
+**Kitsune** is a workstation for **OSINT** (open-source intelligence). Every investigation is **compartmentalised**: its own isolated browser, persona, checked VPN exit, log and evidence register. Safeguards prevent the classic mistakes; automated tools collect, file, link and produce the report.
+
+The interface can be switched to English (beta); commands and terminal messages are in French (`enquete` = investigation). The user guide exists in English.
+
+**Contents:** [How it works](#how-it-works) · [Requirements](#requirements) · [Download](#1-download) · [Verify](#2-verify-essential) · [Import](#3-import) · [First boot](#4-first-boot)
+
+This repository holds the image description and its **signed checksums**. Source code and building from Debian: [**{{DEPOT_SOURCE}}**](https://github.com/{{DEPOT_SOURCE}}).
+
+## How it works
+
+### The idea: one investigation = one sealed box
+
+When you open an investigation, Kitsune puts several layers around it:
+
+| Layer | What Kitsune does |
+|---|---|
+| **Machine** | everything happens inside the VM, never on your personal computer; encrypted disk |
+| **Network** | mandatory, checked VPN, kill-switch (if the VPN drops, nothing gets out), IPv6 off, DNS inside the tunnel; optional Tor exit per investigation |
+| **Browser** | one Firefox per investigation, confined to its folder, with a fingerprint consistent with the VPN exit country |
+| **Identity** | one persona (sock puppet) per investigation, with its accounts; warning if you reuse it elsewhere |
+| **Data** | one folder per investigation, optionally encrypted, locked when closed |
+| **Tools** | search tools run in a sandbox, with no access to your other investigations |
+
+Nothing goes online without the VPN, and the built-in OPSEC guide lists exactly what each feature sends (or does not send) to the Internet.
+
+### An investigation, step by step
+
+```mermaid
+flowchart LR
+  A[Create] --> B[Open] --> C[Collect] --> D[Link and analyse] --> E[Report] --> F[Close and archive]
+```
+
+1. **Create** — `enquete nouvelle NAME` starts a wizard: goal, legal framework, persona, exit country, encryption. Templates exist (Trace Labs, company, phishing, image).
+2. **Open** — `enquete ouvrir NAME` checks the VPN, the visible IP address and the kill-switch **before** starting the isolated browser. If something is wrong, it refuses and explains why.
+3. **Collect** — browse normally: every page you visit is **captured automatically** into the evidence. Paste a username, e-mail, phone number, domain or image into the universal search (`enquete analyser VALUE`): Kitsune recognises the type, runs the right tools and files the results.
+4. **Link and analyse** — new leads found in pages and results are suggested automatically. The graph shows the links, the timeline fills in, and pivot tools help you go further: date hidden in an ID, old versions of a site, sites linked by their ad trackers, same profile picture, document authors, look-alike domains, analysis of competing hypotheses…
+5. **Report** — `enquete rapport --pdf --signer` produces a full report (method, graded leads, evidence with hashes, timeline, graph), signed and timestamped. Also: one-page summary with confidence level, target profile, English version, redacted version for wide distribution, legal, journalistic or corporate templates.
+6. **Close and archive** — `enquete fermer` adds the history to the evidence and locks the folder again. At the end: encrypted archive, encrypted hand-over to a colleague, retention period tracking (GDPR).
+
+At any time, **Ctrl+Alt+P** (panic button) closes the investigation browsers, locks the encrypted investigations, clears the clipboard and locks the screen.
+
+### Interface or terminal
+
+Everything can be done from the **graphical interface** (Kitsune icon on the desktop): dashboard, leads, target files, evidence, timeline, graph, map, hypotheses, reports. The same features exist on the command line (`enquete aide`), handy to go fast or automate.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/{{DEPOT_SOURCE}}/main/docs/captures/pistes.jpg" width="49%" alt="Leads">
+<img src="https://raw.githubusercontent.com/{{DEPOT_SOURCE}}/main/docs/captures/chrono.jpg" width="49%" alt="Timeline">
+</p>
+
+### Try it in five minutes
+
+After first boot, with no VPN and no real target:
+
+```bash
+enquete demo                    # creates a complete sample investigation to explore in the interface
+enquete formation               # six guided exercises on fictitious targets, offline
+enquete autotest --hors-ligne   # checks that the workstation and its tools work
+```
+
+A bug, an idea? **Report a problem** button at the top of the interface (`enquete retour`): it prepares an anonymised report and a pre-filled GitHub issue.
+
+### Who is it for?
+
+Analysts, journalists, researchers, corporate investigators, Trace Labs CTF players, OSINT trainers and students — anyone doing open-source research who wants to **stay unnoticed, lose nothing and be able to prove** what they found.
+
+### What Kitsune does not do
+
+- It does not make you anonymous by magic: bad habits (logging into your personal account, reusing a persona) defeat the protections. The OPSEC checklist (`enquete checklist`) is there for that.
+- It does not provide a VPN: you need a WireGuard-compatible subscription.
+- The VM does not protect your host computer if the host itself is compromised.
+- It authorises nothing: you remain responsible for the legal framework of your research.
 
 ## Requirements
 
@@ -26,18 +97,7 @@ Source code and building from Debian live in the [**{{DEPOT_SOURCE}}**](https://
 
 ## 1. Download
 
-From the [latest release](https://github.com/{{DEPOT_IMAGE}}/releases/latest), download:
-- `kitsune-{{VERSION}}.ova` — or, if the image is split (GitHub's 2 GB per-file limit), **all** parts `kitsune-{{VERSION}}.ova.part00`, `part01`…;
-- `SHA256SUMS`, and if present `SHA256SUMS.asc` and `cle-publique-mainteneur.asc` (maintainer's public key).
-
-Split image? Join the parts:
-
-```bash
-cat kitsune-{{VERSION}}.ova.part* > kitsune-{{VERSION}}.ova            # Linux, macOS
-```
-```powershell
-cmd /c copy /b kitsune-{{VERSION}}.ova.part00+kitsune-{{VERSION}}.ova.part01 kitsune-{{VERSION}}.ova   # Windows (list every part)
-```
+{{BLOC_TELECHARGEMENT}}
 
 ## 2. Verify (essential)
 
@@ -47,7 +107,10 @@ gpg --import cle-publique-mainteneur.asc
 gpg --verify SHA256SUMS.asc SHA256SUMS            # "Good signature"
 ```
 On Windows: `Get-FileHash kitsune-{{VERSION}}.ova -Algorithm SHA256` and compare with the line in `SHA256SUMS`.
+Official SHA-256 of `kitsune-{{VERSION}}.ova`: `{{SHA256_IMAGE}}`  
 Maintainer key fingerprint: **{{EMPREINTE_CLE}}** — check it through another channel.
+
+> The image may be hosted outside GitHub, but **its checksums are only published here**: if the downloaded file does not match, do not use it.
 
 ## 3. Import
 

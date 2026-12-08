@@ -61,11 +61,14 @@ a{color:var(--rouge-doux)}
   <a href="#pivots">Dater, remonter le temps, relier</a>
   <a href="#relier-sites">Relier des sites et des documents</a>
   <a href="#image">Vérifier une image</a>
+  <a href="#pages-videos">Pages longues et vidéos</a>
+  <a href="#exposition">Votre propre exposition</a>
+  <a href="#tracelabs">CTF Trace Labs</a>
   <a href="#conclure">Hypothèses et synthèse</a>
   <a href="#conservation">Durée de conservation</a>
   <a href="#sensible">Contenus choquants, sites sensibles</a>
   <a href="#ia">Résumés par IA locale</a>
-  <a href="#entretien">Mises à jour et pannes</a>
+  <a href="#entretien">Mises à jour, pannes, signaler un problème</a>
   <a href="#perso">Personnaliser</a>
   <a href="#documents">Documents de la cible</a>
   <a href="#raccourcis">Raccourcis clavier</a>
@@ -96,13 +99,16 @@ a{color:var(--rouge-doux)}
   <ol class="etapes">
     <li><b>Changez le mot de passe.</b> Celui fourni avec Kitsune (<code>osint</code>) est connu de tous.</li>
     <li><b>Ajoutez votre VPN.</b> Téléchargez chez votre fournisseur (Mullvad, Proton, IVPN…) un fichier de configuration
-      <b>WireGuard</b> (<code>.conf</code>) et indiquez-le à l'assistant. Donnez à l'interface un nom parlant, comme <code>wg-fr</code>.</li>
+      <b>WireGuard</b> (<code>.conf</code>) et indiquez-le à l'assistant. Donnez à l'interface un nom parlant, comme <code>wg-fr</code>.
+      Plus tard, la carte <b>VPN</b> de l'accueil importe d'autres fichiers et teste les fuites.</li>
     <li><b>Activez le kill-switch</b> quand l'assistant le propose : si le VPN tombe, plus rien ne sort de la machine.</li>
     <li><b>Mettez à jour</b> les outils.</li>
     <li><b>Vérifiez le diagnostic</b> : tout doit être <span style="color:#5fd38d">OK</span>.</li>
     <li><b>Essayez la démonstration</b> : elle crée une enquête d'exemple complète pour découvrir l'outil sans risque.</li>
     <li><b>Faites un exercice</b> : bouton <b>Formation</b> de l'interface. Six cas fictifs, hors ligne, avec correction : le meilleur moyen d'apprendre.</li>
   </ol>
+  <p>À la première ouverture de l'interface, une <b>visite guidée</b> en neuf étapes présente chaque zone ; le bouton <b>?</b> en haut la relance.
+  Un bug, une idée ? Bouton <b>Signaler un problème</b>, en haut également.</p>
   <p class="astuce">Conseil : si vous utilisez Kitsune dans une machine virtuelle, prenez un <b>instantané (snapshot)</b>
   une fois ces étapes terminées. Restaurez-le entre deux enquêtes sensibles.</p>
 </section>
@@ -123,10 +129,12 @@ a{color:var(--rouge-doux)}
     <li><b>Fiches cibles</b> : pour chaque piste de départ, tout ce qui en découle (comptes, e-mails, téléphones, domaines, lieux) regroupé sur une fiche, avec la chronologie et les preuves qui s'y rapportent. Les fiches figurent aussi dans le rapport.</li>
     <li><b>Carte</b> : les lieux de l'enquête. Les coordonnées GPS trouvées dans les photos s'ajoutent automatiquement. Le fond de carte n'est chargé (depuis OpenStreetMap) que si vous cliquez sur « Afficher la carte ».</li>
     <li><b>Chronologie</b>, <b>Graphe</b> des liens, <b>Notes</b> et <b>fiche persona</b> (Ctrl+S pour enregistrer), <b>Rapports</b>, <b>Journal</b>.</li>
-    <li>À l'accueil, le panneau <b>Santé des outils</b> indique quels outils fonctionnent encore, et la carte <b>Clés API</b> gère vos clés de services.</li>
+    <li>À l'accueil, le panneau <b>Santé des outils</b> indique quels outils fonctionnent encore, la carte <b>VPN</b> gère vos connexions WireGuard,
+      la carte <b>Mon exposition</b> audite vos propres traces, et la carte <b>Clés API</b> gère vos clés de services.</li>
     <li>À gauche, <b>Formation</b> : les exercices guidés.</li>
     <li>En haut d'une enquête, <b>Réglages</b> : changer son nom, sa couleur, sa persona, son pays, son VPN ou l'empreinte du navigateur. L'en-tête affiche aussi le <b>temps passé</b>.</li>
-    <li>En haut à droite, <b>EN</b> passe l'interface en anglais (bêta) ; <b>FR</b> revient au français.</li>
+    <li>En haut à droite, <b>Signaler un problème</b>, <b>?</b> (visite guidée) et <b>EN</b>, qui passe l'interface en anglais (bêta) ; <b>FR</b> revient au français.
+      Quand une nouvelle version est publiée, une pastille rouge « Kitsune X disponible » apparaît à côté de l'état du VPN.</li>
     <li>En haut à droite, le bouton rouge <b>PANIQUE</b> (voir plus bas).</li>
   </ul>
   <p class="astuce">L'interface fonctionne uniquement sur votre machine (adresse 127.0.0.1) et est protégée par une clé secrète :
@@ -459,6 +467,39 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <p>Pour situer et dater la même photo : <a href="#geoloc">Géolocaliser une photo</a> (soleil, ombres, météo du jour), et <code>enquete similaires</code> pour la retrouver ailleurs.</p>
 </section>
 
+<section id="pages-videos">
+  <h2>Pages longues et vidéos</h2>
+  <ul>
+    <li><b>Capture défilante</b> : sur un fil qui se charge en défilant (X, Instagram, Facebook, TikTok, forums…), appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd>
+      dans le navigateur de l'enquête (ou clic droit, « Kitsune : capture défilante »). La page remonte en haut puis défile toute seule, écran par écran ; le badge de l'extension
+      compte les écrans. Appuyez de nouveau pour arrêter (fils sans fin). Kitsune assemble les écrans en une <b>image longue</b> versée aux preuves, avec le HTML et le
+      <b>texte</b> de la page (trouvé par la recherche). Pendant le défilement, ne touchez pas à la page.</li>
+    <li><b>Images clés d'une vidéo</b> (onglet Preuves ; <code>enquete images-cles VIDEO</code>) : Kitsune repère chaque changement de plan et en garde une image,
+      avec son minutage (<code>index.csv</code>) et une <b>planche contact</b>. Ces images se prêtent à la recherche inversée, à la géolocalisation, et leur texte est lu (OCR).
+      « Dater dans la chronologie » (<code>--chrono</code>) ajoute un événement par image si la vidéo déclare sa date d'enregistrement ; vérifiez-la : elle peut être celle d'un réencodage.
+      <code>--seuil</code> règle la sensibilité (0,1 = beaucoup d'images, 0,5 = peu).</li>
+  </ul>
+</section>
+
+<section id="exposition">
+  <h2>Votre propre exposition</h2>
+  <p>Avant d'enquêter sur les autres, regardez ce qu'on trouve sur vous. Carte <b>Mon exposition</b> de l'accueil (<code>enquete moi --pseudo … --email …</code>) :
+  vos pseudos, e-mails, numéros, domaines et nom passent par les mêmes outils qu'une cible, dans une enquête séparée « Mon exposition AAAA-MM-JJ » qui n'utilise aucune persona.
+  Le bilan (<code>notes/bilan-exposition.md</code>, onglet Notes) liste, pour chaque identifiant, les adresses publiques trouvées sous forme de cases à cocher, et ce qu'il faut faire :
+  fermer ou rendre privés des comptes, changer des mots de passe, demander des retraits.</p>
+  <p class="astuce">Les requêtes partent par le VPN, avec vos vrais identifiants : ne reliez jamais cette enquête à une persona, chiffrez-la (<code>--chiffrer</code>),
+  et relancez l'audit tous les six mois (<code>enquete moi --bilan -e NOM</code> régénère le bilan après de nouveaux scans).</p>
+</section>
+
+<section id="tracelabs">
+  <h2>CTF Trace Labs</h2>
+  <p>Pour les CTF « Search Party » de Trace Labs (recherche de personnes disparues), créez l'enquête avec le modèle <b>Trace Labs</b>. L'onglet Pistes affiche alors
+  une carte <b>Trace Labs — éléments à soumettre</b> : choisissez une piste (ou saisissez l'information), sa <b>catégorie</b> (Friends, Family, Employment, Basic Subject Info,
+  Advanced Subject Info, Day Last Seen, Advancing the Timeline, Dark Web, Location), pourquoi elle est pertinente et l'adresse qui la prouve. Marquez « Soumis » au fur et à mesure.
+  « Exporter » produit un bloc par élément (Markdown) et un tableau (CSV), prêts à copier dans la plateforme. En ligne de commande : <code>enquete tracelabs</code>.</p>
+  <p class="astuce">Le barème affiché est indicatif : il change d'un CTF à l'autre. Respectez les règles de Trace Labs : aucun contact avec la personne disparue ni avec ses proches.</p>
+</section>
+
 <section id="conclure">
   <h2>Hypothèses et synthèse</h2>
   <p><b>Hypothèses concurrentes</b> (onglet Hypothèses ; <code>enquete hypotheses</code>) : la méthode ACH des analystes du renseignement, contre le biais de confirmation.</p>
@@ -511,6 +552,10 @@ enquete purger NOM                        # suppression définitive (confirmatio
       Il le reçoit par la carte « Sauvegarde » de l'accueil (« Recevoir une enquête ») : Kitsune vérifie votre signature et que le registre des preuves est identique.
       Pour que la signature soit reconnue, il importe une fois votre clé publique : <code>enquete signature importer VOTRE-CLE.asc</code>.
       Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.</li>
+    <li><b>Fusionner le travail d'un collègue</b> (onglet Preuves, « Fusionner le travail d'un collègue » ; <code>enquete fusionner PAQUET.kitsune</code>) :
+      au lieu de recevoir son enquête à part, ajoutez-la à la vôtre. Pistes et liens, chronologie, preuves et notes sont repris sans doublon
+      (une preuve déjà présente, même empreinte, n'est pas recopiée), et chaque élément garde le nom de son auteur : colonne Source des pistes, note des preuves,
+      section « Notes de … ». La signature et le registre du paquet sont vérifiés comme à la réception. Vous pouvez aussi fusionner une autre enquête de votre poste.</li>
   </ul>
 </section>
 
@@ -541,7 +586,7 @@ enquete purger NOM                        # suppression définitive (confirmatio
 <section id="entretien">
   <h2>Mises à jour et pannes</h2>
   <ul>
-    <li><b>Nouvelle version de Kitsune</b> : un bandeau l'annonce à l'accueil. « Mettre à jour » ouvre un terminal qui demande votre mot de passe,
+    <li><b>Nouvelle version de Kitsune</b> : une pastille rouge dans la barre du haut et un bandeau à l'accueil l'annoncent, avec le résumé des nouveautés. « Mettre à jour » ouvre un terminal qui demande votre mot de passe,
       récupère la nouvelle version et la réinstalle. Rouvrez ensuite l'interface. Si quelque chose ne va pas : <code>sudo kitsune-maj retour</code> revient à la version d'avant.
       Vérifier à la main : <code>enquete version</code>.</li>
     <li><b>Les outils</b> se mettent à jour seuls chaque semaine, seulement quand un VPN est actif (pour ne jamais révéler votre adresse réelle).
@@ -552,6 +597,12 @@ enquete purger NOM                        # suppression définitive (confirmatio
       transmettez-le en cas de problème.</li>
     <li><b>Erreurs inattendues</b> : quand une commande ou l'interface rencontre une erreur imprévue, elle est notée (sans dossier personnel ni adresse e-mail) dans un journal
       consultable par <code>enquete erreurs</code> ou par le bouton « Erreurs inattendues » qui apparaît alors dans le panneau Santé des outils.</li>
+    <li><b>Signaler un problème</b> (bouton en haut ; <code>enquete retour</code>) : décrivez ce que vous faisiez et ce qui s'est passé. Kitsune ajoute la configuration du poste,
+      le résultat de l'autotest et les dernières erreurs, retire adresses IP, dossier personnel, noms d'enquêtes et de personas, puis propose d'<b>ouvrir un ticket GitHub pré-rempli</b>
+      ou de copier le texte pour l'envoyer autrement (Discord, e-mail). Relisez-le avant de l'envoyer.</li>
+    <li><b>Changer de VPN, en ajouter un, vérifier les fuites</b> : carte <b>VPN</b> de l'accueil (<code>enquete vpn</code>). « Importer » ajoute un fichier WireGuard
+      et sa sortie au kill-switch (mot de passe demandé dans un terminal) ; « Activer » bascule d'une connexion à l'autre ; « Tester les fuites » vérifie le tunnel,
+      la route par défaut, les serveurs DNS, IPv6, le kill-switch et WebRTC. Choisissez le VPN d'une enquête dans ses Réglages (Interface VPN) : il est activé tout seul à son ouverture.</li>
     <li><b>Plus d'Internet ?</b> Bouton <b>Réseau</b> en haut à droite (ou <code>enquete reseau</code>, ou « Diagnostic réseau » dans le menu) :
       Kitsune teste chaque étape et affiche la cause probable avec la commande à lancer. Dans une machine virtuelle, la solution la plus fréquente
       est de redémarrer l'ordinateur hôte (le réseau de VirtualBox se bloque parfois après une veille ou un changement de Wi-Fi).</li>
@@ -580,6 +631,7 @@ enquete purger NOM                        # suppression définitive (confirmatio
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td><b>Note rapide</b> : une petite fenêtre s'ouvre, la note est ajoutée (horodatée) au journal de l'enquête ouverte, sans quitter le navigateur</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Panique</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>K</kbd> (dans le navigateur d'enquête)</td><td>Enregistrer la page affichée maintenant (après un défilement)</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> (dans le navigateur d'enquête)</td><td><b>Capture défilante</b> : toute la page, écran par écran, assemblée en une image longue (second appui : arrêt)</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> (dans le navigateur d'enquête)</td><td>Mode flou : révéler ou reflouter toutes les images</td></tr>
   </table>
 </section>
@@ -594,6 +646,8 @@ enquete purger NOM                        # suppression définitive (confirmatio
     <li><b>Fiche</b> : nom, date de naissance et ville fictives, pays et sortie VPN, e-mail, téléphone, origine de la photo, récit de couverture.</li>
     <li><b>Comptes</b> : plateforme, identifiant, date de création (l'âge s'affiche), statut (actif, à réchauffer, suspendu, grillé),
       <b>nom de l'entrée KeePassXC</b> (jamais le mot de passe). Le bouton « Utilisé » note une utilisation.</li>
+    <li><b>Fiche imprimable</b> (bouton de la fiche de la persona ; <code>enquete persona fiche NOM</code>) : identité, récit de couverture, comptes avec leur âge et leur dernière
+      utilisation, alertes et règles d'usage, sur une page à garder à côté de vous pendant une session pour ne jamais vous contredire. Elle contient l'identité complète : ne la transmettez pas.</li>
     <li><b>Alertes de cloisonnement</b>, à la fois dans le répertoire et à l'ouverture de chaque session :
       <ul>
         <li>la même persona sert dans deux enquêtes en cours ;</li>
@@ -825,7 +879,10 @@ enquete purger NOM                        # suppression définitive (confirmatio
   <p>L'analyse complète demande la bibliothèque libphonenumber (installée par <code>install.sh</code>, paquet <code>python3-phonenumbers</code>). Sans elle, Kitsune applique des règles simplifiées.</p>
   <h3>Quelque chose ne fonctionne pas et je ne sais pas pourquoi.</h3>
   <p>Lancez l'<b>Autotest du poste</b> (panneau Santé des outils, ou <code>enquete autotest</code>) : il indique ce qui cloche et la commande qui le règle.
-  Si le problème persiste, transmettez le rapport d'autotest et le journal d'erreurs (<code>enquete erreurs --detail</code>) : ils ne contiennent ni adresse IP ni dossier personnel.</p>
+  Si le problème persiste, bouton <b>Signaler un problème</b> : il prépare un rapport anonymisé (autotest et erreurs compris) à envoyer au développeur.</p>
+  <h3>La capture défilante s'arrête trop tôt ou répète l'en-tête du site.</h3>
+  <p>Elle s'arrête quand la page ne défile plus ou après 40 écrans ; relancez Alt+Maj+D plus bas pour la suite. Les en-têtes et bandeaux fixes du site apparaissent
+  sur chaque écran : c'est normal, l'image reste fidèle à ce qui était affiché.</p>
   <h3>La recherche ne trouve pas un texte visible sur une capture d'écran.</h3>
   <p>Le texte des images est lu par OCR quelques secondes après la capture (et à la fermeture de la session). Pour les images plus anciennes : bouton « Lire le texte des images » (onglet Preuves).
   L'OCR a besoin de <code>tesseract-ocr-fra</code> pour les accents ; une écriture stylisée ou une image floue peuvent être mal lues.</p>
@@ -839,7 +896,7 @@ enquete purger NOM                        # suppression définitive (confirmatio
   <h3>Un outil ne fonctionne plus.</h3>
   <p>Les sites changent souvent. Lancez <b>Mettre à jour Kitsune</b>.</p>
   <h3>Je veux changer de VPN ou en ajouter un.</h3>
-  <p>Relancez l'<b>Assistant de configuration</b> : passez les étapes inutiles et importez le nouveau fichier WireGuard.</p>
+  <p>Carte <b>VPN</b> de l'accueil : « Importer » avec le nouveau fichier WireGuard, puis « Activer ». L'<b>Assistant de configuration</b> le fait aussi.</p>
   <h3>Le site affiche des captchas ou me bloque.</h3>
   <p>Votre adresse VPN est partagée avec d'autres utilisateurs. Changez de serveur dans le même pays, ou patientez.</p>
 </section>
