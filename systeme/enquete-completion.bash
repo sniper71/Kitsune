@@ -10,7 +10,8 @@ _enquete() {
         reseau version outils-perso style-rapport analyser tache profil-horaire variantes similaires pause
         dater historique avatars deplier hypotheses synthese conservation purger
         traceurs favicon auteurs numero authenticite meteo importer sauvegarde-auto
-        ocr sosies portrait autotest erreurs"
+        ocr sosies portrait autotest erreurs
+        retour vpn images-cles fusionner moi tracelabs"
   racine="$HOME/Enquetes"
   if (( COMP_CWORD == 1 )); then
     mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return
@@ -23,9 +24,13 @@ _enquete() {
     ouvrir|archiver|deverrouiller|verrouiller|chiffrer|transmettre|-e|--enquete)
       mapfile -t COMPREPLY < <(compgen -W "$(find "$racine" -mindepth 1 -maxdepth 1 -type d ! -name '_*' -printf '%f\n' 2>/dev/null)" -- "$cur"); return ;;
     persona|personas)
-      mapfile -t COMPREPLY < <(compgen -W "liste ajouter voir modifier compte griller verifier init chiffrer deverrouiller verrouiller" -- "$cur"); return ;;
+      mapfile -t COMPREPLY < <(compgen -W "liste ajouter voir modifier compte griller verifier fiche init chiffrer deverrouiller verrouiller" -- "$cur"); return ;;
     surveiller)
       mapfile -t COMPREPLY < <(compgen -W "liste ajouter retirer lancer vu" -- "$cur"); return ;;
+    vpn)
+      mapfile -t COMPREPLY < <(compgen -W "liste importer activer desactiver test" -- "$cur"); return ;;
+    tracelabs)
+      mapfile -t COMPREPLY < <(compgen -W "liste ajouter soumis retirer exporter" -- "$cur"); return ;;
     exporter)
       mapfile -t COMPREPLY < <(compgen -W "graphml maltego misp kml gpx" -- "$cur"); return ;;
     cles)

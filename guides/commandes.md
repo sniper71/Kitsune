@@ -1,6 +1,6 @@
 # Toutes les commandes de Kitsune
 
-Tapez `enquete` (ou `kitsune`) suivi de la commande. `enquete COMMANDE --help` détaille ses options ; la touche Tab complète commandes et noms d'enquêtes.
+Tapez `enquete` (ou `kitsune`) suivi de la commande. Dans le navigateur d'une enquête : Alt+Maj+K capture la page, **Alt+Maj+D lance la capture défilante** (second appui : arrêt), Alt+Maj+F révèle ou refloute les images. `enquete COMMANDE --help` détaille ses options ; la touche Tab complète commandes et noms d'enquêtes.
 La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une autre.
 
 | Commande | Rôle |
@@ -66,6 +66,13 @@ La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une 
 | `portrait [S001] [--pdf] [--caviarder]` | portrait d'une page d'une cible |
 | `rapport --gabarit judiciaire\|journalistique\|entreprise` | gabarit du rapport |
 | `autotest [--hors-ligne]` | contrôle complet du poste en conditions réelles |
+| `retour [-m "…"] [--sans-autotest]` | signaler un problème : rapport anonymisé (poste, autotest, erreurs) et ticket GitHub pré-rempli |
+| `vpn [liste\|importer F.conf --nom wg-fr\|activer NOM\|desactiver NOM\|test]` | connexions WireGuard, ajout au kill-switch, test de fuites ; le VPN d'une enquête (`modifier --vpn`) s'active à l'ouverture |
+| `images-cles VIDEO [--seuil 0.3] [--max 40] [--chrono]` | images clés d'une vidéo (changements de plan), planche contact, minutage |
+| `fusionner PAQUET.kitsune` · `fusionner --depuis-enquete NOM [--par "Alice"]` | intégrer le travail d'un collègue sans doublon, auteur noté sur chaque élément |
+| `moi --pseudo X --email Y [--telephone] [--domaine] [--nom] [--chiffrer]` · `moi --bilan -e NOM` | audit de votre propre exposition, liste de ce qu'il faut nettoyer |
+| `tracelabs [ajouter S003\|P12\|"texte" CATEGORIE --pertinence "…" [--url]\|soumis N\|retirer N\|exporter]` | éléments à soumettre au CTF Trace Labs (catégories : amis, famille, emploi, info-base, info-avancee, dernier-jour, chronologie, dark-web, localisation) |
+| `persona fiche NOM [--pdf]` | fiche imprimable d'une persona (identité, récit, comptes, alertes, règles d'usage) |
 | `erreurs [--detail] [--effacer]` | journal des erreurs inattendues |
 | `sauvegarde-auto [activer --vers DOSSIER --jours 7\|lancer\|desactiver]` · `restaurer F --cle-secours CLE` | sauvegarde automatique chiffrée pour votre clé |
 | `outils-perso` | vos outils ajoutés aux scans |
@@ -86,7 +93,7 @@ La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une 
 | `archiver NOM [--chiffrer] [--supprimer]` | archive tar.gz (+ GPG) |
 | `dossier` · `notes` | chemin du dossier · ouvrir les notes |
 
-Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour des outils), `sudo kitsune-maj kitsune` (nouvelle version de Kitsune), `sudo kitsune-maj retour` (version précédente), `sudo kitsune-killswitch on|off|status`, `sudo kitsune-netns importer FICHIER.conf NOM` (VPN isolé).
+Autres commandes du poste : `kitsune-ui` (interface), `sudo kitsune-vpn autoriser INTERFACE IP:PORT` (ajout au kill-switch), `kitsune-panique` (Ctrl+Alt+P), `kitsune-capture` (capture vers les preuves), `kitsune-note` (note rapide, Ctrl+Alt+N), `kitsune-assistant` (assistant), `sudo kitsune-maj` (mises à jour des outils), `sudo kitsune-maj kitsune` (nouvelle version de Kitsune), `sudo kitsune-maj retour` (version précédente), `sudo kitsune-killswitch on|off|status`, `sudo kitsune-netns importer FICHIER.conf NOM` (VPN isolé).
 
 ## Structure d'une enquête sur le disque
 
@@ -98,15 +105,16 @@ Autres commandes du poste : `kitsune-ui` (interface), `kitsune-panique` (Ctrl+Al
 ├── chronologie.csv     événements datés
 ├── notes/notes.md      cadre, hypothèses, faits confirmés (+ checklist du modèle)
 ├── identite/persona.md fiche de l'identité fictive
-├── preuves/            éléments versés, historiques de navigation + registre.csv (SHA-256 chaîné)
+├── preuves/            éléments versés, historiques de navigation + registre.csv (SHA-256 chaîné) ; recues/ = preuves fusionnées d'un collègue
 │   └── horodatages/    copies figées du registre et jetons RFC 3161 (.tsr)
 ├── cotations-preuves.csv  cotation A1–F6 des preuves
 ├── surveillance.json   pistes sous veille
 ├── temps.csv           durée de chaque session
-├── captures/           captures de pages (HTML, en-têtes, archive.warc.gz) ; auto/ = navigation enregistrée ; avatars/ = photos de profil
+├── captures/           captures de pages (HTML, en-têtes, archive.warc.gz) ; auto/ = navigation enregistrée (et images longues *_defilement.png) ; avatars/ = photos de profil ; images-cles/ = images clés des vidéos
 ├── exports/            scans/, graphe, rapports et notes de synthèse (HTML, PDF, .asc), historique/, securises/, surveillance/, echanges/, traductions/, resumes/, transmissions/
 ├── navigateur/         « $HOME » du navigateur isolé (profil + Downloads)
 ├── hypotheses.json     analyse des hypothèses concurrentes
 ├── synthese.json       note de synthèse (conclusion, confiance, éléments clés)
+├── tracelabs.json      éléments Trace Labs à soumettre (modèle Trace Labs)
 └── taches.csv          tâches à faire
 ```

@@ -58,7 +58,7 @@ def cmd_nouvelle(a):
         "pays": pays.upper() or None, "vpn": vpn or None, "empreinte": empreinte,
         "langue": langue, "fuseau": fuseau, "couleur": couleur, "couleur_hex": COULEURS[couleur],
         "description": description, "cree_le": horodatage(), "statut": "ouverte", "version_outil": VERSION,
-        "chiffree": bool(chiffrer), "persona_id": persona_id,
+        "chiffree": bool(chiffrer), "persona_id": persona_id, "modele": modele or None,
     }
     for sd in ("notes", "preuves", "captures", "exports", "identite", "navigateur/Downloads"):
         (d / sd).mkdir(parents=True, exist_ok=True)
@@ -158,6 +158,8 @@ def cmd_ouvrir(a):
         res = ouvrir_tunnel_isole(meta, a)
         exiger_vpn = False   # la surveillance du VPN principal est inutile : l'espace isolé n'a pas d'autre sortie
     else:
+        if not a.sans_vpn and not a.essai:
+            assurer_vpn_enquete(meta)   # VPN choisi pour l'enquête : activé automatiquement s'il est connu
         res = verifier_reseau(meta, exiger_vpn, a.forcer)
 
     if not a.oui and sys.stdin.isatty():
@@ -366,7 +368,8 @@ def verser_captures_auto(d):
                 base = base.with_name(base.name.split("~")[0] + f"~{i}")
             dest.mkdir(parents=True, exist_ok=True)
             titre = re.sub(r"\s+", " ", str(data.get("titre") or ""))[:100]
-            mode = "capture manuelle (Alt+Maj+K)" if data.get("declenchement") == "manuel" else "capture automatique"
+            mode = {"manuel": "capture manuelle (Alt+Maj+K)", "defilement": "capture défilante (Alt+Maj+D)"}.get(
+                data.get("declenchement"), "capture automatique")
             entete = (f"<!-- Kitsune — {mode}\n     adresse : {url.replace('--', '- -')}\n"
                       f"     date (UTC) : {quand.strftime('%Y-%m-%d %H:%M:%S')}\n     titre : {titre.replace('--', '- -')} -->\n")
             base.with_suffix(".html").write_text(entete + str(data.get("html") or ""), encoding="utf-8")
@@ -378,6 +381,17 @@ def verser_captures_auto(d):
                     enregistrer_preuve(d, base.with_suffix(".png"), source=url, note=f"{mode} (écran) — {titre}")
                 except ValueError:
                     pass
+            if data.get("vues"):
+                try:
+                    longues = assembler_defilement(data["vues"], base)
+                except Exception as e:  # noqa: BLE001 — une image ratée ne doit pas bloquer les autres captures
+                    noter_erreur("assemblage capture défilante", e)
+                    longues = []
+                for g in longues:
+                    enregistrer_preuve(d, g, source=url, note=f"{mode} : {len(data['vues'])} écran(s) assemblé(s) — {titre}")
+            if str(data.get("texte") or "").strip():
+                base.with_suffix(".txt").write_text(f"# Texte de la page — {url}\n\n{data['texte']}", encoding="utf-8")
+                enregistrer_preuve(d, base.with_suffix(".txt"), source=url, note=f"{mode} (texte) — {titre}")
             f.unlink()
             n += 1
     return n

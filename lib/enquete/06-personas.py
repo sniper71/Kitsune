@@ -143,7 +143,10 @@ def alertes_personas(data, enquetes=None):
         for c in p["comptes"]:
             if c["statut"] == "actif":
                 age = _age_jours(c.get("derniere_utilisation") or c.get("cree_le"))
-                if age is not None and age > delai:
+                if age is not None and age > int(CFG.get("fermeture_compte_apres_jours", 90)):
+                    ajouter("alerte", p, f"compte {c['plateforme']} inactif depuis {age} jours : risque de fermeture par la "
+                                         "plateforme (activité banale à reprendre d'urgence)")
+                elif age is not None and age > delai:
                     ajouter("rappel", p, f"compte {c['plateforme']} inactif depuis {age} jours : à réchauffer (activité banale)")
             if c["statut"] == "grille" and p["statut"] != "grillee":
                 ajouter("rappel", p, f"compte {c['plateforme']} grillé : faut-il griller toute la persona ?")
@@ -284,6 +287,11 @@ def cmd_persona(a):
             avert(f"Persona {p['nom']} grillée. Elle ne pourra plus ouvrir de session (sauf --forcer).")
             if exposees:
                 print("  Enquêtes exposées (la cible a pu relier ces enquêtes à cette identité) : " + ", ".join(exposees))
+        elif action == "fiche":
+            p = _persona_ou_erreur(data, a.ref)
+            f = ecrire_fiche_persona(data, p, pdf=getattr(a, "pdf", False))
+            ok(f"Fiche imprimable : {f}")
+            info("Elle contient l'identité fictive complète : imprimez-la ou rangez-la à l'abri, ne la transmettez pas.")
         elif action == "verifier":
             al = alertes_personas(data)
             if not al:

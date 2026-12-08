@@ -223,6 +223,53 @@ if grep -q "jean@exemple.test" "$XDG_STATE_HOME/kitsune/erreurs.log"; then echo 
 E erreurs --effacer >/dev/null
 E autotest --hors-ligne 2>&1 | attendu "contrôle(s)"
 
+etape "Bêta et terrain (2.0) : retour, VPN, nouveautés, défilement, images clés, fusion, exposition, Trace Labs, fiche persona"
+E retour -m "Plantage dans essai-a depuis 10.1.2.3" --sans-autotest | attendu "Retour prêt"
+R="$(ls -t "$XDG_STATE_HOME"/kitsune/retours/*.md | head -1)"
+if grep -q "essai-a\|10\.1\.2\.3\|$T" "$R"; then echo "ÉCHEC : rapport de retour non anonymisé"; exit 1; fi
+E vpn >/dev/null
+printf '[Interface]\nAddress = 10.0.0.2/32\n' > "$T/faux.conf"
+{ E vpn importer "$T/faux.conf" --nom wg-essai 2>&1 || true; } | attendu "illisible"
+python3 -I -c "from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module()
+print(E.nouveautes_changelog(open('$ICI/CHANGELOG.md').read(), E.VERSION))" | attendu "Signaler un problème"
+if python3 -c "import PIL" 2>/dev/null; then
+  mkdir -p "$EA/navigateur/Downloads/kitsune-auto"
+  python3 - "$EA/navigateur/Downloads/kitsune-auto/9_1.json" <<'PYD'
+import sys, json, base64, io
+from PIL import Image
+vues = []
+for y, c in ((0, "red"), (600, "green"), (1200, "blue")):
+    b = io.BytesIO(); Image.new("RGB", (800, 700), c).save(b, "PNG")
+    vues.append({"image": "data:image/png;base64," + base64.b64encode(b.getvalue()).decode(), "y": y, "ratio": 1})
+json.dump({"version": 2, "url": "https://fil.test/u", "titre": "Fil", "date": "2026-01-03T10:00:00Z", "declenchement": "defilement",
+           "html": "<p>fil</p>", "texte": "publication de renard1987", "image": "", "vues": vues}, open(sys.argv[1], "w"))
+PYD
+  python3 -c "import json,time;json.dump({'slug':'essai-a','debut_epoch':time.time()},open('$XDG_STATE_HOME/kitsune/active.json','w'))"
+  E fermer -e essai-a >/dev/null
+  python3 -c "from PIL import Image;import glob;f=glob.glob('$EA/captures/auto/*fil-test_defilement.png')[0];assert Image.open(f).size==(800,1900),f"
+  grep -q "capture défilante" "$EA/preuves/registre.csv"
+fi
+if command -v ffmpeg >/dev/null; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=red:s=320x240:d=2" -f lavfi -i "color=c=blue:s=320x240:d=2" \
+    -filter_complex "[0][1]concat=n=2:v=1:a=0" -metadata creation_time=2024-05-01T10:00:00Z "$T/video.mp4"
+  E images-cles "$T/video.mp4" --chrono -e essai-a | attendu "2 image(s) clé(s)"
+  grep -q "2024-05-01 10:00:02" "$EA/chronologie.csv"
+fi
+E fusionner --depuis-enquete essai-b --par "Alice" -e essai-a | attendu "Fusion terminée"
+grep -q "Alice" "$EA/selecteurs.csv"
+E verifier -e essai-a | attendu "Registre intègre"
+( cd "$T" && HOME="$C" XDG_STATE_HOME="$C/etat" XDG_CONFIG_HOME="$C/config" E transmettre -e essai-a --pour "$T/moi.asc" >/dev/null )
+E signature importer "$T/collegue.asc" >/dev/null
+E fusionner "$(ls -t "$C"/Enquetes/essai-a/exports/transmissions/*.kitsune | head -1)" -e essai-b | attendu "Signature valide"
+E moi --pseudo renard_essai --email moi@exemple.test --sans-scan | attendu "Enquête d'audit"
+E nouvelle "TL" -t personne -p "" --pays "" --vpn "" -d essai -s "Jane Doe" --en-clair --modele tracelabs >/dev/null
+E tracelabs ajouter S001 info-base --pertinence "nom complet confirmé" -e tl | attendu "Basic Subject Info"
+E tracelabs exporter -e tl | attendu "Export Trace Labs"
+{ E persona init >/dev/null 2>&1 || true; }
+E persona ajouter "Fiche Essai" --pays FR >/dev/null
+E persona fiche "Fiche Essai" | attendu "Fiche imprimable"
+grep -q "CONFIDENTIEL" "$T"/Enquetes/_personas/fiches/*fiche-essai.html
+
 etape "Publication : fichiers du dépôt de distribution"
 head -c 2048 /dev/urandom > "$T/essai.ova"
 cp -r "$ICI" "$T/source" && rm -rf "$T/source/dist"
@@ -231,6 +278,9 @@ D7="$T/source/dist/kitsune-$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$ICI/bin/enque
 grep -q "proprio/Kitsune-image" "$D7/depot-image/README.md" && grep -q "phrase-essai" "$D7/depot-image/README.md"
 if grep -q "{{" "$D7"/depot-image/*.md; then echo "ÉCHEC : modèle non rempli"; exit 1; fi
 grep -q "SHA256SUMS\|sha256sum" "$D7/NOTES.md" && test -s "$D7/SHA256SUMS"
+( cd "$T/source" && GNUPGHOME="$T/gpg-vide" bash publier.sh ../essai.ova --lien-image https://archive.org/details/essai >/dev/null )
+grep -q "archive.org/details/essai" "$D7/depot-image/README.md"
+if ls "$D7"/*.ova* >/dev/null 2>&1; then echo "ÉCHEC : image copiée alors qu'elle est hébergée ailleurs"; exit 1; fi
 
 etape "Interface : démarrage, jeton, accès refusé sans jeton, chaque vue sans erreur JavaScript"
 python3 "$ICI/bin/kitsune-ui" --url >/dev/null

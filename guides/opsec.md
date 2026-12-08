@@ -29,6 +29,10 @@
 - Icône d'un site (`enquete favicon`) : le site cible est contacté (via le VPN), comme une visite. Météo historique : les coordonnées et la date sont envoyées à Open-Meteo (via le VPN).
 - Déplier un lien : chaque étape de redirection est contactée (via le VPN). **Un lien de suivi envoyé à vous seul prévient son auteur** dès la première étape : dans le doute, `enquete deplier --hors-ligne`, qui n'utilise aucune connexion.
 - Traduction, transcription, résumés par IA, calcul du soleil, datation des identifiants, hypothèses, caviardage, identifiants publicitaires, auteurs des documents, analyse de numéro, authenticité des images, analyse d'e-mails et d'images, recherche, croisement : rien, tout est local.
+- Signaler un problème : rien n'est envoyé automatiquement. Kitsune prépare le texte (sans IP, dossier personnel, nom d'enquête ni de persona) ; c'est vous qui ouvrez le ticket GitHub ou l'envoyez.
+- Mon exposition (`enquete moi`) : vos **vrais** identifiants sont envoyés aux plateformes par les outils (via le VPN). Jamais depuis une persona ; enquête d'audit chiffrée de préférence.
+- Nouvelle version : le numéro de version et le journal des versions sont lus sur GitHub (via le VPN), toutes les 6 heures au plus.
+- Capture défilante, images clés, fusion, export Trace Labs, fiche persona : rien ne quitte la machine.
 - L'interface Kitsune n'ouvre jamais elle-même les sites des cibles ni les moteurs : liens Overpass et recherche inversée sont à ouvrir dans le navigateur de l'enquête.
 - Clés API : transmises aux seuls outils lancés par Kitsune, jamais écrites dans les preuves.
 
@@ -67,6 +71,11 @@
 - uniforme : resistFingerprinting complet, fuseau UTC, langue en-US. Vous ressemblez à tous les utilisateurs de ce mode (et de Tor Browser). Le plus discret techniquement, mais l'incohérence avec le pays de l'IP est visible.
 - Quel que soit le mode, le **contrôle d'empreinte** du tableau de bord vérifie à chaque ouverture que le fuseau, la langue et WebRTC vus par les sites sont ceux attendus. Rouge = on ne travaille pas.
 - persona : langue et fuseau de la persona. Plus crédible pour un compte qui doit « vivre » (réseaux sociaux), mais plus identifiable. À combiner avec une sortie VPN dans le pays de la persona.
+
+## Vérifier son VPN
+- `enquete vpn test` (bouton « Tester les fuites » de la carte VPN) : tunnel actif, route par défaut dans le tunnel, serveurs DNS joints par le tunnel, IPv6 coupé, kill-switch, WebRTC désactivé, pays de sortie. Une seule « FUITE » suffit : corrigez avant d'enquêter.
+- Un fichier WireGuard sans ligne `DNS` laisse les requêtes DNS sortir par le réseau local : ajoutez-la (votre fournisseur indique l'adresse) et réimportez.
+- Le fichier `.conf` contient votre clé privée : supprimez-le après import (`--supprimer-source`, fait automatiquement depuis l'interface).
 
 ## Tor ou VPN ?
 - VPN : rapide, accepté par la plupart des sites, mais le fournisseur voit tout.

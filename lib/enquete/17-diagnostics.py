@@ -223,6 +223,8 @@ def etat_maj(rafraichir=False):
                 tete = r.read(6000).decode("utf-8", "replace")
             m = re.search(r'^VERSION = "([^"]+)"', tete, re.M)
             res["distante"] = m.group(1) if m else None
+            if res["distante"] and cle_version(res["distante"]) > cle_version(VERSION):
+                res["nouveautes"] = recuperer_nouveautes(depot, branche, res["distante"])
         except (OSError, ValueError) as e:
             res["erreur"] = str(e)[:120]
     STATE_DIR.mkdir(parents=True, exist_ok=True)

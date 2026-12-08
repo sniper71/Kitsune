@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Kitsune — ajoute une connexion WireGuard au kill-switch (appelé par « enquete vpn importer » et par l'assistant).
+#   sudo kitsune-vpn autoriser INTERFACE IP:PORT
+#   sudo kitsune-vpn retirer INTERFACE
+set -euo pipefail
+CONF="${KITSUNE_KILLSWITCH_CONF:-/etc/kitsune/killswitch.conf}"
+[[ $EUID -eq 0 ]] || { echo "À lancer avec sudo." >&2; exit 1; }
+action="${1:-}"; nom="${2:-}"
+[[ "$nom" =~ ^[a-zA-Z0-9_-]{1,15}$ ]] || { echo "Nom d'interface invalide : $nom" >&2; exit 1; }
+
+ifs=""; eps=""; lan=0
+if [[ -r "$CONF" ]]; then
+  ifs="$(sed -n -E 's/^VPN_INTERFACES="?([^"]*)"?$/\1/p' "$CONF")"
+  eps="$(sed -n -E 's/^VPN_ENDPOINTS="?([^"]*)"?$/\1/p' "$CONF")"
+  lan="$(sed -n -E 's/^AUTORISER_LAN="?([01])"?$/\1/p' "$CONF")"
+  [[ "$eps" == *203.0.113.10* ]] && { ifs=""; eps=""; }   # valeurs d'exemple
+fi
+
+case "$action" in
+  autoriser)
+    ep="${3:-}"
+    [[ "$ep" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}:[0-9]{1,5}$ ]] || { echo "Point d'accès attendu IP:PORT (IPv4) : $ep" >&2; exit 1; }
+    [[ " $ifs " == *" $nom "* ]] || ifs="$ifs $nom"
+    [[ " $eps " == *" $ep/udp "* ]] || eps="$eps $ep/udp"
+    ;;
+  retirer)
+    ifs="$(tr ' ' '\n' <<<"$ifs" | grep -vx -- "$nom" | xargs || true)"
+    ;;
+  *) echo "Usage : sudo kitsune-vpn autoriser INTERFACE IP:PORT | retirer INTERFACE" >&2; exit 1 ;;
+esac
+ifs="$(xargs <<<"$ifs")"; eps="$(xargs <<<"$eps")"
+install -d -m755 "$(dirname "$CONF")"
+printf 'VPN_INTERFACES="%s"\nVPN_ENDPOINTS="%s"\nAUTORISER_LAN=%s\n' "$ifs" "$eps" "${lan:-0}" >"$CONF.tmp"
+mv "$CONF.tmp" "$CONF"
+if [[ -n "$ifs" && -n "$eps" ]] && command -v systemctl >/dev/null; then
+  systemctl enable kitsune-killswitch >/dev/null 2>&1 || true
+  /usr/local/sbin/kitsune-killswitch on && echo "Kill-switch mis à jour : $ifs"
+fi

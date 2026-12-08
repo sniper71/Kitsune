@@ -57,6 +57,9 @@ a{color:var(--rouge-doux)}
   <a href="#pivots">Dating, going back in time, linking</a>
   <a href="#link-sites">Linking sites and documents</a>
   <a href="#image">Verifying an image</a>
+  <a href="#pages-videos">Long pages and videos</a>
+  <a href="#exposure">Your own exposure</a>
+  <a href="#tracelabs">Trace Labs CTF</a>
   <a href="#conclude">Hypotheses and summary</a>
   <a href="#retention">Retention period</a>
   <a href="#sensitive">Disturbing content, sensitive sites</a>
@@ -65,7 +68,7 @@ a{color:var(--rouge-doux)}
   <a href="#team">Back up, hand over</a>
   <a href="#isolated">Several investigations at once</a>
   <a href="#ai">Local AI summaries</a>
-  <a href="#maintenance">Updates and troubleshooting</a>
+  <a href="#maintenance">Updates, troubleshooting, reporting a problem</a>
   <a href="#customise">Customising</a>
   <a href="#documents">Target documents</a>
   <a href="#shortcuts">Keyboard shortcuts</a>
@@ -98,13 +101,16 @@ a{color:var(--rouge-doux)}
   <ol class="etapes">
     <li><b>Change the password.</b> The one shipped with Kitsune (<code>osint</code>) is known to everyone.</li>
     <li><b>Add your VPN.</b> Download a <b>WireGuard</b> configuration file (<code>.conf</code>) from your provider (Mullvad, Proton, IVPN…)
-      and give it to the assistant. Give the interface a meaningful name such as <code>wg-fr</code>.</li>
+      and give it to the assistant. Give the interface a meaningful name such as <code>wg-fr</code>.
+      Later, the <b>VPN</b> card on the home page imports more files and runs a leak test.</li>
     <li><b>Enable the kill-switch</b> when the assistant offers it: if the VPN drops, nothing leaves the machine any more.</li>
     <li><b>Update</b> the tools.</li>
     <li><b>Check the diagnostic</b>: everything must be <span style="color:#5fd38d">OK</span>.</li>
     <li><b>Try the demo</b>: it creates a complete sample investigation so you can discover the tool safely.</li>
     <li><b>Do an exercise</b>: <b>Training</b> button in the interface. Six fictitious cases, offline, with answers: the best way to learn.</li>
   </ol>
+  <p>The first time the interface opens, a nine-step <b>guided tour</b> shows each area; the <b>?</b> button at the top restarts it.
+  A bug, an idea? <b>Report a problem</b> button, also at the top.</p>
   <p class="astuce">Tip: if you use Kitsune in a virtual machine, take a <b>snapshot</b> once these steps are done.
   Restore it between two sensitive investigations.</p>
   <h3>Caged tools</h3>
@@ -129,10 +135,12 @@ a{color:var(--rouge-doux)}
     <li><b>Target sheets</b>: for each starting lead, everything derived from it (accounts, e-mails, phones, domains, places) on one sheet, with the related timeline and evidence. The sheets also appear in the report.</li>
     <li><b>Map</b>: the investigation's places. GPS coordinates found in photos are added automatically. The base map is only loaded (from OpenStreetMap) if you click « Show map ».</li>
     <li><b>Timeline</b> (with the activity-hours chart), link <b>Graph</b>, <b>Notes</b> (with the to-do list) and <b>persona sheet</b> (Ctrl+S to save), <b>Reports</b>, <b>Log</b>.</li>
-    <li>On the home page, the <b>Tool health</b> panel shows which tools still work, and the <b>API keys</b> card manages your service keys.</li>
+    <li>On the home page, the <b>Tool health</b> panel shows which tools still work, the <b>VPN</b> card manages your WireGuard connections,
+      the <b>My exposure</b> card audits your own traces, and the <b>API keys</b> card manages your service keys.</li>
     <li>On the left, <b>Training</b>: guided exercises.</li>
     <li>At the top of an investigation, <b>Settings</b>: change its name, colour, persona, country, VPN, browser fingerprint, Tor exit or blur mode. The header also shows the <b>time spent</b>.</li>
-    <li>Top right, <b>EN</b> switches the interface to English (beta); <b>FR</b> switches back to French.</li>
+    <li>Top right, <b>Report a problem</b>, <b>?</b> (guided tour) and <b>EN</b>, which switches the interface to English (beta); <b>FR</b> switches back to French.
+      When a new version is published, a red « Kitsune X available » badge appears next to the VPN status.</li>
     <li>Top right, the red <b>PANIC</b> button (see below).</li>
   </ul>
   <p class="astuce">The interface only runs on your machine (address 127.0.0.1) and is protected by a secret key:
@@ -427,6 +435,38 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   </ul>
 </section>
 
+<section id="pages-videos">
+  <h2>Long pages and videos</h2>
+  <ul>
+    <li><b>Scrolling capture</b>: on a feed that loads as you scroll (X, Instagram, Facebook, TikTok, forums…), press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>
+      in the investigation browser (or right-click, « Kitsune : capture défilante »). The page goes back to the top and scrolls by itself, screen by screen; the extension badge counts
+      the screens. Press again to stop (endless feeds). Kitsune stitches the screens into one <b>long image</b> added to the evidence, with the page HTML and <b>text</b> (found by search).
+      Do not touch the page while it scrolls.</li>
+    <li><b>Video keyframes</b> (Evidence tab; <code>enquete images-cles VIDEO</code>): Kitsune detects each shot change and keeps one image, with its timestamp in the video
+      (<code>index.csv</code>) and a <b>contact sheet</b>. These images suit reverse search and geolocation, and their text is read (OCR). « Date in the timeline » (<code>--chrono</code>)
+      adds one event per image if the video declares its recording date; check it, it may be a re-encoding date. <code>--seuil</code> sets the sensitivity (0.1 = many images, 0.5 = few).</li>
+  </ul>
+</section>
+
+<section id="exposure">
+  <h2>Your own exposure</h2>
+  <p>Before investigating others, see what can be found about you. <b>My exposure</b> card on the home page (<code>enquete moi --pseudo … --email …</code>):
+  your usernames, e-mails, phone numbers, domains and name go through the same tools as a target, in a separate investigation « Mon exposition YYYY-MM-DD » that uses no persona.
+  The report (<code>notes/bilan-exposition.md</code>, Notes tab) lists, for each identifier, the public addresses found as checkboxes, and what to do: close or lock accounts,
+  change passwords, request removals.</p>
+  <p class="astuce">Queries go out through the VPN with your real identifiers: never link this investigation to a persona, encrypt it (<code>--chiffrer</code>),
+  and run the audit again every six months (<code>enquete moi --bilan -e NAME</code> rebuilds the report after new scans).</p>
+</section>
+
+<section id="tracelabs">
+  <h2>Trace Labs CTF</h2>
+  <p>For Trace Labs « Search Party » CTFs (missing persons), create the investigation with the <b>Trace Labs</b> template. The Leads tab then shows a
+  <b>Trace Labs — items to submit</b> card: pick a lead (or type the information), its <b>category</b> (Friends, Family, Employment, Basic Subject Info, Advanced Subject Info,
+  Day Last Seen, Advancing the Timeline, Dark Web, Location), why it is relevant and the supporting URL. Mark items « Submitted » as you go.
+  « Export » produces one block per item (Markdown) and a table (CSV), ready to paste into the platform. Command line: <code>enquete tracelabs</code>.</p>
+  <p class="astuce">The points shown are indicative: they change from one CTF to another. Follow Trace Labs rules: no contact with the missing person or their relatives.</p>
+</section>
+
 <section id="conclude">
   <h2>Hypotheses and summary</h2>
   <p><b>Competing hypotheses</b> (Hypotheses tab; <code>enquete hypotheses</code>): the ACH method used by intelligence analysts, against confirmation bias.</p>
@@ -506,6 +546,9 @@ enquete purger NAME                       # permanent deletion (confirmation ask
       They receive it through the « Backup » card on the home page (« Receive an investigation »): Kitsune checks your signature and that the evidence register is identical.
       For the signature to be recognised, they import your public key once: <code>enquete signature importer YOUR-KEY.asc</code>.
       The browser profile (cookies, persona sessions) is never sent.</li>
+    <li><b>Merge a colleague's work</b> (Evidence tab, « Merge a colleague's work »; <code>enquete fusionner PACKAGE.kitsune</code>): instead of receiving their investigation
+      separately, add it to yours. Leads and links, timeline, evidence and notes are taken over without duplicates (evidence with the same hash is not copied twice), and each item
+      keeps its author's name: Source column of the leads, evidence note, « Notes de … » section. Signature and register are checked as on reception. You can also merge another investigation on your workstation.</li>
   </ul>
 </section>
 
@@ -536,7 +579,7 @@ enquete purger NAME                       # permanent deletion (confirmation ask
 <section id="maintenance">
   <h2>Updates and troubleshooting</h2>
   <ul>
-    <li><b>New Kitsune version</b>: a banner announces it on the home page. « Update » opens a terminal that asks for your password,
+    <li><b>New Kitsune version</b>: a red badge in the top bar and a banner on the home page announce it, with a summary of what's new. « Update » opens a terminal that asks for your password,
       fetches the new version and reinstalls it. Then reopen the interface. If something goes wrong: <code>sudo kitsune-maj retour</code> goes back to the previous version.
       Check by hand: <code>enquete version</code>.</li>
     <li><b>Tools</b> update themselves every week, only when a VPN is active (so as never to reveal your real address).
@@ -545,6 +588,12 @@ enquete purger NAME                       # permanent deletion (confirmation ask
       encrypted vaults, VPN, kill-switch, IPv6, DNS, Tor, programs (OCR, PDF, phone numbers…), folder permissions, backup, tool health. Each issue comes with the command that fixes it.
       The report contains no IP address or home folder: send it when asking for help.</li>
     <li><b>Unexpected errors</b> are recorded (without home folder or e-mail addresses) in a log shown by <code>enquete erreurs</code> or the « Unexpected errors » button in the Tool health panel.</li>
+    <li><b>Report a problem</b> (button at the top; <code>enquete retour</code>): describe what you were doing and what happened. Kitsune adds the workstation configuration,
+      the self-test result and the latest errors, removes IP addresses, home folder, investigation and persona names, then offers to <b>open a pre-filled GitHub issue</b>
+      or to copy the text to send it another way (Discord, e-mail). Read it before sending.</li>
+    <li><b>Change VPN, add one, check for leaks</b>: <b>VPN</b> card on the home page (<code>enquete vpn</code>). « Import » adds a WireGuard file and its endpoint to the kill-switch
+      (password asked in a terminal); « Enable » switches connections; « Leak test » checks the tunnel, default route, DNS servers, IPv6, kill-switch and WebRTC.
+      Choose an investigation's VPN in its Settings (VPN interface): it is enabled automatically when the session opens.</li>
     <li><b>No Internet?</b> <b>Network</b> button at the top right (or <code>enquete reseau</code>, or « Diagnostic réseau » in the menu):
       Kitsune tests each step and shows the probable cause with the command to run. In a virtual machine, the most frequent fix
       is to restart the host computer (VirtualBox networking sometimes freezes after sleep or a Wi-Fi change).</li>
@@ -573,6 +622,7 @@ enquete purger NAME                       # permanent deletion (confirmation ask
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd></td><td><b>Quick note</b>: a small window opens, the note is added (timestamped) to the open investigation's log, without leaving the browser</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Panic</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> (in the investigation browser)</td><td>Record the displayed page now (after scrolling)</td></tr>
+    <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> (in the investigation browser)</td><td><b>Scrolling capture</b>: the whole page, screen by screen, stitched into one long image (press again to stop)</td></tr>
     <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> (in the investigation browser)</td><td>Blur mode: reveal or re-blur all images</td></tr>
   </table>
 </section>
@@ -587,6 +637,9 @@ enquete purger NAME                       # permanent deletion (confirmation ask
     <li><b>Sheet</b>: fictitious name, date of birth and city, country and VPN exit, e-mail, phone, photo origin, cover story.</li>
     <li><b>Accounts</b>: platform, username, creation date (the age is shown), status (active, to warm up, suspended, burnt),
       <b>name of the KeePassXC entry</b> (never the password). The « Used » button records a use.</li>
+    <li><b>Printable sheet</b> (button on the persona page; <code>enquete persona fiche NAME</code>): identity, cover story, accounts with their age and last use, alerts and usage rules,
+      on one page to keep beside you during a session so you never contradict yourself. It holds the full identity: do not share it. An account unused for more than 90 days
+      raises an alert: the platform may close it.</li>
     <li><b>Compartmentation alerts</b>, both in the directory and when each session opens:
       <ul>
         <li>the same persona is used in two ongoing investigations;</li>
@@ -817,7 +870,10 @@ enquete purger NAME                       # permanent deletion (confirmation ask
   <p>You do not have the sender's public key yet: <code>enquete signature importer THEIR-KEY.asc</code>, check its fingerprint with them by phone, then receive the package again.</p>
   <h3>Something does not work and I do not know why.</h3>
   <p>Run the <b>Workstation self-test</b> (Tool health panel, or <code>enquete autotest</code>): it says what is wrong and the command that fixes it.
-  If the problem persists, send the self-test report and the error log (<code>enquete erreurs --detail</code>): they contain no IP address or home folder.</p>
+  If the problem persists, <b>Report a problem</b> button: it prepares an anonymised report (self-test and errors included) for the developer.</p>
+  <h3>The scrolling capture stops too early or repeats the site header.</h3>
+  <p>It stops when the page no longer scrolls or after 40 screens; press Alt+Shift+D again further down for the rest. Fixed headers and banners appear on each screen:
+  that is normal, the image stays faithful to what was displayed.</p>
   <h3>Search does not find text visible in a screenshot.</h3>
   <p>Text in images is read by OCR a few seconds after the capture (and when the session closes). For older images: « Read text in images » (Evidence tab).</p>
   <h3>The fingerprint check is red.</h3>
@@ -830,7 +886,7 @@ enquete purger NAME                       # permanent deletion (confirmation ask
   <h3>A tool no longer works.</h3>
   <p>Websites change often. Run <b>Mettre à jour Kitsune</b>.</p>
   <h3>I want to change or add a VPN.</h3>
-  <p>Run the <b>setup assistant</b> again: skip the unneeded steps and import the new WireGuard file.</p>
+  <p><b>VPN</b> card on the home page: « Import » the new WireGuard file, then « Enable ». The <b>setup assistant</b> can do it too.</p>
   <h3>The site shows captchas or blocks me.</h3>
   <p>Your VPN address is shared with other users. Change to another server in the same country, or wait.</p>
 </section>

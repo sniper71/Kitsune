@@ -40,6 +40,7 @@ cat <<'EOF'
   fournisseur VPN (Mullvad, Proton, IVPN…). Pour cloisonner, prenez un
   fichier par pays/persona et nommez l'interface en conséquence (wg-fr…).
   (OpenVPN : importez-le via l'icône réseau, puis adaptez le kill-switch.)
+  Plus tard : carte « VPN » de l'interface, ou enquete vpn importer FICHIER --nom wg-fr.
 EOF
 while oui "Importer une configuration WireGuard ?"; do
   read -r -e -p "  Chemin du fichier .conf : " f; f="${f/#\~/$HOME}"
@@ -66,18 +67,7 @@ while oui "Importer une configuration WireGuard ?"; do
   rm -rf "$tmp"
   echo "  Pensez à supprimer le fichier d'origine (il contient votre clé privée) : $f"
   if oui "Ajouter ce VPN au kill-switch et l'activer ?"; then
-    ifs=""; eps=""
-    if sudo test -r /etc/kitsune/killswitch.conf; then
-      # shellcheck disable=SC1090
-      eval "$(sudo grep -E '^(VPN_INTERFACES|VPN_ENDPOINTS)=' /etc/kitsune/killswitch.conf)"
-      ifs="${VPN_INTERFACES:-}"; eps="${VPN_ENDPOINTS:-}"
-      [[ "$eps" == *203.0.113.10* ]] && { ifs=""; eps=""; }   # valeurs d'exemple
-    fi
-    ifs="$(echo "$ifs $nom" | xargs)"; eps="$(echo "$eps $hote:$port/udp" | xargs)"
-    printf 'VPN_INTERFACES="%s"\nVPN_ENDPOINTS="%s"\nAUTORISER_LAN=0\n' "$ifs" "$eps" |
-      sudo tee /etc/kitsune/killswitch.conf >/dev/null
-    sudo systemctl enable kitsune-killswitch >/dev/null 2>&1
-    sudo kitsune-killswitch on
+    sudo /usr/local/sbin/kitsune-vpn autoriser "$nom" "$hote:$port"
   fi
 done
 
