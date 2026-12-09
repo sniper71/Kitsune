@@ -1,3 +1,4 @@
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Complétion bash de la commande `enquete`
 _enquete() {
   local cur prev cmds racine

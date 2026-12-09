@@ -205,3 +205,11 @@ Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi l
 - Le kill-switch exige les **IP** des serveurs VPN. L'assistant les résout pour vous à l'import WireGuard.
 - Faites un test de fuite (ipleak.net, BrowserLeaks WebRTC) avant la première vraie enquête. Les liens sont dans le tableau de bord.
 - Inscrivez chaque enquête dans un cadre légal (RGPD, vie privée). L'OSINT exploite des informations publiques, sans intrusion ni contact avec la cible.
+
+## Licence
+
+Kitsune est un **logiciel libre**, sous licence **GNU GPL version 3 ou ultérieure** ([LICENSE](LICENSE)) : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, à condition que toute version diffusée reste sous GPL, avec son code source.
+Le **nom « Kitsune » et le logo** restent réservés ([MARQUE.md](MARQUE.md)) : une version modifiée doit porter un autre nom et un autre logo, et ne peut pas se présenter comme officielle.
+Les contributions (code, textes, traductions) sont acceptées sous la même licence. Les logiciels tiers installés par Kitsune gardent leur propre licence.
+
+Kitsune est destiné à la recherche en sources ouvertes **légale et éthique** : l'utiliser pour harceler, traquer ou nuire à quelqu'un va contre tout ce pour quoi il a été conçu.

@@ -1,3 +1,4 @@
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Kitsune : affiche l'enquête active et une alerte « SANS VPN » dans l'invite bash.
 # Chargé depuis /etc/bash.bashrc.
 

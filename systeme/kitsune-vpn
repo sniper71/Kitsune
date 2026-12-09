@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Kitsune — ajoute une connexion WireGuard au kill-switch (appelé par « enquete vpn importer » et par l'assistant).
 #   sudo kitsune-vpn autoriser INTERFACE IP:PORT
 #   sudo kitsune-vpn retirer INTERFACE

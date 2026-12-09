@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Assistant de premier démarrage du poste OSINT.
 #   kitsune-assistant          lance l'assistant
 #   kitsune-assistant --auto   (autostart) ne fait rien si l'assistant a déjà été terminé

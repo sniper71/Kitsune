@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Note rapide (Ctrl+Alt+N) : ajoute une ligne au journal de l'enquête ouverte, sans quitter le navigateur.
 ETAT="${XDG_STATE_HOME:-$HOME/.local/state}/kitsune/active.json"
 slug=""; [[ -r "$ETAT" ]] && slug="$(sed -n 's/.*"slug": *"\([a-z0-9_-]*\)".*/\1/p' "$ETAT")"

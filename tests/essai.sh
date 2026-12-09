@@ -308,6 +308,7 @@ if grep -q "{{" "$D7"/depot-image/*.md; then echo "ÉCHEC : modèle non rempli";
 grep -q "SHA256SUMS\|sha256sum" "$D7/NOTES.md" && test -s "$D7/SHA256SUMS"
 ( cd "$T/source" && GNUPGHOME="$T/gpg-vide" bash publier.sh ../essai.ova --lien-image https://archive.org/details/essai >/dev/null )
 grep -q "archive.org/details/essai" "$D7/depot-image/README.md"
+grep -q "GNU GENERAL PUBLIC LICENSE" "$D7/depot-image/LICENSE"
 if ls "$D7"/*.ova* >/dev/null 2>&1; then echo "ÉCHEC : image copiée alors qu'elle est hébergée ailleurs"; exit 1; fi
 
 etape "Interface : démarrage, jeton, accès refusé sans jeton, chaque vue sans erreur JavaScript"

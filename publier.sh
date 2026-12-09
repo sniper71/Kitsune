@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # =====================================================================
 #  Kitsune — prépare la publication d'une image OVA dans le DÉPÔT DE DISTRIBUTION
 #  (dépôt séparé du code source, qui ne contient que l'image et sa description).
@@ -103,6 +104,7 @@ remplir() {   # remplit un modèle : bloc de téléchargement, puis valeurs
 remplir "$ICI/distribution/README.md" "$ICI/distribution/$BLOC.md" > "$DIST/depot-image/README.md"
 remplir "$ICI/distribution/README.en.md" "$ICI/distribution/$BLOC.en.md" > "$DIST/depot-image/README.en.md"
 remplir "$ICI/distribution/CONTENU.md" /dev/null > "$DIST/depot-image/CONTENU.md"
+cp "$ICI/LICENSE" "$DIST/depot-image/LICENSE"
 cp "$ICI/CHANGELOG.md" "$DIST/depot-image/CHANGELOG.md"
 echo "   dépôt de distribution : depot-image/ (README, README.en, CONTENU, CHANGELOG)"
 

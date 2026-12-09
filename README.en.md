@@ -128,3 +128,11 @@ Rebuild the image regularly: OSINT tools break when websites change. Between ima
 ## Limits
 
 Kitsune reduces mistakes; it does not make you anonymous on its own. A VM does not protect against a compromised host, a VPN provider sees your traffic, and a persona can be burnt by its own behaviour. Read `guides/opsec.md` (French) and the « Golden rules » of the user guide. Use it only within a legitimate, lawful framework: OSINT is limited to public information, without intrusion or interaction with the target. The detailed list of limits is in the [French README](README.md#limites-à-connaître).
+
+## Licence
+
+Kitsune is **free software** under the **GNU GPL version 3 or later** ([LICENSE](LICENSE)): you may use, study, modify and redistribute it, provided any distributed version stays under the GPL with its source code.
+The **"Kitsune" name and logo** are reserved ([MARQUE.md](MARQUE.md)): a modified version must use another name and logo and may not present itself as official.
+Contributions (code, texts, translations) are accepted under the same licence. Third-party software installed by Kitsune keeps its own licence.
+
+Kitsune is meant for **lawful and ethical** open-source research: using it to harass, stalk or harm anyone goes against everything it was built for.

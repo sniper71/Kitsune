@@ -1,3 +1,4 @@
 #!/bin/sh
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Ouvre le guide utilisateur de Kitsune
 exec xdg-open /opt/kitsune/guides/guide-utilisateur.html

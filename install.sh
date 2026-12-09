@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # =====================================================================
 #  Poste de travail OSINT — installation sur Debian 12/13 (amd64)
 #  Usage : sudo bash install.sh [--avec-go] [--avec-ia] [--avec-qgis] [--sans-durcissement] [--sans-outils]
@@ -100,14 +101,14 @@ mkdir -p "$DEST/outils"
 if [[ -f "$DEST/bin/enquete" ]]; then
   rm -rf /opt/kitsune.precedent && mkdir -p /opt/kitsune.precedent
   for d in bin distribution firefox formation guides lib reseau systeme tests ui; do [[ -d "$DEST/$d" ]] && cp -a "$DEST/$d" /opt/kitsune.precedent/; done
-  for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
+  for f in README.md README.en.md CHANGELOG.md LICENSE MARQUE.md preparer-image.sh publier.sh; do [[ -f "$DEST/$f" ]] && cp -a "$DEST/$f" /opt/kitsune.precedent/; done
 fi
 mkdir -p /etc/kitsune && echo "$SRC" >/etc/kitsune/source
 for d in bin distribution firefox formation guides lib reseau systeme tests ui; do
   [[ -d "$SRC/$d" ]] || continue
   rm -rf "${DEST:?}/$d"; cp -r "$SRC/$d" "$DEST/"
 done
-for f in README.md README.en.md CHANGELOG.md preparer-image.sh publier.sh; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/"; done
+for f in README.md README.en.md CHANGELOG.md LICENSE MARQUE.md preparer-image.sh publier.sh; do [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DEST/"; done
 [[ -f "$DEST/config.json" ]] || cp "$SRC/config.json" "$DEST/"
 chmod 755 "$DEST/bin/enquete" "$DEST/bin/kitsune-ui" "$DEST/reseau/killswitch.sh" "$DEST/reseau/kitsune-netns" "$DEST/preparer-image.sh" "$DEST"/systeme/kitsune-*
 [[ -f "$DEST/publier.sh" ]] && chmod 755 "$DEST/publier.sh"

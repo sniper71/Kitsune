@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Choisir puis ouvrir une enquête (raccourci du bureau).  --dossier : ouvre le dossier des enquêtes.
 R="$HOME/Enquetes"
 if [[ "${1:-}" == --dossier ]]; then mkdir -p "$R"; exec xdg-open "$R"; fi

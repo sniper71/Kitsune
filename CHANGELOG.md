@@ -4,6 +4,8 @@ Les versions suivent le numéro affiché à côté du logo dans l'interface (`en
 
 ## [2.1] — 2026-12-09
 
+**Licence** : Kitsune devient un **logiciel libre** sous GNU GPL version 3 ou ultérieure (`LICENSE`) ; le nom et le logo restent réservés (`MARQUE.md`).
+
 **Méthode et sécurité**
 - **Feuille de route** (en haut de l'onglet Pistes, `enquete feuille`) : les étapes recommandées pour le type de cible (pseudo, e-mail, téléphone, domaine, image, personne, entreprise), cochées automatiquement quand Kitsune voit l'action faite, avec un bouton « Y aller » et une barre de progression.
 - **Alerte « ce site prévient la cible »** : bandeau rouge dans le navigateur de l'enquête sur LinkedIn (profils), stories Instagram et Facebook, Snapchat, TikTok, Telegram, WhatsApp, sites de rencontre, messageries : la personne observée peut voir votre visite ou votre lecture.

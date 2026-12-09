@@ -1,4 +1,5 @@
 #!/bin/sh
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Applique le fond d'écran Kitsune sur tous les écrans Xfce.
 #   kitsune-fond          applique maintenant
 #   kitsune-fond --auto   (ouverture de session) une seule fois par compte ;

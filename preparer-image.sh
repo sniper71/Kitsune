@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # =====================================================================
 #  Kitsune — préparation de la VM avant export en image (OVA)
 #

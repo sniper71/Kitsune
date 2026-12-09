@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Assistant « Nouvelle enquête » (raccourci du bureau)
 R="$HOME/Enquetes"
 printf '\n\033[1;31m━━ KITSUNE · nouvelle enquête ━━\033[0m\n\n'

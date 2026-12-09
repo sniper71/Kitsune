@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # BOUTON PANIQUE — tout fermer et tout verrouiller immédiatement.
 #   Raccourci : Ctrl+Alt+P (ou l'icône « PANIQUE » du bureau, ou le bouton de l'interface)
 #   1. ferme tous les navigateurs d'enquête      4. vide le presse-papiers

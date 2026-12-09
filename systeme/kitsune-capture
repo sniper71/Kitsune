@@ -1,4 +1,5 @@
 #!/bin/bash
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Capture d'écran (Flameshot) versée directement aux preuves de l'enquête ouverte.
 #  - sélectionnez la zone, annotez si besoin, puis validez avec Entrée (Échap pour annuler) ;
 #  - sans enquête ouverte : capture classique de Flameshot, rien n'est versé.
