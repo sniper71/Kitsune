@@ -1,3 +1,4 @@
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Kitsune — 2.0 : capture défilante, images clés d'une vidéo, fusion du travail d'un collègue, audit de sa propre
 # exposition, export Trace Labs, fiche imprimable d'une persona
 # Partie de l'outil `enquete` : les fichiers de lib/enquete/ sont chargés dans l'ordre, dans un même espace de noms.

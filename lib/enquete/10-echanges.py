@@ -1,3 +1,4 @@
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Kitsune — exports, clés API, traduction, réglages, temps, contrôle qualité
 # Partie de l'outil `enquete` : les fichiers de lib/enquete/ sont chargés dans l'ordre, dans un même espace de noms.
 # noqa: F821  (les noms définis dans les autres parties sont connus à l'exécution)

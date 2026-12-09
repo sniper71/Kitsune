@@ -1,3 +1,4 @@
+# Kitsune — Copyright (C) 2026 sniper71 — SPDX-License-Identifier: GPL-3.0-or-later (nom et logo réservés : MARQUE.md)
 # Kitsune — 2.1 : feuille de route, session sans réseau, fiches entreprises, QR codes, adresses sur la carte,
 # comparaison d'écriture, chemin entre deux pistes, archivage public, import depuis d'autres outils
 # Partie de l'outil `enquete` : les fichiers de lib/enquete/ sont chargés dans l'ordre, dans un même espace de noms.
