@@ -289,6 +289,10 @@ def detecter_type(valeur):
     if adresses_crypto(v) == [v]:
         return "crypto", v, "adresse de cryptomonnaie (somme de contrôle valide)"
     chiffres = re.sub(r"\D", "", v)
+    if re.fullmatch(r"\d{3}[ .]?\d{3}[ .]?\d{3}(?:[ .]?\d{5})?", v) and not v.startswith("0") and siren_valide(chiffres):
+        return "organisation", f"SIREN {chiffres[:9]}", "numéro SIREN/SIRET (clé valide) : fiche avec enquete entreprise"
+    if iban_valide(v):
+        return "autre", "IBAN " + re.sub(r"\s", "", v).upper(), "IBAN (clé valide)"
     if re.fullmatch(r"\+?[\d .()-]{8,22}", v) and 9 <= len(chiffres) <= 15:
         return "telephone", v, "numéro de téléphone"
     if RE_DOMAINE.fullmatch(v.removeprefix("www.")) and (len(v.rsplit(".", 1)[-1]) == 2 or v.rsplit(".", 1)[-1].lower() in TLD_COURANTS):

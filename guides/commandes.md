@@ -72,6 +72,14 @@ La plupart des commandes agissent sur l'enquête ouverte ; `-e NOM` en vise une 
 | `fusionner PAQUET.kitsune` · `fusionner --depuis-enquete NOM [--par "Alice"]` | intégrer le travail d'un collègue sans doublon, auteur noté sur chaque élément |
 | `moi --pseudo X --email Y [--telephone] [--domaine] [--nom] [--chiffrer]` · `moi --bilan -e NOM` | audit de votre propre exposition, liste de ce qu'il faut nettoyer |
 | `tracelabs [ajouter S003\|P12\|"texte" CATEGORIE --pertinence "…" [--url]\|soumis N\|retirer N\|exporter]` | éléments à soumettre au CTF Trace Labs (catégories : amis, famille, emploi, info-base, info-avancee, dernier-jour, chronologie, dark-web, localisation) |
+| `feuille [cocher\|ignorer\|decocher ETAPE]` | feuille de route : étapes recommandées pour ce type de cible, cochées automatiquement |
+| `hors-ligne [etat\|activer\|desactiver]` | session d'analyse sans réseau (coupe toutes les connexions, puis rétablit et attend le VPN) |
+| `entreprise SIREN\|"nom" [--choix N]` | fiche d'une entreprise française : dirigeants, siège, dates → pistes, carte, chronologie |
+| `geocoder "adresse"\|"lat, lon" [--sans-ajout]` | adresse → coordonnées sur la carte, ou coordonnées → adresse (OpenStreetMap) |
+| `style TEXTE_A TEXTE_B` | comparer l'écriture de deux textes (indice de ressemblance) |
+| `chemin S001 S017` | chaîne de liens entre deux pistes |
+| `archive-publique URL\|P12 [--oui]` | copie publique dans la Wayback Machine (prévient un tiers) |
+| `importer-outil FICHIER [--format spiderfoot\|maltego\|hunchly]` | résultats SpiderFoot ou Maltego (CSV), export de captures Hunchly (dossier, .zip) |
 | `persona fiche NOM [--pdf]` | fiche imprimable d'une persona (identité, récit, comptes, alertes, règles d'usage) |
 | `erreurs [--detail] [--effacer]` | journal des erreurs inattendues |
 | `sauvegarde-auto [activer --vers DOSSIER --jours 7\|lancer\|desactiver]` · `restaurer F --cle-secours CLE` | sauvegarde automatique chiffrée pour votre clé |
@@ -116,5 +124,7 @@ Autres commandes du poste : `kitsune-ui` (interface), `sudo kitsune-vpn autorise
 ├── hypotheses.json     analyse des hypothèses concurrentes
 ├── synthese.json       note de synthèse (conclusion, confiance, éléments clés)
 ├── tracelabs.json      éléments Trace Labs à soumettre (modèle Trace Labs)
+├── feuille-de-route.json  étapes cochées ou écartées à la main
+├── archives-publiques.csv copies publiques demandées (Wayback Machine)
 └── taches.csv          tâches à faire
 ```

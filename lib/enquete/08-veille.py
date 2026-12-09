@@ -115,6 +115,9 @@ def extraire_entites(dossier, contexte=None, cible=None):
                 noter("domaine", m.group(0))
         for adr in adresses_crypto(texte):
             noter("crypto", adr)
+        if contexte in ("capture", "domaine", None):
+            for t_, v in identifiants_legaux(texte):
+                noter(t_, v)
         if contexte == "eml":
             for ip in RE_IP.findall(texte):
                 if _ip_publique(ip):
@@ -320,7 +323,7 @@ def cmd_veille(_a):
 
 
 # --------------------------------------------------------------------------- graphe
-def generer_dot(d, meta):
+def generer_dot(d, meta, chemin=None):
     couleurs = {"a_explorer": "#fdebd0", "en_cours": "#d6eaf8", "explore": "#d5f5e3", "ecarte": "#e5e7e9"}
 
     def esc(t):
@@ -332,9 +335,13 @@ def generer_dot(d, meta):
          f'  cible [label="{esc(meta["nom"])}", fillcolor="{meta["couleur_hex"]}", fontcolor="white", shape=ellipse];']
     for s in selecteurs(d):
         style = ', style="rounded,filled,dashed"' if s["statut"] == "ecarte" else ""
+        sur_chemin = bool(chemin) and s["id"] in chemin
         l.append(f'  {s["id"]} [label="{esc(s["type"])}\\n{esc(s["valeur"])}", '
-                 f'fillcolor="{couleurs.get(s["statut"], "#ffffff")}"{style}];')
-        l.append(f'  {s["lie_a"] or "cible"} -> {s["id"]};')
+                 f'fillcolor="{couleurs.get(s["statut"], "#ffffff")}"{style}'
+                 + (', penwidth=3, color="#c8102e"' if sur_chemin else "") + '];')
+        parent = s["lie_a"] or "cible"
+        arete = bool(chemin) and s["id"] in chemin and parent in chemin and abs(chemin.index(s["id"]) - chemin.index(parent)) == 1
+        l.append(f'  {parent} -> {s["id"]}' + (' [color="#c8102e", penwidth=3]' if arete else "") + ";")
     l.append("}")
     return "\n".join(l) + "\n"
 

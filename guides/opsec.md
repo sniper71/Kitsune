@@ -33,6 +33,14 @@
 - Mon exposition (`enquete moi`) : vos **vrais** identifiants sont envoyés aux plateformes par les outils (via le VPN). Jamais depuis une persona ; enquête d'audit chiffrée de préférence.
 - Nouvelle version : le numéro de version et le journal des versions sont lus sur GitHub (via le VPN), toutes les 6 heures au plus.
 - Capture défilante, images clés, fusion, export Trace Labs, fiche persona : rien ne quitte la machine.
+- Fiche entreprise : la requête (SIREN ou nom) part vers l'API publique de l'État (recherche-entreprises.api.gouv.fr), via le VPN.
+- Géocodage : l'adresse ou les coordonnées partent vers OpenStreetMap (Nominatim), via le VPN.
+- Archivage public : la Wayback Machine reçoit l'adresse de la page et en garde une copie **publique** ; la cible peut le remarquer.
+- Comparaison d'écriture, chemin entre pistes, QR codes, feuille de route, imports : rien ne quitte la machine.
+
+## Sites qui préviennent la cible
+- Certains sites signalent votre visite ou votre lecture à la personne observée : LinkedIn (« qui a consulté votre profil »), stories Instagram, Facebook et Snapchat, vues de profil TikTok (si activées), Telegram et WhatsApp (lu, en ligne), sites de rencontre. Le navigateur de l'enquête affiche un bandeau rouge sur ces sites.
+- Avant d'y aller avec une persona connectée : mode de navigation privé du site (LinkedIn), historique des vues désactivé (TikTok), et jamais de story ouverte.
 - L'interface Kitsune n'ouvre jamais elle-même les sites des cibles ni les moteurs : liens Overpass et recherche inversée sont à ouvrir dans le navigateur de l'enquête.
 - Clés API : transmises aux seuls outils lancés par Kitsune, jamais écrites dans les preuves.
 

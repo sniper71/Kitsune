@@ -105,6 +105,43 @@ async function defiler(tabId) {
 browser.menus.create({ id: "kitsune-defiler", title: "Kitsune : capture défilante de la page (Alt+Maj+D)", contexts: ["page"] });
 browser.menus.onClicked.addListener((info, tab) => { if (info.menuItemId === "kitsune-defiler" && tab) defiler(tab.id); });
 
+// Sites qui préviennent la personne observée (consultation de profil, story vue, message lu…) : bandeau d'avertissement,
+// une fois par onglet et par site. Liste volontairement prudente : vérifiez toujours les réglages de confidentialité de la persona.
+const SITES_QUI_PREVIENNENT = [
+  [/(^|\.)linkedin\.com$/, /^\/(in|pub|company)\//, "LinkedIn montre à la personne qui a consulté son profil, sauf si la persona est en mode « privé » (Réglages > Visibilité > Options d'affichage du profil). Vérifiez-le AVANT d'ouvrir le profil."],
+  [/(^|\.)xing\.com$/, /^\/profile\//, "XING montre les visiteurs de profil."],
+  [/(^|\.)instagram\.com$/, /^\/stories\//, "Instagram montre à la cible la liste de ceux qui ont vu sa story : ne la lisez pas avec une persona connectée."],
+  [/(^|\.)facebook\.com$/, /^\/stories\//, "Facebook montre à la cible qui a vu sa story."],
+  [/(^|\.)snapchat\.com$/, /./, "Snapchat signale les vues de story et les captures d'écran à la cible."],
+  [/(^|\.)tiktok\.com$/, /^\/@/, "TikTok peut montrer les vues de profil (historique des vues) si la persona l'a activé : désactivez-le dans ses réglages."],
+  [/(^|\.)(web\.)?telegram\.org$/, /./, "Telegram : ouvrir une conversation privée marque les messages comme lus et peut montrer « en ligne » ; un groupe peut voir les nouveaux membres."],
+  [/(^|\.)web\.whatsapp\.com$/, /./, "WhatsApp : accusés de lecture et statut « en ligne » visibles ; les vues de statut sont signalées."],
+  [/(^|\.)(tinder|badoo|bumble|okcupid|meetic|happn|hinge|fruitz|adopteunmec)\.(com|fr|co)$/, /./, "Site de rencontre : les visites de profil et les « vus » sont souvent signalés à la personne."],
+  [/(^|\.)vk\.com$/, /./, "VK : les vues de stories sont visibles par leur auteur."],
+  [/(^|\.)(messenger\.com|discord\.com)$/, /./, "Messagerie : lecture, saisie en cours et présence en ligne peuvent être visibles."],
+];
+const avertis = new Set();
+async function avertirSiSitePrevient(tabId, adresse) {
+  let u; try { u = new URL(adresse); } catch (e) { return; }
+  const regle = SITES_QUI_PREVIENNENT.find(([h, p]) => h.test(u.hostname) && p.test(u.pathname));
+  const cle = tabId + "|" + u.hostname;
+  if (!regle || avertis.has(cle)) return;
+  avertis.add(cle);
+  const texte = JSON.stringify("Kitsune — attention : " + regle[2]);
+  try {
+    await browser.tabs.executeScript(tabId, { runAt: "document_start", code: `(() => { if (document.getElementById("kitsune-avertit")) return;
+      const b = document.createElement("div"); b.id = "kitsune-avertit"; b.setAttribute("role", "alert");
+      b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#c8102e;color:#fff;font:600 14px/1.45 system-ui,sans-serif;padding:10px 44px 10px 14px;box-shadow:0 2px 10px rgba(0,0,0,.4)";
+      b.textContent = ${texte};
+      const x = document.createElement("button"); x.textContent = "×"; x.title = "J'ai compris";
+      x.style.cssText = "position:absolute;right:10px;top:6px;background:none;border:0;color:#fff;font-size:22px;cursor:pointer";
+      x.onclick = () => b.remove(); b.appendChild(x);
+      (document.body || document.documentElement).appendChild(b); })();` });
+  } catch (e) { /* page protégée */ }
+}
+browser.webNavigation.onCommitted.addListener(d => { if (d.frameId === 0) avertirSiSitePrevient(d.tabId, d.url); });
+browser.webNavigation.onHistoryStateUpdated.addListener(d => { if (d.frameId === 0) avertirSiSitePrevient(d.tabId, d.url); });
+
 function programmer(tabId) {
   clearTimeout(minuteries.get(tabId));
   minuteries.set(tabId, setTimeout(() => { minuteries.delete(tabId); capturer(tabId, false); }, DELAI_MS));

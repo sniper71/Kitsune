@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Kitsune — capture automatique",
-  "version": "1.3",
-  "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible) ; capture défilante des pages longues.",
+  "version": "1.4",
+  "description": "Enregistre chaque page visitée dans l'enquête ouverte (HTML affiché + capture de la zone visible) ; capture défilante des pages longues. Avertit quand un site prévient la personne observée.",
   "browser_specific_settings": {
     "gecko": {
       "id": "capture@kitsune.local",
@@ -13,7 +13,8 @@
     "<all_urls>",
     "tabs",
     "downloads",
-    "menus"
+    "menus",
+    "webNavigation"
   ],
   "background": {
     "scripts": [

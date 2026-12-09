@@ -3,6 +3,9 @@
 # noqa: F821  (les noms définis dans les autres parties sont connus à l'exécution)
 
 import argparse
+import collections
+import math
+import zipfile
 import base64
 import concurrent.futures
 import getpass

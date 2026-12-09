@@ -19,6 +19,9 @@ def langues_ocr():
 def ocr_image(f, langues=None):
     """Écrit à côté de l'image un fichier .ocr.txt avec le texte lu (sans connexion). Renvoie le nombre de caractères."""
     if not shutil.which("tesseract"):
+        if shutil.which("zbarimg"):      # sans OCR, les QR codes sont tout de même lus
+            f.with_name(f.name + ".ocr.txt").write_text(f"# Texte non lu (tesseract absent) : {f.name}\n", encoding="utf-8")
+            return 0
         raise RuntimeError("tesseract absent (sudo apt install tesseract-ocr tesseract-ocr-fra)")
     langues = langues or langues_ocr() or "eng"
     sortie = f.with_name(f.name + ".ocr.txt")
@@ -42,16 +45,22 @@ def images_sans_ocr(d):
 
 def ocr_en_attente(d, limite=5):
     """Lit les images pas encore lues (appelé pendant la session et à la fermeture). Silencieux en cas d'échec."""
-    if not shutil.which("tesseract") or not CFG.get("ocr_captures", True):
+    if not (shutil.which("tesseract") or shutil.which("zbarimg")) or not CFG.get("ocr_captures", True):
         return 0
     n = 0
-    langues = langues_ocr()
+    langues = langues_ocr() if shutil.which("tesseract") else ""
     for f in images_sans_ocr(d)[:limite]:
         try:
             ocr_image(f, langues)
             n += 1
         except (RuntimeError, OSError, subprocess.SubprocessError):
             f.with_name(f.name + ".ocr.txt").write_text("# OCR impossible sur cette image\n", encoding="utf-8")
+        try:
+            qr = lire_qr(f)
+            if qr:
+                noter_qr(d, f, qr)
+        except (OSError, subprocess.SubprocessError):
+            pass
     return n
 
 
