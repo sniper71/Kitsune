@@ -17,7 +17,7 @@ Aucune dépendance hors bibliothèque standard Python 3.9+.
 # Le code est réparti en fichiers thématiques dans lib/enquete/ (00-socle.py … 19-cli.py), chargés dans l'ordre
 # et dans ce même espace de noms : chaque partie voit les fonctions des autres, comme dans un seul fichier.
 # VERSION reste ici : les postes en service la lisent sur GitHub pour annoncer les mises à jour.
-VERSION = "2.0"
+VERSION = "2.1"
 
 import os as _os
 from pathlib import Path as _Path

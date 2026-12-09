@@ -282,6 +282,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="traceability">
   <h2>Traceability and evidence</h2>
   <ul>
+    <li><b>Public archiving</b> (« Archive publicly » button on evidence from a web page; <code>enquete archive-publique URL</code>): a copy is requested from the Wayback Machine, visible to all.
+      Useful for journalists or pages likely to disappear, but <b>a third party learns the page interests you</b>: Kitsune asks for confirmation. Copies are listed in <code>archives-publiques.csv</code>.</li>
     <li><b>Browsing recorded automatically</b>: every page viewed during a session (see above, REC badge) is in the Evidence tab,
       under « Navigation enregistrée automatiquement », with its address and time.</li>
     <li><b>Trusted timestamp</b> (Evidence tab button, or <code>enquete horodater</code>): an independent timestamping authority (RFC 3161 standard)
@@ -299,6 +301,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <h2>Target documents</h2>
   <p>A PDF, a Word document or an attachment coming from a target can be <b>booby-trapped</b>: a beacon that reveals your address when opened,
   a macro, an exploit of a reader flaw. <b>Never open the original.</b></p>
+  <p><b>Offline session</b> (<b>Offline</b> button at the top; <code>enquete hors-ligne activer</code>): every connection of the machine is cut. Open the suspicious document or analyse safely,
+  then « Restore network » (<code>enquete hors-ligne desactiver</code>): Kitsune waits for the VPN, and the kill-switch blocks everything meanwhile.</p>
   <ul>
     <li><b>Safe version</b> button (Evidence tab), or <code>enquete securiser FILE</code>: the document is converted to images in an isolated environment
       with no network (Dangerzone), then reassembled into a harmless PDF. Read that PDF, under « Documents sécurisés ».</li>
@@ -346,6 +350,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="organise">
   <h2>Organising your work</h2>
   <ul>
+    <li><b>Roadmap</b> (top of the Leads tab; <code>enquete feuille</code>): the recommended steps for this type of target (username, e-mail, phone, domain, image, person, company),
+      from the investigation framework to the report. Each step ticks itself when Kitsune sees the action done; « Go » opens the right tab, « Done » ticks a step done another way,
+      « Not applicable » sets it aside.</li>
+    <li><b>Path between two leads</b> (Graph tab, « Show the path »; <code>enquete chemin S001 S017</code>): the chain of links between two items is highlighted in red, with the source
+      of each link. Ideal to explain your reasoning.</li>
+    <li><b>Import from other tools</b> (Leads tab, « Import from another tool… »; <code>enquete importer-outil</code>): <b>SpiderFoot</b> results (CSV; false positives skipped),
+      <b>Maltego</b> entities (CSV), <b>Hunchly</b> capture exports (folder or .zip, added to the evidence with their source URL when the export gives it).</li>
     <li><b>Universal search</b> (card at the top of the home page, <code>enquete analyser VALUE</code>): paste anything, an e-mail, a number, a username,
       a domain, an IP, a crypto address, a link. Kitsune recognises the type (shown as you type), adds it as a lead to the chosen investigation
       and runs every installed tool that applies. Results arrive in the Scans tab.</li>
@@ -404,6 +415,12 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="link-sites">
   <h2>Linking sites and documents</h2>
   <ul>
+    <li><b>Company record</b> (« Company record » button on an organisation lead; <code>enquete entreprise SIREN</code> or <code>"name"</code>): the official French company register gives the
+      officers (added as leads), the head office (address and map position), creation and closure dates (timeline) and the number of establishments. SIREN/SIRET numbers pasted
+      into the universal search are recognised (check digit verified), as are SIREN numbers in legal notices and IBANs found in captured pages.</li>
+    <li><b>QR codes</b> in captures and images are read automatically with the image text; their content appears in the log, search and detected leads.</li>
+    <li><b>Compare the writing of two accounts</b> (Hypotheses tab; <code>enquete style TEXT_A TEXT_B</code>): a similarity indicator (punctuation, sentence length, function words,
+      letter groups) and the rare words both use. Only an indicator: it needs long texts, and a shared topic or community raises the score.</li>
     <li><b>Advertising IDs</b> (Leads tab button; <code>enquete traceurs [--toutes]</code>): Kitsune extracts from captured pages the Google Analytics, Tag Manager, AdSense,
       Facebook Pixel, Yandex Metrica, Hotjar, Clarity, TikTok Pixel and Amazon Associates IDs. <b>Two sites carrying the same ID very often share an owner or manager</b>
       (shown in red): a classic pivot against networks of fake sites or fraudulent shops. PublicWWW, DNSlytics and BuiltWith links (open them in the investigation browser) find other sites
@@ -516,6 +533,8 @@ enquete purger NAME                       # permanent deletion (confirmation ask
 
 <section id="geoloc">
   <h2>Geolocating a photo</h2>
+  <p><b>Addresses on the map</b> (Map tab, « Address → map »; « On the map » button on an address lead; <code>enquete geocoder "10 rue X, Paris"</code>): the address is placed on the map
+  with OpenStreetMap (through the VPN); coordinates give the nearest address.</p>
   <p><b>Map</b> tab, « Geolocation help » section:</p>
   <ul>
     <li><b>Sun and shadows</b>: give a supposed place and a date. Kitsune computes, on your machine, the sun's position and the direction
@@ -694,6 +713,8 @@ enquete purger NAME                       # permanent deletion (confirmation ask
   <p>Kitsune stops you before the most common mistakes:</p>
   <table>
     <tr><th>You see…</th><th>What it means</th><th>What to do</th></tr>
+    <tr><td>Red « Kitsune — attention » banner at the top of a site</td><td>This site may tell the person you observe that you visited or read (LinkedIn, stories, Telegram, WhatsApp, dating sites…).</td>
+      <td>Do not view the profile or story with a logged-in persona, or first enable the site's private mode (LinkedIn) and turn off view history (TikTok).</td></tr>
     <tr><td><span style="background:#c0392b;color:#fff;padding:0 6px">SANS VPN</span> in the terminal</td><td>The VPN tunnel is not active.</td><td>Reconnect the VPN (network icon, top right).</td></tr>
     <tr><td>« Aucune interface VPN active détectée »</td><td>Opening refused: you would be visible with your real address.</td><td>Turn the VPN on, then try again.</td></tr>
     <tr><td>« Pays de sortie XX ≠ pays prévu »</td><td>Your VPN exits in a different country from the persona's.</td><td>Change VPN server.</td></tr>

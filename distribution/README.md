@@ -21,11 +21,11 @@
 
 | | |
 |---|---|
-| 🔒 **OPSEC** | VPN vérifié à chaque ouverture et test de fuites, kill-switch, empreinte du navigateur cohérente avec le pays de sortie, sortie Tor par enquête, personas avec alertes de cloisonnement, enquêtes chiffrées, bouton panique |
+| 🔒 **OPSEC** | VPN vérifié à chaque ouverture et test de fuites, kill-switch, alerte sur les sites qui préviennent la cible, session sans réseau, empreinte du navigateur cohérente avec le pays de sortie, sortie Tor par enquête, personas avec alertes de cloisonnement, enquêtes chiffrées, bouton panique |
 | 🧾 **Preuves** | capture automatique des pages visitées et défilante des fils sans fin, registre SHA-256 chaîné, horodatage certifié RFC 3161, rapports PDF signés, cotation des sources |
 | 🔎 **Recherche** | une cinquantaine d'outils intégrés, recherche universelle, pistes détectées, croisement entre enquêtes, texte des captures (OCR) |
-| 🧭 **Pivots** | date cachée dans les identifiants, historique Wayback, sites reliés par leurs identifiants publicitaires, domaines sosies, images clés des vidéos, même photo de profil, auteurs des documents |
-| 🧠 **Analyse** | hypothèses concurrentes, note de synthèse avec niveau de confiance, portrait d'une cible, rapports en anglais, caviardés ou selon un gabarit |
+| 🧭 **Pivots** | date cachée dans les identifiants, historique Wayback, sites reliés par leurs identifiants publicitaires, domaines sosies, images clés des vidéos, fiches entreprises, QR codes, même photo de profil, auteurs des documents |
+| 🧠 **Analyse** | feuille de route par type de cible, chemin entre deux pistes, comparaison d'écriture, hypothèses concurrentes, note de synthèse avec niveau de confiance, portrait d'une cible, rapports en anglais, caviardés ou selon un gabarit |
 | 🤝 **Équipe** | fusion du travail d'un collègue, transmission chiffrée, export Trace Labs, fiche imprimable des personas |
 | 🎓 **Formation** | six exercices guidés sur des cibles fictives, hors ligne, et visite guidée de l'interface |
 

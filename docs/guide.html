@@ -275,6 +275,9 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="tracabilite">
   <h2>Traçabilité et preuves</h2>
   <ul>
+    <li><b>Archivage public</b> (bouton « Archiver publiquement » d'une preuve venant d'une page web ; <code>enquete archive-publique URL</code>) : une copie est demandée à la Wayback Machine,
+      consultable par tous. Utile pour un journaliste ou une page qui risque de disparaître, mais <b>un tiers apprend que la page vous intéresse</b> : Kitsune demande confirmation.
+      Les copies sont notées dans <code>archives-publiques.csv</code>. Votre capture locale reste la preuve principale.</li>
     <li><b>Navigation enregistrée automatiquement</b> : chaque page consultée pendant une session (voir plus haut, badge REC) est dans l'onglet Preuves,
       rubrique « Navigation enregistrée automatiquement », avec son adresse et son heure.</li>
     <li><b>Horodatage certifié</b> (bouton de l'onglet Preuves, ou <code>enquete horodater</code>) : une autorité d'horodatage indépendante (norme RFC 3161)
@@ -292,6 +295,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
   <h2>Documents de la cible</h2>
   <p>Un PDF, un document Word ou une pièce jointe venant d'une cible peut être <b>piégé</b> : balise qui révèle votre adresse à l'ouverture,
   macro, exploitation d'une faille du lecteur. <b>N'ouvrez jamais l'original.</b></p>
+  <p><b>Session sans réseau</b> (bouton <b>Hors réseau</b> en haut ; <code>enquete hors-ligne activer</code>) : toutes les connexions de la machine sont coupées, rien ne peut entrer ni sortir.
+  Ouvrez alors le document douteux ou analysez à l'abri, puis « Rétablir le réseau » (<code>enquete hors-ligne desactiver</code>) : Kitsune attend le VPN, et le kill-switch bloque tout en attendant.</p>
   <ul>
     <li>Bouton <b>Version sûre</b> (onglet Preuves), ou <code>enquete securiser FICHIER</code> : le document est converti en images dans un environnement isolé,
       sans réseau (Dangerzone), puis réassemblé en PDF inoffensif. Lisez ce PDF, dans « Documents sécurisés ».</li>
@@ -339,6 +344,13 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="organiser">
   <h2>Organiser son travail</h2>
   <ul>
+    <li><b>Feuille de route</b> (en haut de l'onglet Pistes ; <code>enquete feuille</code>) : les étapes recommandées pour ce type de cible (pseudo, e-mail, téléphone, domaine,
+      image, personne, entreprise), du cadre de l'enquête au rapport. Chaque étape se coche toute seule quand Kitsune voit l'action faite ; « Y aller » ouvre le bon onglet,
+      « Fait » coche une étape faite autrement, « Sans objet » l'écarte. Un bon fil conducteur pour débuter, et un aide-mémoire pour ne pas oublier de pivot.</li>
+    <li><b>Chemin entre deux pistes</b> (onglet Graphe, « Montrer le chemin » ; <code>enquete chemin S001 S017</code>) : la chaîne de liens qui relie deux éléments est
+      surlignée en rouge, avec la source de chaque lien. Idéal pour expliquer un raisonnement (« comment êtes-vous passé du pseudo à l'adresse ? »).</li>
+    <li><b>Importer depuis d'autres outils</b> (onglet Pistes, « Importer d'un autre outil… » ; <code>enquete importer-outil</code>) : résultats de <b>SpiderFoot</b> (CSV ; faux positifs écartés),
+      entités <b>Maltego</b> (CSV), export de captures <b>Hunchly</b> (dossier ou .zip, versé aux preuves avec l'adresse d'origine quand l'export la donne). Le fichier importé est gardé dans les preuves.</li>
     <li><b>Recherche universelle</b> (carte en haut de l'accueil, <code>enquete analyser VALEUR</code>) : collez n'importe quoi, un e-mail, un numéro, un pseudo,
       un domaine, une IP, une adresse crypto, un lien. Kitsune reconnaît le type (affiché pendant la frappe), l'ajoute comme piste à l'enquête choisie
       et lance tous les outils installés qui s'y appliquent. Les résultats arrivent dans l'onglet Scans.</li>
@@ -390,6 +402,8 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 
 <section id="geoloc">
   <h2>Géolocaliser une photo</h2>
+  <p><b>Adresses sur la carte</b> (onglet Carte, « Adresse → carte » ; bouton « Sur la carte » d'une piste adresse ; <code>enquete geocoder "10 rue X, Paris"</code>) :
+  l'adresse est placée sur la carte grâce à OpenStreetMap (via le VPN) ; dans l'autre sens, des coordonnées donnent l'adresse la plus proche.</p>
   <p>Onglet <b>Carte</b>, rubrique « Aide à la géolocalisation » :</p>
   <ul>
     <li><b>Le soleil et les ombres</b> : indiquez un lieu supposé et une date. Kitsune calcule, sur votre machine, la position du soleil et la direction
@@ -430,6 +444,15 @@ enquete rapport --pdf --signer --horodater --ouvrir</code></pre>
 <section id="relier-sites">
   <h2>Relier des sites et des documents</h2>
   <ul>
+    <li><b>Fiche entreprise</b> (bouton « Fiche entreprise » d'une piste organisation ; <code>enquete entreprise SIREN</code> ou <code>"nom"</code>) : l'annuaire officiel des entreprises françaises
+      donne les dirigeants (ajoutés aux pistes, reliés à l'entreprise), le siège (adresse et position sur la carte), les dates de création et de fermeture (dans la chronologie)
+      et le nombre d'établissements. La fiche brute est versée aux preuves. Un numéro SIREN ou SIRET collé dans la recherche universelle est reconnu (clé vérifiée),
+      comme les SIREN des mentions légales et les IBAN trouvés dans les pages capturées.</li>
+    <li><b>QR codes</b> : ceux des captures et des images (affiche, hameçonnage, profil) sont lus automatiquement avec le texte des images ; leur contenu apparaît dans le journal,
+      la recherche et les pistes détectées. Un lien de QR code se « déplie » sans l'ouvrir.</li>
+    <li><b>Comparer l'écriture de deux comptes</b> (onglet Hypothèses ; <code>enquete style TEXTE_A TEXTE_B</code>) : choisissez deux textes (pages capturées des deux comptes, publications
+      versées aux preuves) ; Kitsune calcule un indice de ressemblance (ponctuation, longueur des phrases, mots-outils, groupes de lettres) et liste les mots rares communs.
+      C'est un indice : il faut des textes longs (quelques milliers de caractères), et un même sujet ou une même communauté rapprochent les scores. À croiser avec les horaires, les photos, les comptes liés.</li>
     <li><b>Identifiants publicitaires</b> (bouton de l'onglet Pistes ; <code>enquete traceurs [--toutes]</code>) : Kitsune relève dans les pages capturées les identifiants
       Google Analytics, Google Tag Manager, AdSense, Facebook Pixel, Yandex Metrica, Hotjar, Clarity, TikTok Pixel et Amazon Partenaires.
       <b>Deux sites qui portent le même identifiant ont très souvent le même propriétaire ou gestionnaire</b> (affiché en rouge) : c'est un pivot classique contre les réseaux
@@ -702,6 +725,8 @@ enquete purger NOM                        # suppression définitive (confirmatio
   <p>Kitsune vous arrête avant les erreurs les plus courantes :</p>
   <table>
     <tr><th>Vous voyez…</th><th>Ce que ça veut dire</th><th>Que faire</th></tr>
+    <tr><td>Bandeau rouge « Kitsune — attention » en haut d'un site</td><td>Ce site peut prévenir la personne observée de votre visite ou de votre lecture (LinkedIn, stories, Telegram, WhatsApp, sites de rencontre…).</td>
+      <td>Ne consultez pas le profil ou la story avec une persona connectée, ou activez d'abord le mode privé du site (LinkedIn) et désactivez l'historique des vues (TikTok).</td></tr>
     <tr><td><span style="background:#c0392b;color:#fff;padding:0 6px">SANS VPN</span> dans le terminal</td><td>Le tunnel VPN n'est pas actif.</td><td>Reconnectez le VPN (icône réseau en haut à droite).</td></tr>
     <tr><td>« Aucune interface VPN active détectée »</td><td>Ouverture refusée : vous seriez visible avec votre vraie adresse.</td><td>Activez le VPN, puis recommencez.</td></tr>
     <tr><td>« Pays de sortie XX ≠ pays prévu »</td><td>Votre VPN sort dans un autre pays que celui de la persona.</td><td>Changez de serveur VPN.</td></tr>

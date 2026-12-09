@@ -88,6 +88,15 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - **Sauvegarde chiffrée** (AES-256) de tout (enquêtes, personas, clés API) vers une clé USB ou un disque externe, restaurable sur un autre poste. Les enquêtes chiffrées restent chiffrées dans la sauvegarde. Rappel sur l'accueil au-delà de 7 jours.
 - **Transmettre une enquête** à un collègue : paquet chiffré pour sa clé, signé par la vôtre ; à la réception, Kitsune vérifie la signature et que le registre des preuves est identique à celui de l'expéditeur. Le profil du navigateur (cookies, sessions de la persona) n'est jamais transmis.
 
+**Méthode**
+- **Feuille de route** par type de cible (`enquete feuille`) : étapes recommandées, cochées automatiquement.
+- **Alerte « ce site prévient la cible »** dans le navigateur de l'enquête (LinkedIn, stories, messageries, sites de rencontre…).
+- **Session sans réseau** (`enquete hors-ligne`) pour ouvrir un document douteux à l'abri.
+- **Fiche entreprise** (`enquete entreprise`) : annuaire officiel des entreprises françaises → dirigeants, siège, dates ; SIREN, SIRET et IBAN reconnus.
+- **QR codes** lus dans les images ; **adresses placées sur la carte** (`enquete geocoder`) ; **comparaison d'écriture** (`enquete style`) ; **chemin entre deux pistes** (`enquete chemin`).
+- **Archivage public** dans la Wayback Machine, avec avertissement (`enquete archive-publique`).
+- **Import** des résultats SpiderFoot et Maltego, et des exports de captures Hunchly (`enquete importer-outil`).
+
 **Pages longues et vidéos**
 - **Capture défilante** (Alt+Maj+D dans le navigateur de l'enquête) : la page défile écran par écran et devient une image longue versée aux preuves, avec son texte.
 - **Images clés d'une vidéo** (`enquete images-cles`) : une image par changement de plan, minutage, planche contact, dates dans la chronologie si la vidéo déclare la sienne.

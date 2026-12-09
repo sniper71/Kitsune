@@ -198,12 +198,26 @@ def detail_enquete(slug):
         "dossier": str(d),
         "formation": E.exercice_public(E.exercices()[meta["formation"]]) if meta.get("formation") in E.exercices() else None,
         "videos": videos_enquete(d),
+        "feuille": E.feuille_de_route(d, meta),
+        "textes": textes_enquete(d),
         "tracelabs": E.tl_charger(d)["elements"] if meta.get("modele") == "tracelabs" or (d / "tracelabs.json").is_file() else None,
         "tl_categories": {k: v[0] + (f" ({v[1]} pts)" if v[1] else "") for k, v in E.TL_CATEGORIES.items()},
     }
 
 
 EXT_VIDEOS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".3gp", ".ts"}
+
+
+def textes_enquete(d):
+    """Pages capturées et textes de l'enquête, pour la comparaison d'écriture."""
+    res = []
+    for base in ("captures", "materiel", "preuves", "notes"):
+        b = d / base
+        if b.is_dir():
+            res += [f.relative_to(d).as_posix() for f in b.rglob("*") if f.is_file()
+                    and (f.suffix.lower() in (".txt", ".html", ".htm", ".md") or f.name.endswith(".ocr.txt"))
+                    and "avatars" not in f.parts and f.stat().st_size > 200]
+    return sorted(res, reverse=True)[:300]
 
 
 def videos_enquete(d):
@@ -272,6 +286,7 @@ def etat_general():
         "alertes_personas": sum(1 for x in (etat_personas().get("alertes") or []) if x["niveau"] == "alerte"),
         "vpn_connexions": E.connexions_wireguard(),
         "visite_faite": bool(E.prefs_ui().get("visite_faite")),
+        "hors_ligne": E.etat_hors_ligne(),
     }
 
 
@@ -432,8 +447,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if m:
                 s = self._slug(m.group(1))
                 d = E.racine() / s
-                svg = E.dot_vers_svg(E.generer_dot(d, json.loads((d / "enquete.json").read_text(encoding="utf-8"))))
-                return self._json({"svg": svg})
+                meta_ = json.loads((d / "enquete.json").read_text(encoding="utf-8"))
+                de, vers = (q.get("de") or [""])[0].upper(), (q.get("a") or [""])[0].upper()
+                ids = E.chemin_pistes(d, de, vers) if de and vers else []
+                svg = E.dot_vers_svg(E.generer_dot(d, meta_, chemin=ids or None))
+                return self._json({"svg": svg, "chemin": E.decrire_chemin(d, meta_, ids) if ids else [],
+                                   "introuvable": bool(de and vers and not ids)})
             if chemin == "/api/detecter":
                 t_, v_, expl = E.detecter_type((q.get("v") or [""])[0])
                 return self._json({"type": t_, "valeur": v_, "explication": expl,
@@ -617,6 +636,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     return self._erreur("aucun terminal disponible : lancez « sudo kitsune-maj kitsune »")
                 return self._json({"code": 0, "sortie": "Mise à jour lancée dans un terminal (mot de passe demandé). "
                                                          "L'interface se fermera à la fin : rouvrez-la avec l'icône Kitsune."})
+            if chemin == "/api/hors-ligne":
+                b = self._corps_json()
+                if b.get("action") not in ("activer", "desactiver"):
+                    return self._erreur("requête invalide")
+                code, sortie = executer(["hors-ligne", b["action"]], delai=90)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
             if chemin == "/api/retour":
                 b = self._corps_json()
                 return self._json(E.preparer_retour(str(b.get("message") or "")[:5000], str(b.get("titre") or "")[:120],
@@ -834,7 +859,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
             if action == "preuve-depot":  # corps brut = contenu du fichier
                 return self._depot(slug, urllib.parse.parse_qs(u.query))
-            if action == "importer":      # corps brut = CSV, KML ou GPX
+            if action == "importer":      # corps brut = CSV, KML ou GPX (ou export d'un autre outil avec ?outil=1)
                 return self._depot(slug, urllib.parse.parse_qs(u.query), importer=True)
 
             b = self._corps_json()
@@ -911,6 +936,33 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if action == "portrait":
                 args = ["portrait"] + ([str(b["piste"])] if b.get("piste") else []) + e + (["--pdf"] if b.get("pdf") else [])
                 return self._json({"tache": lancer_tache(args, "Portrait d'une page")})
+            if action == "feuille":
+                if b.get("op") not in ("cocher", "ignorer", "decocher") or not re.fullmatch(r"[a-z-]{2,20}", str(b.get("etape") or "")):
+                    return self._erreur("requête invalide")
+                code, sortie = executer(["feuille", b["op"], b["etape"]] + e)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "entreprise":
+                r_ = str(b.get("requete") or "").strip()[:200]
+                if not r_:
+                    return self._erreur("SIREN ou nom obligatoire")
+                args = ["entreprise", r_] + e + (["--choix", str(int(b["choix"]))] if b.get("choix") else [])
+                return self._json({"tache": lancer_tache(args, f"Fiche entreprise : {r_}")})
+            if action == "geocoder":
+                v = str(b.get("valeur") or "").strip()[:300]
+                if not v:
+                    return self._erreur("adresse ou coordonnées obligatoires")
+                return self._json({"tache": lancer_tache(["geocoder", v] + e, f"Géocodage : {v[:40]}")})
+            if action == "style":
+                fa, fb = str(b.get("a") or ""), str(b.get("b") or "")
+                if not fa or not fb or ".." in fa + fb:
+                    return self._erreur("deux textes à comparer")
+                code, sortie = executer(["style", fa, fb] + e)
+                return self._json({"code": code, "sortie": sortie}, 200 if code == 0 else 400)
+            if action == "archive-publique":
+                v = str(b.get("url") or "").strip()
+                if not re.match(r"^(https?://\S+|P\d+)$", v, re.I):
+                    return self._erreur("adresse ou numéro de preuve attendu")
+                return self._json({"tache": lancer_tache(["archive-publique", v, "--oui"] + e, "Archivage public")})
             if action == "images-cles":
                 v = str(b.get("video") or "").strip()
                 if not v or ".." in v:
@@ -1180,7 +1232,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     break
                 h.write(bloc)
                 reste -= len(bloc)
-        if importer:
+        if importer and (q.get("outil") or [""])[0]:
+            args = ["importer-outil", str(f), "-e", slug]
+        elif importer:
             args = ["importer", str(f), "-e", slug]
         else:
             args = ["preuve", str(f), "--deplacer", "-e", slug]
