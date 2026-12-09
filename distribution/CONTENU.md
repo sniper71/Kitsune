@@ -208,3 +208,5 @@ Tout ce que contient l'image Kitsune : fonctions, garde-fous et outils installé
 - Assistant de premier démarrage.
 - `kitsune-maj` met tout à jour (système, outils Python, PhoneInfoga, SpiderFoot).
 - `enquete diagnostic` vérifie l'anonymat du poste : VPN, IP, DNS, IPv6, kill-switch, firejail, fuseau, nom d'hôte.
+
+**Licence** : logiciel libre, GNU GPL version 3 ou ultérieure ; nom et logo réservés. Debian et les outils inclus gardent leur propre licence.

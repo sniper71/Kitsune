@@ -144,3 +144,7 @@ Use it only within a **legitimate and lawful framework**: public information, no
 ## Problem?
 
 Open an issue on the [source repository](https://github.com/{{DEPOT_SOURCE}}/issues) with the version (`enquete version`) and, for a network problem, the output of `enquete reseau`.
+
+## Licence
+
+Kitsune is **free software** (GNU GPL version 3 or later, [LICENSE](LICENSE)); the **name and logo** are reserved ([MARQUE.md](https://github.com/{{DEPOT_SOURCE}}/blob/main/MARQUE.md)): a modified image must use another name and logo. Debian and the included tools keep their own licences; their sources are available from their projects (Debian: https://sources.debian.org).

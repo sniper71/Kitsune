@@ -169,3 +169,7 @@ Ensuite : icône **Kitsune** du bureau pour l'interface, **Guide Kitsune** pour 
 ## Problème ?
 
 Ouvrez un ticket sur le [dépôt source](https://github.com/{{DEPOT_SOURCE}}/issues) en indiquant la version (`enquete version`) et, pour un souci réseau, le résultat de `enquete reseau`.
+
+## Licence
+
+Kitsune est un **logiciel libre** (GNU GPL version 3 ou ultérieure, [LICENSE](LICENSE)) ; le **nom et le logo** sont réservés ([MARQUE.md](https://github.com/{{DEPOT_SOURCE}}/blob/main/MARQUE.md)) : une image modifiée doit porter un autre nom et un autre logo. Debian et les outils inclus gardent chacun leur propre licence ; leurs codes sources sont disponibles auprès de leurs projets (Debian : https://sources.debian.org).
