@@ -2,6 +2,24 @@
 
 Les versions suivent le numéro affiché à côté du logo dans l'interface (`enquete --version`).
 
+## [2.1] — 2026-12-09
+
+**Méthode et sécurité**
+- **Feuille de route** (en haut de l'onglet Pistes, `enquete feuille`) : les étapes recommandées pour le type de cible (pseudo, e-mail, téléphone, domaine, image, personne, entreprise), cochées automatiquement quand Kitsune voit l'action faite, avec un bouton « Y aller » et une barre de progression.
+- **Alerte « ce site prévient la cible »** : bandeau rouge dans le navigateur de l'enquête sur LinkedIn (profils), stories Instagram et Facebook, Snapchat, TikTok, Telegram, WhatsApp, sites de rencontre, messageries : la personne observée peut voir votre visite ou votre lecture.
+- **Session d'analyse sans réseau** (bouton « Hors réseau » en haut, `enquete hors-ligne`) : toutes les connexions coupées pour ouvrir un document douteux ou analyser à l'abri ; au retour, le VPN est attendu et vérifié.
+
+**Nouveaux pivots**
+- **Fiche entreprise** (bouton sur une piste organisation, `enquete entreprise SIREN|nom`) : annuaire officiel des entreprises françaises ; dirigeants, siège (et sa position sur la carte), dates de création et de fermeture deviennent des pistes et des événements. SIREN, SIRET et IBAN (clés vérifiées) reconnus dans la recherche universelle et dans les pages capturées.
+- **QR codes** lus automatiquement dans les captures et les images (zbar) : contenu ajouté au texte de l'image, au journal et aux pistes détectées.
+- **Adresses sur la carte** (onglet Carte, bouton « Sur la carte » d'une piste adresse, `enquete geocoder`) : adresse → coordonnées et coordonnées → adresse, par OpenStreetMap via le VPN.
+- **Comparer l'écriture de deux comptes** (onglet Hypothèses, `enquete style`) : indice de ressemblance calculé sur la machine (ponctuation, longueur des phrases, mots-outils, groupes de lettres), avec ses limites.
+
+**Analyse et preuves**
+- **Chemin entre deux pistes** (onglet Graphe, `enquete chemin`) : la chaîne de liens qui relie deux éléments, surlignée dans le graphe, avec la source de chaque lien.
+- **Archivage public** (bouton sur une preuve, `enquete archive-publique`) : copie dans la Wayback Machine, après un avertissement (un tiers est informé) ; registre `archives-publiques.csv`.
+- **Importer depuis d'autres outils** (onglet Pistes, « Importer d'un autre outil… », `enquete importer-outil`) : résultats SpiderFoot (CSV, faux positifs écartés), entités Maltego (CSV), exports de captures Hunchly (dossier ou .zip) versés aux preuves avec leur adresse d'origine.
+
 ## [2.0] — 2026-12-08
 
 Version de bêta publique : tout pour tester facilement et faire remonter les problèmes, et de nouvelles fonctions de terrain.

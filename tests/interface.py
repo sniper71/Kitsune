@@ -15,7 +15,7 @@ BASE = f"http://127.0.0.1:{PORT}/?t={JETON}"
 ONGLETS = ["pistes", "recherche", "fiches", "scans", "preuves", "chrono", "graphe", "carte", "hypotheses", "notes", "rapports", "journal"]
 FENETRES = ["fenetreNouvelle()", "fenetreReglages()", "voirVariantes()", "voirTraceurs(false)", "voirAuteurs()",
             "historique('exemple.org')", "deplier('https://bit.ly/x', 'S001')", "prolonger('x')", "sosies('exemple.org')", "voirErreurs()",
-            "fenetreRetour()", "fenetreMaj()", "visite(0)", "visite(3)", "visite(8)", "visite(99)"]
+            "fenetreRetour()", "fenetreMaj()", "visite(0)", "visite(3)", "visite(8)", "visite(99)", "horsLigne()", "archivePublique('P1')"]
 
 
 async def main():

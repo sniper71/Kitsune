@@ -231,7 +231,7 @@ E vpn >/dev/null
 printf '[Interface]\nAddress = 10.0.0.2/32\n' > "$T/faux.conf"
 { E vpn importer "$T/faux.conf" --nom wg-essai 2>&1 || true; } | attendu "illisible"
 python3 -I -c "from importlib.machinery import SourceFileLoader as L;E=L('e','$ICI/bin/enquete').load_module()
-print(E.nouveautes_changelog(open('$ICI/CHANGELOG.md').read(), E.VERSION))" | attendu "Signaler un problème"
+print(E.nouveautes_changelog(open('$ICI/CHANGELOG.md').read(), '2.0'))" | attendu "Signaler un problème"
 if python3 -c "import PIL" 2>/dev/null; then
   mkdir -p "$EA/navigateur/Downloads/kitsune-auto"
   python3 - "$EA/navigateur/Downloads/kitsune-auto/9_1.json" <<'PYD'
@@ -269,6 +269,34 @@ E tracelabs exporter -e tl | attendu "Export Trace Labs"
 E persona ajouter "Fiche Essai" --pays FR >/dev/null
 E persona fiche "Fiche Essai" | attendu "Fiche imprimable"
 grep -q "CONFIDENTIEL" "$T"/Enquetes/_personas/fiches/*fiche-essai.html
+
+etape "Méthode (2.1) : feuille de route, chemin, écriture, imports, SIREN/IBAN, QR codes, hors réseau, archivage public"
+E feuille -e essai-a | attendu "Feuille de route"
+E feuille cocher checklist -e essai-a | attendu "✓ checklist"
+E ajouter -e essai-a email "lien@exemple.test" --lien S001 >/dev/null
+E chemin S001 "$(E pistes -e essai-a | grep -o 'S[0-9]*  email *lien@' | cut -c1-4)" -e essai-a | attendu "découle de S001"
+printf 'Franchement, je trouve ça génial !!! Vraiment... On verra bien demain, mais je recommande à tous.\n%.0s' $(seq 20) > "$T/a.txt"
+printf 'The quarterly report is attached; please review section four before the meeting on Tuesday.\n%.0s' $(seq 20) > "$T/b.txt"
+E style "$T/a.txt" "$T/b.txt" -e essai-a | attendu "écritures différentes"
+E style "$T/a.txt" "$T/a.txt" -e essai-a | attendu "très proches"
+printf 'Scan Name,Updated,Type,Module,Source,F/P,Data\ns,2024,Email Address,sfp_email,x,0,sf@exemple.test\ns,2024,Email Address,sfp_email,x,1,fauxpositif@exemple.test\n' > "$T/sf.csv"
+E importer-outil "$T/sf.csv" -e essai-a | attendu "SpiderFoot : 1 piste"
+if grep -q "fauxpositif" "$EA/selecteurs.csv"; then echo "ÉCHEC : faux positif SpiderFoot importé"; exit 1; fi
+printf 'Entity Type,Value\nmaltego.Domain,maltego-essai.test\n' > "$T/mt.csv"
+E importer-outil "$T/mt.csv" -e essai-a | attendu "Maltego : 1 piste"
+mkdir -p "$T/hunchly" && printf 'capture' > "$T/hunchly/page1.png" && printf 'url,screenshot\nhttps://h.test/p,page1.png\n' > "$T/hunchly/pages.csv"
+( cd "$T/hunchly" && zip -qr "$T/hunchly.zip" . )
+E importer-outil "$T/hunchly.zip" -e essai-a | attendu "versé(s) aux preuves"
+grep -q "https://h.test/p" "$EA/preuves/registre.csv"
+E analyser "356 000 000" --sans-scan -e essai-a | attendu "SIREN"
+E analyser "FR76 3000 6000 0112 3456 7890 189" --sans-scan -e essai-a | attendu "IBAN"
+mkdir -p "$T/faux-bin" && printf '#!/bin/sh\necho "https://qr.exemple.test/promo"\n' > "$T/faux-bin/zbarimg" && chmod +x "$T/faux-bin/zbarimg"
+cp "$EA/preuves/importees/"*/page1.png "$EA/captures/qr-essai.png"
+PATH="$T/faux-bin:$PATH" E ocr -e essai-a >/dev/null 2>&1 || true
+grep -q "qr.exemple.test" "$EA/captures/qr-essai.png.ocr.txt"
+grep -q "QR code dans" "$EA/journal.md"
+E hors-ligne | attendu "Réseau actif"
+E archive-publique https://exemple.test -e essai-a </dev/null | attendu "annulé"
 
 etape "Publication : fichiers du dépôt de distribution"
 head -c 2048 /dev/urandom > "$T/essai.ova"

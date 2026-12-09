@@ -131,7 +131,7 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 ## Faire évoluer Kitsune
 
 - **Numéro de version** : `VERSION` en tête de `bin/enquete`, et une section dans `CHANGELOG.md` (reprise dans les notes de version).
-- **Code** : `bin/enquete` charge dans l'ordre les fichiers thématiques de `lib/enquete/` (`00-socle.py` … `22-terrain.py`), dans un même espace de noms ; `VERSION` reste en tête de `bin/enquete` (les postes en service la lisent sur GitHub).
+- **Code** : `bin/enquete` charge dans l'ordre les fichiers thématiques de `lib/enquete/` (`00-socle.py` … `23-methode.py`), dans un même espace de noms ; `VERSION` reste en tête de `bin/enquete` (les postes en service la lisent sur GitHub).
 - **Essais** : `bash tests/essai.sh` avant chaque envoi (commandes, puis interface avec `tests/interface.py` si Playwright est installé : `pip install playwright && playwright install chromium`) ; GitHub le relance à chaque `push` (onglet *Actions*).
 - **Diagnostic** sur une machine réelle : `enquete autotest` et `enquete erreurs --detail` (sans adresse IP ni dossier personnel).
 - **Documentation** : guide utilisateur en français et en anglais (`guides/guide-utilisateur*.html`), guides de méthode (`guides/*.md`), catalogue `distribution/CONTENU.md`, référence des commandes `guides/commandes.md`.
@@ -149,7 +149,7 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 | `tests/essai.sh` · `tests/interface.py` · `.github/workflows/` | essai de bout en bout et essai de l'interface, relancés par GitHub à chaque envoi |
 | `formation/` | exercices du mode formation (données fictives) |
 | `config.json` | réglages par défaut (VPN obligatoire, capture WARC, modèle de transcription…) |
-| `bin/enquete` · `lib/enquete/` | l'outil en ligne de commande : lanceur et ses 23 fichiers thématiques |
+| `bin/enquete` · `lib/enquete/` | l'outil en ligne de commande : lanceur et ses 24 fichiers thématiques |
 | `bin/kitsune-ui` · `ui/index.html` | l'interface graphique locale |
 | `systeme/` | scripts du poste : assistant, mises à jour, VPN (`kitsune-vpn` : ajout au kill-switch), panique, capture, note rapide, fond d'écran, bureau, invite, complétion, tâche de veille (systemd) |
 | `systeme/bureau/` | icônes du bureau · `systeme/menu/` : menu « Kitsune » et démarrage automatique |
@@ -171,7 +171,7 @@ Reconstruisez l'image régulièrement : les outils OSINT cassent souvent quand l
 
 ## Ce que contient Kitsune
 
-En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, liens entre sites (identifiants publicitaires, icône), authenticité des images, capture défilante et images clés des vidéos, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas avec fiche imprimable, travail à plusieurs (transmission et fusion), audit de sa propre exposition, export Trace Labs, gestion et test des VPN, enquêtes chiffrées, bouton panique, formation, signalement de problèmes intégré, et une cinquantaine d'outils OSINT.
+En bref : interface graphique locale, enquêtes cloisonnées (profil Firefox enfermé par enquête, persona, sortie VPN contrôlée, VPN isolé ou sortie Tor), capture automatique des pages et registre de preuves haché, horodaté et signé, recherche universelle et pistes détectées, liens entre sites (identifiants publicitaires, icône), authenticité des images, capture défilante et images clés des vidéos, hypothèses concurrentes et note de synthèse, rapports (français, anglais, caviardés), personas avec fiche imprimable, travail à plusieurs (transmission et fusion), audit de sa propre exposition, export Trace Labs, gestion et test des VPN, feuille de route par type de cible, alerte sur les sites qui préviennent la cible, session sans réseau, fiches entreprises, QR codes, géocodage, comparaison d'écriture, chemin entre deux pistes, archivage public, import SpiderFoot, Maltego et Hunchly, enquêtes chiffrées, bouton panique, formation, signalement de problèmes intégré, et une cinquantaine d'outils OSINT.
 Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi le catalogue publié dans le dépôt de distribution).
 
 ## Limites à connaître
@@ -191,6 +191,9 @@ Le détail : [`distribution/CONTENU.md`](distribution/CONTENU.md) (c'est aussi l
 - **Dangerzone** s'installe depuis le dépôt officiel de Freedom of the Press. S'il n'est pas encore disponible pour votre version de Debian, le repli intégré ne traite que les PDF.
 - **Mon exposition** : les outils interrogent les plateformes avec vos vrais identifiants, depuis la sortie VPN ; l'enquête d'audit ne doit jamais être reliée à une persona. Chiffrez-la (`enquete moi --chiffrer`).
 - **Images clés** : la date tirée des métadonnées d'une vidéo peut être celle d'un réencodage ; elle n'est ajoutée à la chronologie que sur demande (`--chrono`).
+- **Comparaison d'écriture** : un indice statistique, fiable seulement sur des textes longs (quelques milliers de caractères) ; un même sujet ou une même communauté rapprochent les scores.
+- **Sites qui préviennent la cible** : la liste couvre les cas les plus courants, pas tous ; vérifiez toujours les réglages de confidentialité de la persona.
+- **Archivage public** : la Wayback Machine refuse certaines pages (connexion requise, robots.txt) ; archive.today demande souvent un captcha.
 - **Barème Trace Labs** : indicatif (juin 2026) ; il change d'un CTF à l'autre.
 - **Signaler un problème** : le rapport retire adresses IP, dossier personnel, noms d'enquêtes et de personas, mais relisez toujours votre description avant de l'envoyer.
 - **Transcription** : le modèle Whisper (~500 Mo pour « small ») se télécharge au premier usage. Il est réglable avec `modele_transcription` dans la configuration.

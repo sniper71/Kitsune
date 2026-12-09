@@ -70,7 +70,7 @@ if [[ $OUTILS == 1 ]]; then
     torbrowser-launcher network-manager-openvpn-gnome torsocks proxychains4
     # notes, preuves, médias
     cherrytree flameshot vlc gimp ffmpeg imagemagick mediainfo poppler-utils
-    tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng httrack webhttrack
+    tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng zbar-tools httrack webhttrack
     # domaines et infrastructure (passif / semi-passif)
     dnstwist dnsrecon whatweb amass recon-ng theharvester
     # données
